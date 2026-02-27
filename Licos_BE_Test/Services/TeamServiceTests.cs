@@ -48,7 +48,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, context);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context));
 
                 var dto = new TeamCreateDto
                 {
@@ -99,7 +99,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, context);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context));
 
                 var dto = new TeamCreateDto
                 {
@@ -143,7 +143,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, context);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context));
 
                 var dto = new TeamCreateDto
                 {
@@ -185,7 +185,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, context);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context));
 
                 var dto = new TeamCreateDto
                 {
@@ -227,7 +227,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, context);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context));
 
                 var dto = new TeamCreateDto
                 {
@@ -259,7 +259,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, context);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context));
 
                 var dto = new TeamCreateDto
                 {
@@ -307,7 +307,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, context);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context));
 
                 var dto = new TeamCreateDto
                 {

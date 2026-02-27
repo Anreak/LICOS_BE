@@ -83,7 +83,7 @@ public class TeamService : ITeamService
         };
 
         await _teamRepo.AddTeamAsync(team);
-        
+
         var leaderMember = new TeamMember
         {
             Team = team,
@@ -94,7 +94,7 @@ public class TeamService : ITeamService
         };
 
         await _teamRepo.AddTeamMemberAsync(leaderMember);
-        
+
         // Promotion check (in case MinTeamSize is 1)
         if (competition.MinTeamSize.HasValue && 1 >= competition.MinTeamSize.Value)
         {
@@ -189,7 +189,7 @@ public class TeamService : ITeamService
             {
                 if (!dto.Force)
                     throw new DbUpdateConcurrencyException("User previously declined or was voided. Use Force=true to re-invite."); // 409 Conflict logic in controller
-                
+
                 existingMember.State = (byte)InviteState.Pending;
                 existingMember.InvitedAt = DateTime.Now;
             }
@@ -369,7 +369,7 @@ public class TeamService : ITeamService
                     _ => "Available"
                 };
             }
-            
+
             result.Add(new UserSearchDto
             {
                 UserId = user.UserId,

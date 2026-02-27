@@ -1,13 +1,14 @@
-using System;
-using System.Linq;
-using System.Threading.Tasks;
 using FluentAssertions;
-using licos_be.Models;
 using licos_be.DTOs;
+using licos_be.Models;
 using licos_be.Repositories;
 using licos_be.Services;
 using Microsoft.EntityFrameworkCore;
+using System;
+using System.Linq;
+using System.Threading.Tasks;
 using Xunit;
+using static System.Net.Mime.MediaTypeNames;
 
 namespace Licos_BE_Test.Services
 {
@@ -44,7 +45,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), context);
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
                 var dto = new InviteMemberDto { UserId = targetUserId, Force = false };
 
                 // Act
@@ -88,7 +89,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), context);
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
                 var dto = new InviteMemberDto { UserId = targetUserId };
 
                 // Act & Assert
@@ -121,7 +122,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), context);
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
                 var dto = new InviteMemberDto { UserId = targetUserId };
 
                 // Act
@@ -158,7 +159,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), context);
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
                 var dto = new InviteMemberDto { UserId = targetUserId };
 
                 // Act & Assert
@@ -194,7 +195,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), context);
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
                 var dto = new InviteMemberDto { UserId = targetUserId };
 
                 // Act & Assert
@@ -225,7 +226,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), context);
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
                 var dto = new InviteMemberDto { UserId = targetUserId }; // Target does not exist
 
                 // Act & Assert
