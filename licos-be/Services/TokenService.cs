@@ -1,0 +1,59 @@
+﻿using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using licos_be.Interfaces.IServices;
+using licos_be.Models;
+using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
+
+namespace licos_be.Services;
+
+public class TokenService : ITokenService
+{
+    private readonly IConfiguration _config;
+
+    public TokenService(IConfiguration config)
+    {
+        _config = config;
+    }
+
+    public (string token, DateTime expiresAt) CreateAccessToken(User user)
+    {
+        var jwt = _config.GetSection("Jwt");
+        var key = jwt["Key"];
+        var issuer = jwt["Issuer"];
+        var audience = jwt["Audience"];
+        var minutes = int.Parse(jwt["AccessTokenMinutes"] ?? "30");
+
+        if (string.IsNullOrWhiteSpace(key))
+            throw new InvalidOperationException("Jwt:Key is missing in configuration.");
+        if (string.IsNullOrWhiteSpace(issuer))
+            throw new InvalidOperationException("Jwt:Issuer is missing in configuration.");
+        if (string.IsNullOrWhiteSpace(audience))
+            throw new InvalidOperationException("Jwt:Audience is missing in configuration.");
+
+        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
+        var creds = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
+
+        var claims = new List<Claim>
+        {
+            new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
+            new Claim(ClaimTypes.Email, user.Email),
+            new Claim(ClaimTypes.Name, string.IsNullOrWhiteSpace(user.FullName) ? user.Email : user.FullName),
+            // Claim value cannot be null.
+            new Claim("google_sub", user.GoogleSub ?? string.Empty),
+           new Claim(ClaimTypes.Role, string.IsNullOrWhiteSpace(user.Role) ? "Member" : user.Role)        };
+
+        var expiresAt = DateTime.UtcNow.AddMinutes(minutes);
+
+        var token = new JwtSecurityToken(
+            issuer: issuer,
+            audience: audience,
+            claims: claims,
+            expires: expiresAt,
+            signingCredentials: creds
+        );
+
+        return (new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
+    }
+}
