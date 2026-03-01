@@ -1,0 +1,277 @@
+using FluentAssertions;
+using licos_be.DTOs;
+using licos_be.Models;
+using licos_be.Repositories;
+using licos_be.Services;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace Licos_BE_Test.Services
+{
+    public class TeamServiceRespondInviteTests
+    {
+        private DbContextOptions<LicosDbContext> CreateNewContextOptions()
+        {
+            return new DbContextOptionsBuilder<LicosDbContext>()
+                .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+                .Options;
+        }
+
+        [Fact]
+        public async Task RespondInvite_UTC_R01_Accept_Draft_ReturnsTaskCompleted()
+        {
+            // Arrange
+            var options = CreateNewContextOptions();
+            var targetUserId = Guid.NewGuid();
+            var teamId = Guid.NewGuid();
+            var compId = Guid.NewGuid();
+
+            using (var context = new LicosDbContext(options))
+            {
+                context.Users.Add(new User { UserId = targetUserId, FullName = "Target User", Email = "r1@t.com" });
+                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp 1", RegistrationDeadline = DateTime.Now.AddDays(10), MinTeamSize = 3 }); // Accept won't hit min size
+                
+                var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
+                context.Teams.Add(team);
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Target is pending
+                // Leader member to simulate a team
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = Guid.NewGuid(), IsLeader = true, State = 1 });
+                context.SaveChanges();
+            }
+
+            using (var context = new LicosDbContext(options))
+            {
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var dto = new RespondInviteDto { State = 1 }; // Accept
+
+                // Act
+                await service.RespondInviteAsync(targetUserId, teamId, dto);
+
+                // Assert
+                var member = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.UserId == targetUserId);
+                member.Should().NotBeNull();
+                member.State.Should().Be(1); // Accepted
+
+                var team = await context.Teams.FindAsync(teamId);
+                team.Status.Should().Be(0); // Still 0 (Draft)
+            }
+        }
+
+        [Fact]
+        public async Task RespondInvite_UTC_R02_Decline_ReturnsTaskCompleted()
+        {
+            // Arrange
+            var options = CreateNewContextOptions();
+            var targetUserId = Guid.NewGuid();
+            var teamId = Guid.NewGuid();
+            var compId = Guid.NewGuid();
+
+            using (var context = new LicosDbContext(options))
+            {
+                context.Users.Add(new User { UserId = targetUserId, FullName = "Target User", Email = "r2@t.com" });
+                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp 1", RegistrationDeadline = DateTime.Now.AddDays(10) });
+                
+                var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
+                context.Teams.Add(team);
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Pending
+                context.SaveChanges();
+            }
+
+            using (var context = new LicosDbContext(options))
+            {
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var dto = new RespondInviteDto { State = 2 }; // Decline
+
+                // Act
+                await service.RespondInviteAsync(targetUserId, teamId, dto);
+
+                // Assert
+                var member = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.UserId == targetUserId);
+                member.Should().NotBeNull();
+                member.State.Should().Be(2); // Declined
+            }
+        }
+
+        [Fact]
+        public async Task RespondInvite_UTC_R03_DeadlinePassed_ThrowsInvalidOperationException()
+        {
+            // Arrange
+            var options = CreateNewContextOptions();
+            var targetUserId = Guid.NewGuid();
+            var teamId = Guid.NewGuid();
+            var compId = Guid.NewGuid();
+
+            using (var context = new LicosDbContext(options))
+            {
+                context.Users.Add(new User { UserId = targetUserId, FullName = "Target User", Email = "r4@t.com" });
+                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp 1", RegistrationDeadline = DateTime.Now.AddDays(-1) }); // Deadline passed
+                
+                var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
+                context.Teams.Add(team);
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Target is pending
+                context.SaveChanges();
+            }
+
+            using (var context = new LicosDbContext(options))
+            {
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var dto = new RespondInviteDto { State = 1 }; // Accept
+
+                // Act & Assert
+                Func<Task> act = async () => await service.RespondInviteAsync(targetUserId, teamId, dto);
+                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*deadline has passed*");
+            }
+        }
+
+        [Fact]
+        public async Task RespondInvite_UTC_R04_NoPendingInvite_ThrowsInvalidOperationException()
+        {
+            // Arrange
+            var options = CreateNewContextOptions();
+            var targetUserId = Guid.NewGuid();
+            var teamId = Guid.NewGuid();
+            var compId = Guid.NewGuid();
+
+            using (var context = new LicosDbContext(options))
+            {
+                context.Users.Add(new User { UserId = targetUserId, FullName = "Target User", Email = "r5@t.com" });
+                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp 1", RegistrationDeadline = DateTime.Now.AddDays(10) });
+                
+                var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
+                context.Teams.Add(team);
+                // No pending TeamMember record for targetUserId
+                context.SaveChanges();
+            }
+
+            using (var context = new LicosDbContext(options))
+            {
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var dto = new RespondInviteDto { State = 1 }; // Accept
+
+                // Act & Assert
+                Func<Task> act = async () => await service.RespondInviteAsync(targetUserId, teamId, dto);
+                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*No pending invite found*");
+            }
+        }
+
+        [Fact]
+        public async Task RespondInvite_UTC_R05_Accept_PromotesTeam_ReturnsTaskCompleted()
+        {
+            // Arrange
+            var options = CreateNewContextOptions();
+            var targetUserId = Guid.NewGuid();
+            var teamId = Guid.NewGuid();
+            var compId = Guid.NewGuid();
+
+            using (var context = new LicosDbContext(options))
+            {
+                context.Users.Add(new User { UserId = targetUserId, FullName = "Target User", Email = "r6@t.com" });
+                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp 1", RegistrationDeadline = DateTime.Now.AddDays(10), MinTeamSize = 2 }); // Need 2 members for promotion
+                
+                var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
+                context.Teams.Add(team);
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = Guid.NewGuid(), IsLeader = true, State = 1 }); // Leader (1 accepted)
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Target is pending
+                context.SaveChanges();
+            }
+
+            using (var context = new LicosDbContext(options))
+            {
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var dto = new RespondInviteDto { State = 1 }; // Accept
+
+                // Act
+                await service.RespondInviteAsync(targetUserId, teamId, dto);
+
+                // Assert
+                var member = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.UserId == targetUserId);
+                member.Should().NotBeNull();
+                member.State.Should().Be(1); // Accepted
+
+                var team = await context.Teams.FindAsync(teamId);
+                team.Status.Should().Be(1); // Should be Promoted to Participating (1)
+            }
+        }
+
+        [Fact]
+        public async Task RespondInvite_UTC_R06_Accept_AlreadyInAnotherTeam_ThrowsInvalidOperationException()
+        {
+            // Arrange
+            var options = CreateNewContextOptions();
+            var targetUserId = Guid.NewGuid();
+            var teamId = Guid.NewGuid();
+            var otherTeamId = Guid.NewGuid();
+            var compId = Guid.NewGuid();
+
+            using (var context = new LicosDbContext(options))
+            {
+                context.Users.Add(new User { UserId = targetUserId, FullName = "Target User", Email = "r7@t.com" });
+                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp 1", RegistrationDeadline = DateTime.Now.AddDays(10) });
+                
+                var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
+                context.Teams.Add(team);
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Pending invite here
+
+                var otherTeam = new Team { TeamId = otherTeamId, CompetitionId = compId, TeamName = "Beta", Status = 1 };
+                context.Teams.Add(otherTeam);
+                context.TeamMembers.Add(new TeamMember { TeamId = otherTeamId, UserId = targetUserId, State = 1 }); // Already accepted in another team
+                context.SaveChanges();
+            }
+
+            using (var context = new LicosDbContext(options))
+            {
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var dto = new RespondInviteDto { State = 1 }; // Accept
+
+                // Act & Assert
+                Func<Task> act = async () => await service.RespondInviteAsync(targetUserId, teamId, dto);
+                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*already a member of another team*");
+            }
+        }
+
+        [Fact]
+        public async Task RespondInvite_UTC_R07_Accept_VoidsOtherPendingInvites()
+        {
+            // Arrange
+            var options = CreateNewContextOptions();
+            var targetUserId = Guid.NewGuid();
+            var teamId = Guid.NewGuid();
+            var otherTeamId = Guid.NewGuid();
+            var compId = Guid.NewGuid();
+
+            using (var context = new LicosDbContext(options))
+            {
+                context.Users.Add(new User { UserId = targetUserId, FullName = "Target User", Email = "r8@t.com" });
+                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp 1", RegistrationDeadline = DateTime.Now.AddDays(10) });
+                
+                var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
+                context.Teams.Add(team);
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Pending invite 1
+
+                var otherTeam = new Team { TeamId = otherTeamId, CompetitionId = compId, TeamName = "Beta", Status = 0 };
+                context.Teams.Add(otherTeam);
+                context.TeamMembers.Add(new TeamMember { TeamId = otherTeamId, UserId = targetUserId, State = 0 }); // Pending invite 2
+                context.SaveChanges();
+            }
+
+            using (var context = new LicosDbContext(options))
+            {
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var dto = new RespondInviteDto { State = 1 }; // Accept first invite
+
+                // Act
+                await service.RespondInviteAsync(targetUserId, teamId, dto);
+
+                // Assert
+                var firstInvite = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.UserId == targetUserId);
+                firstInvite.State.Should().Be(1); // Accepted
+
+                var secondInvite = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == otherTeamId && tm.UserId == targetUserId);
+                secondInvite.State.Should().Be(3); 
+            }
+        }
+    }
+}

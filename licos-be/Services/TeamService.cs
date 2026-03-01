@@ -8,7 +8,7 @@ namespace licos_be.Services;
 
 public class TeamService : ITeamService
 {
-    private enum InviteState
+    private enum InviteState:byte
     {
         Pending = 0,
         Accepted = 1,
@@ -16,7 +16,7 @@ public class TeamService : ITeamService
         Voided = 3
     }
 
-    private enum TeamStatus
+    private enum TeamStatus : byte
     {
         Draft = 0,
         Participating = 1
@@ -116,6 +116,12 @@ public class TeamService : ITeamService
         if (team.Competition?.IsTeamOnly == false)
             throw new InvalidOperationException("Cannot update team details in an individual competition.");
 
+        if (DateTime.Now > team.Competition?.RegistrationDeadline)
+            throw new InvalidOperationException("Cannot update team info after the registration deadline.");
+
+        if (string.IsNullOrWhiteSpace(dto.TeamName))
+            throw new InvalidOperationException("TeamName cannot be null or empty.");
+
         if (dto.TeamName != null)
         {
             if (dto.TeamName != team.TeamName)
@@ -140,6 +146,9 @@ public class TeamService : ITeamService
 
         var leader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (leader == null) throw new UnauthorizedAccessException("Only the leader can delete the team.");
+
+        if (DateTime.Now > team.Competition?.RegistrationDeadline)
+            throw new InvalidOperationException("Cannot delete team after the registration deadline.");
 
         team.IsDeleted = true;
         foreach (var member in team.TeamMembers)
@@ -290,8 +299,8 @@ public class TeamService : ITeamService
             }
 
             // Status Promotion
-            int acceptedCount = team.TeamMembers.Count(tm => tm.State == (byte)InviteState.Accepted);
-            if (team.Competition?.MinTeamSize.HasValue == true && acceptedCount >= team.Competition.MinTeamSize.Value)
+            int newAcceptedCount = otherParticipating.Count(tm => tm.TeamId == teamId && tm.State == (byte)InviteState.Accepted) + 1; // + 1 for the member just accepted
+            if (team.Competition?.MinTeamSize.HasValue == true && newAcceptedCount >= team.Competition.MinTeamSize.Value)
             {
                 team.Status = (byte)TeamStatus.Participating; // Participating
             }
@@ -408,7 +417,10 @@ public class TeamService : ITeamService
             throw new InvalidOperationException("Cannot transfer leadership in an individual competition.");
 
         var newLeader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == dto.NewUserId);
-        if (newLeader == null || newLeader.State != (byte)InviteState.Accepted)
+        if (newLeader == null)
+            throw new KeyNotFoundException("Target user not found in team.");
+        
+        if (newLeader.State != (byte)InviteState.Accepted)
             throw new InvalidOperationException("New leader must be an accepted member of the team.");
 
         currentLeader.IsLeader = false;
