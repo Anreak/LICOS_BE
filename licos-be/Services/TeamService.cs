@@ -257,7 +257,8 @@ public class TeamService : ITeamService
         if (DateTime.Now > team.Competition?.RegistrationDeadline)
             throw new InvalidOperationException("Cannot remove member after registration deadline.");
 
-        await _teamRepo.RemoveTeamMemberAsync(member);
+        member.State = (byte)InviteState.Voided;
+        await _teamRepo.UpdateTeamMemberAsync(member);
 
         // Status Demotion
         int acceptedCount = team.TeamMembers.Count(tm => tm.State == 1 && tm.UserId != userId);
