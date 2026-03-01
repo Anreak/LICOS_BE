@@ -15,6 +15,6 @@ public interface ITeamService
     Task LeaveTeamAsync(Guid userId, Guid teamId);
     
     Task<IEnumerable<UserSearchDto>> SearchUsersToInviteAsync(Guid leaderId, Guid competitionId, string query);
-    Task<IEnumerable<TeamMemberDto>> GetMyPendingInvitesAsync(Guid userId);
+    Task<IEnumerable<TeamInviteDto>> GetMyPendingInvitesAsync(Guid userId);
     Task TransferLeadershipAsync(Guid leaderId, Guid teamId, TransferLeadershipDto dto);
 }

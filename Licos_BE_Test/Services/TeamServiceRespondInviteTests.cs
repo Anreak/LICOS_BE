@@ -36,9 +36,9 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Target is pending
+                context.TeamInvites.Add(new TeamInvite { TeamId = teamId, ReceiverId = targetUserId, State = 0 }); // Target is pending
                 // Leader member to simulate a team
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = Guid.NewGuid(), IsLeader = true, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = Guid.NewGuid(), IsLeader = true });
                 context.SaveChanges();
             }
 
@@ -53,7 +53,9 @@ namespace Licos_BE_Test.Services
                 // Assert
                 var member = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.UserId == targetUserId);
                 member.Should().NotBeNull();
-                member.State.Should().Be(1); // Accepted
+                
+                var invite = await context.TeamInvites.FirstOrDefaultAsync(ti => ti.TeamId == teamId && ti.ReceiverId == targetUserId);
+                invite.State.Should().Be(1); // Accepted
 
                 var team = await context.Teams.FindAsync(teamId);
                 team.Status.Should().Be(0); // Still 0 (Draft)
@@ -76,7 +78,7 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Pending
+                context.TeamInvites.Add(new TeamInvite { TeamId = teamId, ReceiverId = targetUserId, State = 0 }); // Pending
                 context.SaveChanges();
             }
 
@@ -90,8 +92,11 @@ namespace Licos_BE_Test.Services
 
                 // Assert
                 var member = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.UserId == targetUserId);
-                member.Should().NotBeNull();
-                member.State.Should().Be(2); // Declined
+                member.Should().BeNull(); // Should not be created
+
+                var invite = await context.TeamInvites.FirstOrDefaultAsync(ti => ti.TeamId == teamId && ti.ReceiverId == targetUserId);
+                invite.Should().NotBeNull();
+                invite.State.Should().Be(2); // Declined
             }
         }
 
@@ -111,7 +116,7 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Target is pending
+                context.TeamInvites.Add(new TeamInvite { TeamId = teamId, ReceiverId = targetUserId, State = 0 }); // Target is pending
                 context.SaveChanges();
             }
 
@@ -142,7 +147,7 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                // No pending TeamMember record for targetUserId
+                // No pending TeamInvite record for targetUserId
                 context.SaveChanges();
             }
 
@@ -173,8 +178,8 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = Guid.NewGuid(), IsLeader = true, State = 1 }); // Leader (1 accepted)
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Target is pending
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = Guid.NewGuid(), IsLeader = true }); // Leader (1 accepted)
+                context.TeamInvites.Add(new TeamInvite { TeamId = teamId, ReceiverId = targetUserId, State = 0 }); // Target is pending
                 context.SaveChanges();
             }
 
@@ -189,7 +194,9 @@ namespace Licos_BE_Test.Services
                 // Assert
                 var member = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.UserId == targetUserId);
                 member.Should().NotBeNull();
-                member.State.Should().Be(1); // Accepted
+                
+                var invite = await context.TeamInvites.FirstOrDefaultAsync(ti => ti.TeamId == teamId && ti.ReceiverId == targetUserId);
+                invite.State.Should().Be(1); // Accepted
 
                 var team = await context.Teams.FindAsync(teamId);
                 team.Status.Should().Be(1); // Should be Promoted to Participating (1)
@@ -213,11 +220,11 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Pending invite here
+                context.TeamInvites.Add(new TeamInvite { TeamId = teamId, ReceiverId = targetUserId, State = 0 }); // Pending invite here
 
                 var otherTeam = new Team { TeamId = otherTeamId, CompetitionId = compId, TeamName = "Beta", Status = 1 };
                 context.Teams.Add(otherTeam);
-                context.TeamMembers.Add(new TeamMember { TeamId = otherTeamId, UserId = targetUserId, State = 1 }); // Already accepted in another team
+                context.TeamMembers.Add(new TeamMember { TeamId = otherTeamId, UserId = targetUserId }); // Already accepted in another team
                 context.SaveChanges();
             }
 
@@ -249,11 +256,11 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Pending invite 1
+                context.TeamInvites.Add(new TeamInvite { TeamId = teamId, ReceiverId = targetUserId, State = 0 }); // Pending invite 1
 
                 var otherTeam = new Team { TeamId = otherTeamId, CompetitionId = compId, TeamName = "Beta", Status = 0 };
                 context.Teams.Add(otherTeam);
-                context.TeamMembers.Add(new TeamMember { TeamId = otherTeamId, UserId = targetUserId, State = 0 }); // Pending invite 2
+                context.TeamInvites.Add(new TeamInvite { TeamId = otherTeamId, ReceiverId = targetUserId, State = 0 }); // Pending invite 2
                 context.SaveChanges();
             }
 
@@ -266,10 +273,10 @@ namespace Licos_BE_Test.Services
                 await service.RespondInviteAsync(targetUserId, teamId, dto);
 
                 // Assert
-                var firstInvite = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.UserId == targetUserId);
+                var firstInvite = await context.TeamInvites.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.ReceiverId == targetUserId);
                 firstInvite.State.Should().Be(1); // Accepted
 
-                var secondInvite = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == otherTeamId && tm.UserId == targetUserId);
+                var secondInvite = await context.TeamInvites.FirstOrDefaultAsync(tm => tm.TeamId == otherTeamId && tm.ReceiverId == targetUserId);
                 secondInvite.State.Should().Be(3); 
             }
         }

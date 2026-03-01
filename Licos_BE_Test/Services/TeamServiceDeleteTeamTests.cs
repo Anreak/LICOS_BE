@@ -38,8 +38,8 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0, IsDeleted = false };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = memberId, IsLeader = false, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = memberId, IsLeader = false });
                 context.SaveChanges();
             }
 
@@ -56,7 +56,11 @@ namespace Licos_BE_Test.Services
                 team.IsDeleted.Should().BeTrue();
 
                 var members = await context.TeamMembers.Where(tm => tm.TeamId == teamId).ToListAsync();
-                members.Should().AllSatisfy(m => m.State.Should().Be(3)); // Voided = 3
+                var membersCount = await context.TeamMembers.CountAsync(tm => tm.TeamId == teamId);
+                membersCount.Should().Be(2); // Members remain, but team is deleted
+
+                var invites = await context.TeamInvites.Where(ti => ti.TeamId == teamId).ToListAsync();
+                invites.Should().AllSatisfy(i => i.State.Should().Be(3)); // Voided = 3
             }
         }
 
@@ -78,8 +82,8 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0, IsDeleted = false };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = memberId, IsLeader = false, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = memberId, IsLeader = false });
                 context.SaveChanges();
             }
 
@@ -111,8 +115,8 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0, IsDeleted = false };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = memberId, IsLeader = false, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = memberId, IsLeader = false });
                 context.SaveChanges();
             }
 
@@ -144,7 +148,7 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0, IsDeleted = true }; // Already deleted
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
                 context.SaveChanges();
             }
 

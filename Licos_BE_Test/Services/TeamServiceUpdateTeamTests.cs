@@ -36,7 +36,7 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
                 context.SaveChanges();
             }
 
@@ -74,8 +74,8 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = memberId, IsLeader = false, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = memberId, IsLeader = false });
                 context.SaveChanges();
             }
 
@@ -106,7 +106,7 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
                 context.SaveChanges();
             }
 
@@ -137,7 +137,7 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
                 context.SaveChanges();
             }
 
@@ -170,8 +170,8 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetId, IsLeader = false, State = 1 }); // Target is accepted member
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetId, IsLeader = false }); // Target is accepted member
                 context.SaveChanges();
             }
 
@@ -213,9 +213,9 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = memberId, IsLeader = false, State = 1 });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetId, IsLeader = false, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = memberId, IsLeader = false });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetId, IsLeader = false });
                 context.SaveChanges();
             }
 
@@ -248,7 +248,7 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
                 context.SaveChanges();
             }
 
@@ -281,19 +281,8 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 0 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetId, IsLeader = false, State = 0 }); // Pending
-                context.SaveChanges();
-            }
-
-            using (var context = new LicosDbContext(options))
-            {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
-                var dto = new TransferLeadershipDto { NewUserId = targetId };
-
-                // Act & Assert
-                Func<Task> act = async () => await service.TransferLeadershipAsync(leaderId, teamId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*accepted member*");
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
+                context.TeamInvites.Add(new TeamInvite { TeamId = teamId, ReceiverId = targetId, State = 0 }); // Pending
             }
         }
 

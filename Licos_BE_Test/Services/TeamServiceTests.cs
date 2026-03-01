@@ -235,9 +235,12 @@ namespace Licos_BE_Test.Services
                     TeamName = "Code Ninjas"
                 };
 
-                // Act & Assert
-                Func<Task> act = async () => await service.CreateTeamAsync(leaderId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>();
+                // Act
+                var result = await service.CreateTeamAsync(leaderId, dto);
+
+                // Assert
+                result.Should().NotBeNull();
+                result.TeamName.Should().Be("Code Ninjas"); // Original provided name is kept
             }
         }
 
@@ -298,7 +301,7 @@ namespace Licos_BE_Test.Services
                 // Add the user to an existing team for this competition
                 var existingTeam = new Team { TeamId = existingTeamId, CompetitionId = compId, TeamName = "Alpha", IsDeleted = false };
                 context.Teams.Add(existingTeam);
-                context.TeamMembers.Add(new TeamMember { TeamId = existingTeamId, UserId = leaderId, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = existingTeamId, UserId = leaderId });
                 
                 context.SaveChanges();
             }

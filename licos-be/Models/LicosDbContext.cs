@@ -55,6 +55,8 @@ public partial class LicosDbContext : DbContext
 
     public virtual DbSet<TeamMember> TeamMembers { get; set; }
 
+    public virtual DbSet<TeamInvite> TeamInvites { get; set; }
+
     public virtual DbSet<User> Users { get; set; }
 
     public virtual DbSet<UserSystemRole> UserSystemRoles { get; set; }
@@ -484,10 +486,7 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.UserId).HasColumnName("UserID");
             entity.Property(e => e.IsLeader).HasDefaultValue(false);
             entity.Property(e => e.JoinedAt);
-            entity.Property(e => e.State)
-                .HasColumnType("tinyint")
-                .HasDefaultValue((byte)0);
-            entity.Property(e => e.InvitedAt).HasDefaultValueSql("(getdate())");
+
 
             entity.HasOne(d => d.Team).WithMany(p => p.TeamMembers)
                 .HasForeignKey(d => d.TeamId)
@@ -498,6 +497,33 @@ public partial class LicosDbContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__TeamMembe__UserI__6E01572D");
+        });
+
+        modelBuilder.Entity<TeamInvite>(entity =>
+        {
+            entity.HasKey(e => e.InviteId).HasName("PK_TeamInvite");
+
+            entity.ToTable("TeamInvite");
+
+            entity.Property(e => e.InviteId)
+                .HasDefaultValueSql("(newid())")
+                .HasColumnName("InviteID");
+            entity.Property(e => e.TeamId).HasColumnName("TeamID");
+            entity.Property(e => e.ReceiverId).HasColumnName("ReceiverID");
+            entity.Property(e => e.State)
+                .HasColumnType("tinyint")
+                .HasDefaultValue((byte)0);
+            entity.Property(e => e.InvitedAt).HasDefaultValueSql("(getdate())");
+
+            entity.HasOne(d => d.Team).WithMany(p => p.TeamInvites)
+                .HasForeignKey(d => d.TeamId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_TeamInvite_Team");
+
+            entity.HasOne(d => d.Receiver).WithMany(p => p.TeamInvites)
+                .HasForeignKey(d => d.ReceiverId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_TeamInvite_User");
         });
 
         modelBuilder.Entity<User>(entity =>

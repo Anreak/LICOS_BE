@@ -39,7 +39,7 @@ namespace Licos_BE_Test.Services
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 1 };
                 context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
                 context.SaveChanges();
             }
 
@@ -52,7 +52,7 @@ namespace Licos_BE_Test.Services
                 await service.InviteMemberAsync(leaderId, teamId, dto);
 
                 // Assert
-                var member = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.UserId == targetUserId);
+                var member = await context.TeamInvites.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.ReceiverId == targetUserId);
                 member.Should().NotBeNull();
                 member.State.Should().Be(0); // Pending
 
@@ -82,8 +82,8 @@ namespace Licos_BE_Test.Services
                 context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 2, RegistrationDeadline = DateTime.Now.AddDays(10) }); // Max Size: 2
                 
                 context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Beta" });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = extraUserId, State = 1 }); // Slot 2 filled
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = extraUserId }); // Slot 2 filled
                 context.SaveChanges();
             }
 
@@ -116,7 +116,7 @@ namespace Licos_BE_Test.Services
                 context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 2, RegistrationDeadline = DateTime.Now.AddDays(10) }); // Max Size = 2
                 
                 context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Gamma" });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 }); // 1 slot left
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true }); // 1 slot left
                 context.SaveChanges();
             }
 
@@ -129,9 +129,9 @@ namespace Licos_BE_Test.Services
                 await service.InviteMemberAsync(leaderId, teamId, dto);
 
                 // Assert
-                var member = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.UserId == targetUserId);
-                member.Should().NotBeNull();
-                member.State.Should().Be(0);
+                var invite = await context.TeamInvites.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.ReceiverId == targetUserId);
+                invite.Should().NotBeNull();
+                invite.State.Should().Be(0);
             }
         }
 
@@ -152,8 +152,8 @@ namespace Licos_BE_Test.Services
                 context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 5, RegistrationDeadline = DateTime.Now.AddDays(10) });
                 
                 context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Delta" });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = targetUserId, State = 0 }); // Already pending
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
+                context.TeamInvites.Add(new TeamInvite { TeamId = teamId, ReceiverId = targetUserId, State = 0 }); // Already pending
                 context.SaveChanges();
             }
 
@@ -164,7 +164,7 @@ namespace Licos_BE_Test.Services
 
                 // Act & Assert
                 Func<Task> act = async () => await service.InviteMemberAsync(leaderId, teamId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*already a member or pending*");
+                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*already has a pending invite*");
             }
         }
 
@@ -186,10 +186,10 @@ namespace Licos_BE_Test.Services
                 context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 5, RegistrationDeadline = DateTime.Now.AddDays(10) });
                 
                 context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Epsilon" });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
 
                 context.Teams.Add(new Team { TeamId = otherTeamId, CompetitionId = compId, TeamName = "Zeta" });
-                context.TeamMembers.Add(new TeamMember { TeamId = otherTeamId, UserId = targetUserId, State = 1 }); // Target user in another team
+                context.TeamMembers.Add(new TeamMember { TeamId = otherTeamId, UserId = targetUserId }); // Target user in another team
                 context.SaveChanges();
             }
 
@@ -200,7 +200,7 @@ namespace Licos_BE_Test.Services
 
                 // Act & Assert
                 Func<Task> act = async () => await service.InviteMemberAsync(leaderId, teamId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*already participating in or invited to another team*");
+                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*already participating*");
             }
         }
 
@@ -220,7 +220,7 @@ namespace Licos_BE_Test.Services
                 context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 5, RegistrationDeadline = DateTime.Now.AddDays(10) });
                 
                 context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Eta" });
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true, State = 1 });
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
                 context.SaveChanges();
             }
 

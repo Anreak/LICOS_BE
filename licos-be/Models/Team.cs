@@ -32,4 +32,6 @@ public partial class Team
     public virtual ICollection<RoundResult> RoundResults { get; set; } = new List<RoundResult>();
 
     public virtual ICollection<TeamMember> TeamMembers { get; set; } = new List<TeamMember>();
+
+    public virtual ICollection<TeamInvite> TeamInvites { get; set; } = new List<TeamInvite>();
 }

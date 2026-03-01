@@ -19,7 +19,12 @@ public interface ITeamRepository
     Task<int> GetActiveTeamCountByCompetitionIdAsync(Guid competitionId);
     Task<Competition?> GetCompetitionByIdAsync(Guid competitionId);
     
-    Task<IEnumerable<TeamMember>> GetPendingInvitesForUserAsync(Guid userId);
+    Task<TeamInvite?> GetTeamInviteAsync(Guid teamId, Guid userId);
+    Task<IEnumerable<TeamInvite>> GetTeamInvitesByCompetitionAsync(Guid userId, Guid competitionId);
+    Task AddTeamInviteAsync(TeamInvite invite);
+    Task UpdateTeamInviteAsync(TeamInvite invite);
+
+    Task<IEnumerable<TeamInvite>> GetPendingInvitesForUserAsync(Guid userId);
     
     Task<bool> IsTeamNameUniqueAsync(Guid competitionId, string teamName);
     Task<IEnumerable<TeamMember>> GetTeamMembersInCompetitionAsync(Guid competitionId);

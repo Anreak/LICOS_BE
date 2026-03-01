@@ -69,7 +69,7 @@ public class TeamService : ITeamService
 
         // Uniqueness check: User cannot be in another team for this competition
         var userTeams = await _teamRepo.GetTeamMembersByCompetitionAsync(leaderId, dto.CompetitionId);
-        if (userTeams.Any(tm => tm.State == 1))
+        if (userTeams.Any())
             throw new InvalidOperationException("User is already in another team for this competition.");
 
         var team = new Team
@@ -89,7 +89,6 @@ public class TeamService : ITeamService
             Team = team,
             UserId = leaderId,
             IsLeader = true,
-            State = 1, // Accepted
             JoinedAt = DateTime.Now
         };
 
@@ -153,7 +152,12 @@ public class TeamService : ITeamService
         team.IsDeleted = true;
         foreach (var member in team.TeamMembers)
         {
-            member.State = (byte)InviteState.Voided;
+            var invite = team.TeamInvites.FirstOrDefault(ti => ti.ReceiverId == member.UserId);
+            if (invite != null)
+            {
+                invite.State = (byte)InviteState.Voided;
+                await _teamRepo.UpdateTeamInviteAsync(invite);
+            }
         }
 
         await _teamRepo.UpdateTeamAsync(team);
@@ -181,43 +185,47 @@ public class TeamService : ITeamService
             throw new InvalidOperationException("Registration deadline has passed.");
 
         // Strict Slot rule: Pending and Accepted count
-        int currentSlots = team.TeamMembers.Count(tm => tm.State == (byte)InviteState.Pending || tm.State == (byte)InviteState.Accepted);
+        int currentSlots = team.TeamMembers.Count + team.TeamInvites.Count(ti => ti.State == (byte)InviteState.Pending);
         if (competition.MaxTeamSize.HasValue && currentSlots >= competition.MaxTeamSize.Value)
             throw new InvalidOperationException("Team roster is full (including pending invites).");
 
         // Uniqueness check: User already in a team for this competition
         if (team.CompetitionId == null) throw new InvalidOperationException("Team is not associated with a competition.");
         var existingInCompetition = await _teamRepo.GetTeamMembersByCompetitionAsync(dto.UserId, team.CompetitionId.Value);
-        if (existingInCompetition.Any(tm => tm.State == (byte)InviteState.Accepted && tm.TeamId != teamId))
+        if (existingInCompetition.Any(tm => tm.TeamId != teamId))
             throw new InvalidOperationException("User is already participating in another team.");
 
         var existingMember = await _teamRepo.GetTeamMemberAsync(teamId, dto.UserId);
         if (existingMember != null)
+            throw new InvalidOperationException("User is already a member of this team.");
+
+        var existingInvite = await _teamRepo.GetTeamInviteAsync(teamId, dto.UserId);
+        if (existingInvite != null)
         {
-            if (existingMember.State == (byte)InviteState.Declined || existingMember.State == (byte)InviteState.Voided)
+            if (existingInvite.State == (byte)InviteState.Declined || existingInvite.State == (byte)InviteState.Voided)
             {
                 if (!dto.Force)
-                    throw new DbUpdateConcurrencyException("User previously declined or was voided. Use Force=true to re-invite."); // 409 Conflict logic in controller
+                    throw new DbUpdateConcurrencyException("User previously declined or was voided. Use Force=true to re-invite.");
 
-                existingMember.State = (byte)InviteState.Pending;
-                existingMember.InvitedAt = DateTime.Now;
+                existingInvite.State = (byte)InviteState.Pending;
+                existingInvite.InvitedAt = DateTime.Now;
+                await _teamRepo.UpdateTeamInviteAsync(existingInvite);
             }
-            else
+            else if (existingInvite.State == (byte)InviteState.Pending)
             {
-                throw new InvalidOperationException("User is already a member or pending.");
+                throw new InvalidOperationException("User already has a pending invite to this team.");
             }
         }
         else
         {
-            var newMember = new TeamMember
+            var newInvite = new TeamInvite
             {
                 TeamId = teamId,
-                UserId = dto.UserId,
-                IsLeader = false,
+                ReceiverId = dto.UserId,
                 State = (byte)InviteState.Pending,
                 InvitedAt = DateTime.Now
             };
-            await _teamRepo.AddTeamMemberAsync(newMember);
+            await _teamRepo.AddTeamInviteAsync(newInvite);
         }
 
         // Optimistic Concurrency: Force update RowVersion
@@ -257,11 +265,16 @@ public class TeamService : ITeamService
         if (DateTime.Now > team.Competition?.RegistrationDeadline)
             throw new InvalidOperationException("Cannot remove member after registration deadline.");
 
-        member.State = (byte)InviteState.Voided;
-        await _teamRepo.UpdateTeamMemberAsync(member);
+        var invite = await _teamRepo.GetTeamInviteAsync(teamId, userId);
+        if (invite != null)
+        {
+            invite.State = (byte)InviteState.Voided;
+            await _teamRepo.UpdateTeamInviteAsync(invite);
+        }
+        await _teamRepo.RemoveTeamMemberAsync(member);
 
         // Status Demotion
-        int acceptedCount = team.TeamMembers.Count(tm => tm.State == 1 && tm.UserId != userId);
+        int acceptedCount = team.TeamMembers.Count(tm => tm.UserId != userId);
         if (team.Competition?.MinTeamSize.HasValue == true && acceptedCount < team.Competition.MinTeamSize.Value)
         {
             team.Status = 0; // Draft
@@ -275,8 +288,8 @@ public class TeamService : ITeamService
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) throw new KeyNotFoundException("Team not found.");
 
-        var member = team.TeamMembers.FirstOrDefault(tm => tm.UserId == userId);
-        if (member == null || member.State != (byte)InviteState.Pending) throw new InvalidOperationException("No pending invite found.");
+        var invite = team.TeamInvites.FirstOrDefault(ti => ti.ReceiverId == userId);
+        if (invite == null || invite.State != (byte)InviteState.Pending) throw new InvalidOperationException("No pending invite found.");
 
         if (dto.State == (byte)InviteState.Accepted) // Accept
         {
@@ -286,21 +299,30 @@ public class TeamService : ITeamService
             // Uniqueness check
             if (team.CompetitionId == null) throw new InvalidOperationException("Team is not associated with a competition.");
             var otherParticipating = await _teamRepo.GetTeamMembersByCompetitionAsync(userId, team.CompetitionId.Value);
-            if (otherParticipating.Any(tm => tm.State == (byte)InviteState.Accepted && tm.TeamId != teamId))
+            if (otherParticipating.Any(tm => tm.TeamId != teamId))
                 throw new InvalidOperationException("You are already a member of another team.");
 
-            member.State = (byte)InviteState.Accepted;
-            member.JoinedAt = DateTime.Now;
+            invite.State = (byte)InviteState.Accepted;
+
+            var newMember = new TeamMember
+            {
+                TeamId = teamId,
+                UserId = userId,
+                IsLeader = false,
+                JoinedAt = DateTime.Now
+            };
+            await _teamRepo.AddTeamMemberAsync(newMember);
 
             // Auto-Cleanup: Void other pending invites for same competition
             var pendingInvites = await _teamRepo.GetPendingInvitesForUserAsync(userId);
-            foreach (var invite in pendingInvites.Where(i => i.Team.CompetitionId == team.CompetitionId && i.TeamId != teamId))
+            foreach (var existingInvite in pendingInvites.Where(i => i.Team.CompetitionId == team.CompetitionId && i.TeamId != teamId))
             {
-                invite.State = (byte)InviteState.Voided; // Voided
+                existingInvite.State = (byte)InviteState.Voided; // Voided
+                await _teamRepo.UpdateTeamInviteAsync(existingInvite);
             }
 
             // Status Promotion
-            int newAcceptedCount = otherParticipating.Count(tm => tm.TeamId == teamId && tm.State == (byte)InviteState.Accepted) + 1; // + 1 for the member just accepted
+            int newAcceptedCount = team.TeamMembers.Count + 1; // +1 for the newly accepted member
             if (team.Competition?.MinTeamSize.HasValue == true && newAcceptedCount >= team.Competition.MinTeamSize.Value)
             {
                 team.Status = (byte)TeamStatus.Participating; // Participating
@@ -308,7 +330,7 @@ public class TeamService : ITeamService
         }
         else if (dto.State == (byte)InviteState.Declined) // Decline
         {
-            member.State = (byte)InviteState.Declined;
+            invite.State = (byte)InviteState.Declined;
         }
         else
         {
@@ -324,7 +346,7 @@ public class TeamService : ITeamService
         if (team == null) throw new KeyNotFoundException("Team not found.");
 
         var member = team.TeamMembers.FirstOrDefault(tm => tm.UserId == userId);
-        if (member == null || member.State != (byte)InviteState.Accepted) throw new InvalidOperationException("You are not an active member of this team.");
+        if (member == null) throw new InvalidOperationException("You are not an active member of this team.");
 
         if (member.IsLeader == true)
         {
@@ -342,11 +364,16 @@ public class TeamService : ITeamService
         if (DateTime.Now > team.Competition?.RegistrationDeadline)
             throw new InvalidOperationException("Cannot leave team after registration deadline.");
 
-        member.State = (byte)InviteState.Voided;
-        await _teamRepo.UpdateTeamMemberAsync(member);
+        var invite = team.TeamInvites.FirstOrDefault(ti => ti.ReceiverId == userId);
+        if (invite != null)
+        {
+            invite.State = (byte)InviteState.Voided;
+            await _teamRepo.UpdateTeamInviteAsync(invite);
+        }
+        await _teamRepo.RemoveTeamMemberAsync(member);
 
         // Status Demotion
-        int acceptedCount = team.TeamMembers.Count(tm => tm.State == (byte)InviteState.Accepted && tm.UserId != userId);
+        int acceptedCount = team.TeamMembers.Count(tm => tm.UserId != userId);
         if (team.Competition?.MinTeamSize.HasValue == true && acceptedCount < team.Competition.MinTeamSize.Value)
         {
             team.Status = (byte)TeamStatus.Draft; // Draft
@@ -370,14 +397,7 @@ public class TeamService : ITeamService
             string status = "Available";
             if (memberRecord != null)
             {
-                status = memberRecord.State switch
-                {
-                    (byte)InviteState.Pending => "Invited",
-                    (byte)InviteState.Accepted => "Joined",
-                    (byte)InviteState.Declined => "Declined",
-                    (byte)InviteState.Voided => "Available",
-                    _ => "Available"
-                };
+                status = "Joined";
             }
 
             result.Add(new UserSearchDto
@@ -392,17 +412,18 @@ public class TeamService : ITeamService
         return result;
     }
 
-    public async Task<IEnumerable<TeamMemberDto>> GetMyPendingInvitesAsync(Guid userId)
+    public async Task<IEnumerable<TeamInviteDto>> GetMyPendingInvitesAsync(Guid userId)
     {
         var invites = await _teamRepo.GetPendingInvitesForUserAsync(userId);
-        return invites.Select(tm => new TeamMemberDto
+        return invites.Select(ti => new TeamInviteDto
         {
-            UserId = tm.UserId,
-            FullName = tm.User?.FullName ?? "Unknown",
-            AvatarUrl = tm.User?.AvatarUrl,
-            IsLeader = tm.IsLeader ?? false,
-            State = tm.State,
-            JoinedAt = tm.JoinedAt
+            InviteId = ti.InviteId,
+            TeamId = ti.TeamId,
+            TeamName = ti.Team?.TeamName ?? "Unknown",
+            CompetitionId = ti.Team?.CompetitionId ?? Guid.Empty,
+            CompetitionTitle = ti.Team?.Competition?.Title ?? "Unknown",
+            State = ti.State,
+            InvitedAt = ti.InvitedAt
         });
     }
 
@@ -420,9 +441,6 @@ public class TeamService : ITeamService
         var newLeader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == dto.NewUserId);
         if (newLeader == null)
             throw new KeyNotFoundException("Target user not found in team.");
-        
-        if (newLeader.State != (byte)InviteState.Accepted)
-            throw new InvalidOperationException("New leader must be an accepted member of the team.");
 
         currentLeader.IsLeader = false;
         newLeader.IsLeader = true;
@@ -445,7 +463,6 @@ public class TeamService : ITeamService
                 FullName = tm.User?.FullName ?? "Unknown",
                 AvatarUrl = tm.User?.AvatarUrl,
                 IsLeader = tm.IsLeader ?? false,
-                State = tm.State,
                 JoinedAt = tm.JoinedAt
             }).ToList()
         };

@@ -42,4 +42,6 @@ public partial class User
     public virtual ICollection<TeamMember> TeamMembers { get; set; } = new List<TeamMember>();
 
     public virtual ICollection<UserSystemRole> UserSystemRoles { get; set; } = new List<UserSystemRole>();
+
+    public virtual ICollection<TeamInvite> TeamInvites { get; set; } = new List<TeamInvite>();
 }

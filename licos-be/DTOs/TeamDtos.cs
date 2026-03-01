@@ -16,8 +16,19 @@ public class TeamMemberDto
     public string FullName { get; set; } = null!;
     public string? AvatarUrl { get; set; }
     public bool IsLeader { get; set; }
-    public byte State { get; set; }
+
     public DateTime? JoinedAt { get; set; }
+}
+
+public class TeamInviteDto
+{
+    public Guid InviteId { get; set; }
+    public Guid TeamId { get; set; }
+    public string TeamName { get; set; } = null!;
+    public Guid CompetitionId { get; set; }
+    public string CompetitionTitle { get; set; } = null!;
+    public byte State { get; set; }
+    public DateTime InvitedAt { get; set; }
 }
 
 public class TeamCreateDto

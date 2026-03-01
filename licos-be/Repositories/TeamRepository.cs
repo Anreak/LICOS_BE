@@ -25,6 +25,7 @@ public class TeamRepository : ITeamRepository
             .Include(t => t.Competition)
             .Include(t => t.TeamMembers)
             .ThenInclude(tm => tm.User)
+            .Include(t => t.TeamInvites)
             .FirstOrDefaultAsync(t => t.TeamId == teamId && !t.IsDeleted);
     }
 
@@ -89,12 +90,37 @@ public class TeamRepository : ITeamRepository
         return await _context.Competitions.FindAsync(competitionId);
     }
 
-    public async Task<IEnumerable<TeamMember>> GetPendingInvitesForUserAsync(Guid userId)
+    public async Task<TeamInvite?> GetTeamInviteAsync(Guid teamId, Guid userId)
     {
-        return await _context.TeamMembers
-            .Include(tm => tm.Team)
+        return await _context.TeamInvites
+            .FirstOrDefaultAsync(ti => ti.TeamId == teamId && ti.ReceiverId == userId);
+    }
+
+    public async Task<IEnumerable<TeamInvite>> GetTeamInvitesByCompetitionAsync(Guid userId, Guid competitionId)
+    {
+        return await _context.TeamInvites
+            .Include(ti => ti.Team)
+            .Where(ti => ti.ReceiverId == userId && ti.Team.CompetitionId == competitionId && !ti.Team.IsDeleted)
+            .ToListAsync();
+    }
+
+    public async Task AddTeamInviteAsync(TeamInvite invite)
+    {
+        await _context.TeamInvites.AddAsync(invite);
+    }
+
+    public async Task UpdateTeamInviteAsync(TeamInvite invite)
+    {
+        _context.TeamInvites.Update(invite);
+        await Task.CompletedTask;
+    }
+
+    public async Task<IEnumerable<TeamInvite>> GetPendingInvitesForUserAsync(Guid userId)
+    {
+        return await _context.TeamInvites
+            .Include(ti => ti.Team)
             .ThenInclude(t => t.Competition)
-            .Where(tm => tm.UserId == userId && tm.State == 0 && !tm.Team.IsDeleted)
+            .Where(ti => ti.ReceiverId == userId && ti.State == 0 && !ti.Team.IsDeleted)
             .ToListAsync();
     }
 
