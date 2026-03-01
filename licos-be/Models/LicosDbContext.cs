@@ -64,7 +64,7 @@ public partial class LicosDbContext : DbContext
         if (!optionsBuilder.IsConfigured)
         {
 #warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
-            optionsBuilder.UseSqlServer("Server=PA-GBU;uid=sa;pwd=123;database=LICOS_DB;Encrypt=False;TrustServerCertificate=True;");
+            optionsBuilder.UseSqlServer("Server=NGOCNGHIA;uid=sa;pwd=06112002;database=LICOS_DB;Encrypt=False;TrustServerCertificate=True;");
         }
     }
 
