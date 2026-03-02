@@ -17,7 +17,7 @@ public class TeamController : ControllerBase
     }
 
     // Temporary hardcoded UserId for demonstration/testing
-    private Guid CurrentUserId => Guid.Parse("00000000-0000-0000-0000-000000000001");
+    private Guid CurrentUserId => Guid.Parse("62748B75-B60B-4B5D-A962-60B05E95B00A");
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetTeam(Guid id)
