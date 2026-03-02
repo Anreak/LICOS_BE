@@ -33,8 +33,8 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "leader1@test.com" });
-                context.Users.Add(new User { UserId = targetUserId, FullName = "Target User", Email = "target1@test.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "leader1@test.com", Role = "Member" });
+                context.Users.Add(new User { UserId = targetUserId, FullName = "Target User", Email = "target1@test.com", Role = "Member" });
                 context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp 1", MaxTeamSize = 5, RegistrationDeadline = DateTime.Now.AddDays(10) });
                 
                 var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 1 };
@@ -75,9 +75,9 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l2@t.com" });
-                context.Users.Add(new User { UserId = targetUserId, FullName = "Target", Email = "t2@t.com" });
-                context.Users.Add(new User { UserId = extraUserId, FullName = "Extra", Email = "e2@t.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l2@t.com", Role = "Member" });
+                context.Users.Add(new User { UserId = targetUserId, FullName = "Target", Email = "t2@t.com", Role = "Member" });
+                context.Users.Add(new User { UserId = extraUserId, FullName = "Extra", Email = "e2@t.com", Role = "Member" });
                 
                 context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 2, RegistrationDeadline = DateTime.Now.AddDays(10) }); // Max Size: 2
                 
@@ -110,8 +110,8 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l3@t.com" });
-                context.Users.Add(new User { UserId = targetUserId, FullName = "Target", Email = "t3@t.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l3@t.com", Role = "Member" });
+                context.Users.Add(new User { UserId = targetUserId, FullName = "Target", Email = "t3@t.com", Role = "Member" });
                 
                 context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 2, RegistrationDeadline = DateTime.Now.AddDays(10) }); // Max Size = 2
                 
@@ -147,8 +147,8 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l4@t.com" });
-                context.Users.Add(new User { UserId = targetUserId, FullName = "Target", Email = "t4@t.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l4@t.com", Role = "Member" });
+                context.Users.Add(new User { UserId = targetUserId, FullName = "Target", Email = "t4@t.com", Role = "Member" });
                 context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 5, RegistrationDeadline = DateTime.Now.AddDays(10) });
                 
                 context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Delta" });
@@ -181,8 +181,8 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l5@t.com" });
-                context.Users.Add(new User { UserId = targetUserId, FullName = "Target", Email = "t5@t.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l5@t.com", Role = "Member" });
+                context.Users.Add(new User { UserId = targetUserId, FullName = "Target", Email = "t5@t.com", Role = "Member" });
                 context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 5, RegistrationDeadline = DateTime.Now.AddDays(10) });
                 
                 context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Epsilon" });
@@ -216,7 +216,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l6@t.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l6@t.com", Role = "Member" });
                 context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 5, RegistrationDeadline = DateTime.Now.AddDays(10) });
                 
                 context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Eta" });
@@ -236,3 +236,4 @@ namespace Licos_BE_Test.Services
         }
     }
 }
+

@@ -31,7 +31,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
                 context.Competitions.Add(new Competition 
                 { 
                     CompetitionId = compId, 
@@ -82,7 +82,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
                 context.Competitions.Add(new Competition 
                 { 
                     CompetitionId = compId, 
@@ -123,7 +123,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
                 context.Competitions.Add(new Competition 
                 { 
                     CompetitionId = compId, 
@@ -168,7 +168,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
                 context.Competitions.Add(new Competition 
                 { 
                     CompetitionId = compId, 
@@ -210,7 +210,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
                 context.Competitions.Add(new Competition 
                 { 
                     CompetitionId = compId, 
@@ -253,7 +253,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
                 context.SaveChanges();
                 // No Competition added
             }
@@ -287,7 +287,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com" });
+                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
                 context.Competitions.Add(new Competition 
                 { 
                     CompetitionId = compId, 
@@ -326,3 +326,4 @@ namespace Licos_BE_Test.Services
         }
     }
 }
+

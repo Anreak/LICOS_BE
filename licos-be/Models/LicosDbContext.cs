@@ -455,8 +455,7 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.JoinCode).HasMaxLength(20);
             entity.Property(e => e.Status)
-                .HasMaxLength(20)
-                .HasDefaultValue("Pending");
+                .HasDefaultValue((byte)0);
             entity.Property(e => e.TeamName).HasMaxLength(100);
             entity.Property(e => e.IsDeleted).HasDefaultValue(false);
             entity.Property(e => e.RowVersion)
