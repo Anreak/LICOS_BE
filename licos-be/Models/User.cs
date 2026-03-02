@@ -9,8 +9,6 @@ public partial class User
 
     public string Email { get; set; } = null!;
 
-    public string? PasswordHash { get; set; }
-
     public string FullName { get; set; } = null!;
 
     public string? AvatarUrl { get; set; }
@@ -20,6 +18,9 @@ public partial class User
     public string? Status { get; set; }
 
     public DateTime? CreatedAt { get; set; }
+    public string? GoogleSub { get; set; } 
+
+    public string Role { get; set; } = null!;
 
     public virtual ICollection<CompetitionStaff> CompetitionStaffs { get; set; } = new List<CompetitionStaff>();
 

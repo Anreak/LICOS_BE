@@ -13,7 +13,7 @@ public partial class TeamMember
 
     public DateTime? JoinedAt { get; set; }
 
-
+    public bool? State { get; set; }
 
     public virtual Team Team { get; set; } = null!;
 

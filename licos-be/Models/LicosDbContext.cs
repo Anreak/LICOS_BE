@@ -61,20 +61,12 @@ public partial class LicosDbContext : DbContext
 
     public virtual DbSet<UserSystemRole> UserSystemRoles { get; set; }
 
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-    {
-        if (!optionsBuilder.IsConfigured)
-        {
-#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
-            optionsBuilder.UseSqlServer("Server=PA-GBU;uid=sa;pwd=123;database=LICOS_DB;Encrypt=False;TrustServerCertificate=True;");
-        }
-    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AiContent>(entity =>
         {
-            entity.HasKey(e => e.ContentId).HasName("PK__AiConten__2907A87E05473B98");
+            entity.HasKey(e => e.ContentId).HasName("PK__AiConten__2907A87EF7C4F82A");
 
             entity.ToTable("AiContent");
 
@@ -87,12 +79,12 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Competition).WithMany(p => p.AiContents)
                 .HasForeignKey(d => d.CompetitionId)
-                .HasConstraintName("FK__AiContent__Compe__5CD6CB2B");
+                .HasConstraintName("FK__AiContent__Compe__778AC167");
         });
 
         modelBuilder.Entity<CertTemplateField>(entity =>
         {
-            entity.HasKey(e => e.FieldId).HasName("PK__CertTemp__C8B6FF277B7F0AEB");
+            entity.HasKey(e => e.FieldId).HasName("PK__CertTemp__C8B6FF275353C2E7");
 
             entity.ToTable("CertTemplateField");
 
@@ -105,12 +97,12 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Template).WithMany(p => p.CertTemplateFields)
                 .HasForeignKey(d => d.TemplateId)
-                .HasConstraintName("FK__CertTempl__Templ__160F4887");
+                .HasConstraintName("FK__CertTempl__Templ__797309D9");
         });
 
         modelBuilder.Entity<CertificateTemplate>(entity =>
         {
-            entity.HasKey(e => e.TemplateId).HasName("PK__Certific__F87ADD07D9E49A8B");
+            entity.HasKey(e => e.TemplateId).HasName("PK__Certific__F87ADD07322EDF7D");
 
             entity.ToTable("CertificateTemplate");
 
@@ -125,12 +117,12 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Competition).WithMany(p => p.CertificateTemplates)
                 .HasForeignKey(d => d.CompetitionId)
-                .HasConstraintName("FK__Certifica__Compe__114A936A");
+                .HasConstraintName("FK__Certifica__Compe__787EE5A0");
         });
 
         modelBuilder.Entity<Competition>(entity =>
         {
-            entity.HasKey(e => e.CompetitionId).HasName("PK__Competit__8F32F4F35CBFCC16");
+            entity.HasKey(e => e.CompetitionId).HasName("PK__Competit__8F32F4F360A42A78");
 
             entity.ToTable("Competition");
 
@@ -149,12 +141,12 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Organizer).WithMany(p => p.Competitions)
                 .HasForeignKey(d => d.OrganizerId)
-                .HasConstraintName("FK__Competiti__Organ__4F7CD00D");
+                .HasConstraintName("FK__Competiti__Organ__7A672E12");
         });
 
         modelBuilder.Entity<CompetitionMedium>(entity =>
         {
-            entity.HasKey(e => e.MediaId).HasName("PK__Competit__B2C2B5AF6661C6DD");
+            entity.HasKey(e => e.MediaId).HasName("PK__Competit__B2C2B5AFE5028E2E");
 
             entity.Property(e => e.MediaId)
                 .HasDefaultValueSql("(newid())")
@@ -168,12 +160,12 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Competition).WithMany(p => p.CompetitionMedia)
                 .HasForeignKey(d => d.CompetitionId)
-                .HasConstraintName("FK__Competiti__Compe__5812160E");
+                .HasConstraintName("FK__Competiti__Compe__7B5B524B");
         });
 
         modelBuilder.Entity<CompetitionRound>(entity =>
         {
-            entity.HasKey(e => e.RoundId).HasName("PK__Competit__94D84E1A58B66C40");
+            entity.HasKey(e => e.RoundId).HasName("PK__Competit__94D84E1A93580227");
 
             entity.ToTable("CompetitionRound");
 
@@ -186,12 +178,12 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Competition).WithMany(p => p.CompetitionRounds)
                 .HasForeignKey(d => d.CompetitionId)
-                .HasConstraintName("FK__Competiti__Compe__74AE54BC");
+                .HasConstraintName("FK__Competiti__Compe__7C4F7684");
         });
 
         modelBuilder.Entity<CompetitionStaff>(entity =>
         {
-            entity.HasKey(e => new { e.CompetitionId, e.UserId }).HasName("PK__Competit__5E4A78396A2E6514");
+            entity.HasKey(e => new { e.CompetitionId, e.UserId }).HasName("PK__Competit__5E4A7839306A390D");
 
             entity.ToTable("CompetitionStaff");
 
@@ -202,21 +194,21 @@ public partial class LicosDbContext : DbContext
             entity.HasOne(d => d.Competition).WithMany(p => p.CompetitionStaffs)
                 .HasForeignKey(d => d.CompetitionId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__Competiti__Compe__628FA481");
+                .HasConstraintName("FK__Competiti__Compe__7D439ABD");
 
             entity.HasOne(d => d.StaffRole).WithMany(p => p.CompetitionStaffs)
                 .HasForeignKey(d => d.StaffRoleId)
-                .HasConstraintName("FK__Competiti__Staff__6477ECF3");
+                .HasConstraintName("FK__Competiti__Staff__7E37BEF6");
 
             entity.HasOne(d => d.User).WithMany(p => p.CompetitionStaffs)
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__Competiti__UserI__6383C8BA");
+                .HasConstraintName("FK__Competiti__UserI__7F2BE32F");
         });
 
         modelBuilder.Entity<CompetitionStaffRole>(entity =>
         {
-            entity.HasKey(e => e.StaffRoleId).HasName("PK__Competit__10792D71A30E1C78");
+            entity.HasKey(e => e.StaffRoleId).HasName("PK__Competit__10792D71AAB32D3A");
 
             entity.ToTable("CompetitionStaffRole");
 
@@ -226,7 +218,7 @@ public partial class LicosDbContext : DbContext
 
         modelBuilder.Entity<DisputeMessage>(entity =>
         {
-            entity.HasKey(e => e.MessageId).HasName("PK__DisputeM__C87C037C389F69B0");
+            entity.HasKey(e => e.MessageId).HasName("PK__DisputeM__C87C037C174BC212");
 
             entity.ToTable("DisputeMessage");
 
@@ -239,16 +231,16 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Sender).WithMany(p => p.DisputeMessages)
                 .HasForeignKey(d => d.SenderId)
-                .HasConstraintName("FK__DisputeMe__Sende__2645B050");
+                .HasConstraintName("FK__DisputeMe__Sende__00200768");
 
             entity.HasOne(d => d.Thread).WithMany(p => p.DisputeMessages)
                 .HasForeignKey(d => d.ThreadId)
-                .HasConstraintName("FK__DisputeMe__Threa__25518C17");
+                .HasConstraintName("FK__DisputeMe__Threa__01142BA1");
         });
 
         modelBuilder.Entity<DisputeThread>(entity =>
         {
-            entity.HasKey(e => e.ThreadId).HasName("PK__DisputeT__688356E4CC9482D0");
+            entity.HasKey(e => e.ThreadId).HasName("PK__DisputeT__688356E471962FB0");
 
             entity.ToTable("DisputeThread");
 
@@ -263,12 +255,12 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Competition).WithMany(p => p.DisputeThreads)
                 .HasForeignKey(d => d.CompetitionId)
-                .HasConstraintName("FK__DisputeTh__Compe__1F98B2C1");
+                .HasConstraintName("FK__DisputeTh__Compe__02084FDA");
         });
 
         modelBuilder.Entity<IssuedCertificate>(entity =>
         {
-            entity.HasKey(e => e.CertId).HasName("PK__IssuedCe__E5BD38E5BD76D99D");
+            entity.HasKey(e => e.CertId).HasName("PK__IssuedCe__E5BD38E52D287253");
 
             entity.ToTable("IssuedCertificate");
 
@@ -284,16 +276,16 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Claim).WithMany(p => p.IssuedCertificates)
                 .HasForeignKey(d => d.ClaimId)
-                .HasConstraintName("FK__IssuedCer__Claim__19DFD96B");
+                .HasConstraintName("FK__IssuedCer__Claim__02FC7413");
 
             entity.HasOne(d => d.User).WithMany(p => p.IssuedCertificates)
                 .HasForeignKey(d => d.UserId)
-                .HasConstraintName("FK__IssuedCer__UserI__1AD3FDA4");
+                .HasConstraintName("FK__IssuedCer__UserI__03F0984C");
         });
 
         modelBuilder.Entity<Notification>(entity =>
         {
-            entity.HasKey(e => e.NotificationId).HasName("PK__Notifica__20CF2E326CB63BAC");
+            entity.HasKey(e => e.NotificationId).HasName("PK__Notifica__20CF2E3266747AC4");
 
             entity.ToTable("Notification");
 
@@ -308,12 +300,12 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Receiver).WithMany(p => p.Notifications)
                 .HasForeignKey(d => d.ReceiverId)
-                .HasConstraintName("FK__Notificat__Recei__49C3F6B7");
+                .HasConstraintName("FK__Notificat__Recei__04E4BC85");
         });
 
         modelBuilder.Entity<Prize>(entity =>
         {
-            entity.HasKey(e => e.PrizeId).HasName("PK__Prize__5C36F4BB90B38DD6");
+            entity.HasKey(e => e.PrizeId).HasName("PK__Prize__5C36F4BB02E753AA");
 
             entity.ToTable("Prize");
 
@@ -329,12 +321,12 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Competition).WithMany(p => p.Prizes)
                 .HasForeignKey(d => d.CompetitionId)
-                .HasConstraintName("FK__Prize__Competiti__06CD04F7");
+                .HasConstraintName("FK__Prize__Competiti__05D8E0BE");
         });
 
         modelBuilder.Entity<ResultReport>(entity =>
         {
-            entity.HasKey(e => e.ReportId).HasName("PK__ResultRe__D5BD48E52BC97A05");
+            entity.HasKey(e => e.ReportId).HasName("PK__ResultRe__D5BD48E5EE8E7B44");
 
             entity.ToTable("ResultReport");
 
@@ -354,20 +346,20 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Reporter).WithMany(p => p.ResultReportReporters)
                 .HasForeignKey(d => d.ReporterId)
-                .HasConstraintName("FK__ResultRep__Repor__00200768");
+                .HasConstraintName("FK__ResultRep__Repor__06CD04F7");
 
             entity.HasOne(d => d.Resolver).WithMany(p => p.ResultReportResolvers)
                 .HasForeignKey(d => d.ResolverId)
-                .HasConstraintName("FK__ResultRep__Resol__02084FDA");
+                .HasConstraintName("FK__ResultRep__Resol__07C12930");
 
             entity.HasOne(d => d.Result).WithMany(p => p.ResultReports)
                 .HasForeignKey(d => d.ResultId)
-                .HasConstraintName("FK__ResultRep__Resul__7F2BE32F");
+                .HasConstraintName("FK__ResultRep__Resul__08B54D69");
         });
 
         modelBuilder.Entity<RewardClaim>(entity =>
         {
-            entity.HasKey(e => e.ClaimId).HasName("PK__RewardCl__EF2E13BB4D7BAF82");
+            entity.HasKey(e => e.ClaimId).HasName("PK__RewardCl__EF2E13BBE1FBB329");
 
             entity.ToTable("RewardClaim");
 
@@ -381,11 +373,11 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.Prize).WithMany(p => p.RewardClaims)
                 .HasForeignKey(d => d.PrizeId)
-                .HasConstraintName("FK__RewardCla__Prize__0A9D95DB");
+                .HasConstraintName("FK__RewardCla__Prize__09A971A2");
 
             entity.HasOne(d => d.Result).WithMany(p => p.RewardClaims)
                 .HasForeignKey(d => d.ResultId)
-                .HasConstraintName("FK__RewardCla__Resul__0C85DE4D");
+                .HasConstraintName("FK__RewardCla__Resul__0A9D95DB");
 
             entity.HasOne(d => d.Team).WithMany(p => p.RewardClaims)
                 .HasForeignKey(d => d.TeamId)
@@ -394,7 +386,7 @@ public partial class LicosDbContext : DbContext
 
         modelBuilder.Entity<RoundResult>(entity =>
         {
-            entity.HasKey(e => e.ResultId).HasName("PK__RoundRes__9769022838C4147B");
+            entity.HasKey(e => e.ResultId).HasName("PK__RoundRes__97690228A2905B04");
 
             entity.ToTable("RoundResult");
 
@@ -411,20 +403,20 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.GradedByNavigation).WithMany(p => p.RoundResults)
                 .HasForeignKey(d => d.GradedBy)
-                .HasConstraintName("FK__RoundResu__Grade__7B5B524B");
+                .HasConstraintName("FK__RoundResu__Grade__0C85DE4D");
 
             entity.HasOne(d => d.Round).WithMany(p => p.RoundResults)
                 .HasForeignKey(d => d.RoundId)
-                .HasConstraintName("FK__RoundResu__Round__787EE5A0");
+                .HasConstraintName("FK__RoundResu__Round__0D7A0286");
 
             entity.HasOne(d => d.Team).WithMany(p => p.RoundResults)
                 .HasForeignKey(d => d.TeamId)
-                .HasConstraintName("FK__RoundResu__TeamI__797309D9");
+                .HasConstraintName("FK__RoundResu__TeamI__0E6E26BF");
         });
 
         modelBuilder.Entity<SystemConfig>(entity =>
         {
-            entity.HasKey(e => e.ConfigKey).HasName("PK__SystemCo__4A306785F15DA54F");
+            entity.HasKey(e => e.ConfigKey).HasName("PK__SystemCo__4A3067858BA9AE02");
 
             entity.ToTable("SystemConfig");
 
@@ -433,16 +425,16 @@ public partial class LicosDbContext : DbContext
 
             entity.HasOne(d => d.UpdatedByNavigation).WithMany(p => p.SystemConfigs)
                 .HasForeignKey(d => d.UpdatedBy)
-                .HasConstraintName("FK__SystemCon__Updat__44FF419A");
+                .HasConstraintName("FK__SystemCon__Updat__0F624AF8");
         });
 
         modelBuilder.Entity<SystemRole>(entity =>
         {
-            entity.HasKey(e => e.RoleId).HasName("PK__SystemRo__8AFACE3A99838CAA");
+            entity.HasKey(e => e.RoleId).HasName("PK__SystemRo__8AFACE3A8A2D12DB");
 
             entity.ToTable("SystemRole");
 
-            entity.HasIndex(e => e.RoleName, "UQ__SystemRo__8A2B6160C9C4089C").IsUnique();
+            entity.HasIndex(e => e.RoleName, "UQ__SystemRo__8A2B616060370E41").IsUnique();
 
             entity.Property(e => e.RoleId).HasColumnName("RoleID");
             entity.Property(e => e.Description).HasMaxLength(255);
@@ -451,7 +443,7 @@ public partial class LicosDbContext : DbContext
 
         modelBuilder.Entity<Team>(entity =>
         {
-            entity.HasKey(e => e.TeamId).HasName("PK__Team__123AE7B96C524079");
+            entity.HasKey(e => e.TeamId).HasName("PK__Team__123AE7B962C88A57");
 
             entity.ToTable("Team");
 
@@ -463,40 +455,36 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.JoinCode).HasMaxLength(20);
             entity.Property(e => e.Status)
-                .HasColumnType("tinyint")
-                .HasDefaultValue((byte)0);
+                .HasMaxLength(20)
+                .HasDefaultValue("Pending");
             entity.Property(e => e.TeamName).HasMaxLength(100);
-            entity.Property(e => e.IsDeleted).HasDefaultValue(false);
-            entity.Property(e => e.RowVersion)
-                .IsRowVersion()
-                .IsConcurrencyToken();
 
             entity.HasOne(d => d.Competition).WithMany(p => p.Teams)
                 .HasForeignKey(d => d.CompetitionId)
-                .HasConstraintName("FK__Team__Competitio__68487DD7");
+                .HasConstraintName("FK__Team__Competitio__10566F31");
         });
 
         modelBuilder.Entity<TeamMember>(entity =>
         {
-            entity.HasKey(e => new { e.TeamId, e.UserId }).HasName("PK__TeamMemb__C3426B73447FB78C");
+            entity.HasKey(e => new { e.TeamId, e.UserId }).HasName("PK__TeamMemb__C3426B73286DCB54");
 
             entity.ToTable("TeamMember");
 
             entity.Property(e => e.TeamId).HasColumnName("TeamID");
             entity.Property(e => e.UserId).HasColumnName("UserID");
             entity.Property(e => e.IsLeader).HasDefaultValue(false);
-            entity.Property(e => e.JoinedAt);
-
+            entity.Property(e => e.JoinedAt).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.State).HasDefaultValue(false);
 
             entity.HasOne(d => d.Team).WithMany(p => p.TeamMembers)
                 .HasForeignKey(d => d.TeamId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__TeamMembe__TeamI__6D0D32F4");
+                .HasConstraintName("FK__TeamMembe__TeamI__114A936A");
 
             entity.HasOne(d => d.User).WithMany(p => p.TeamMembers)
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__TeamMembe__UserI__6E01572D");
+                .HasConstraintName("FK__TeamMembe__UserI__123EB7A3");
         });
 
         modelBuilder.Entity<TeamInvite>(entity =>
@@ -528,11 +516,17 @@ public partial class LicosDbContext : DbContext
 
         modelBuilder.Entity<User>(entity =>
         {
-            entity.HasKey(e => e.UserId).HasName("PK__User__1788CCAC65ACC860");
+            entity.HasKey(e => e.UserId).HasName("PK__User__1788CCACC61D0B36");
 
             entity.ToTable("User");
 
-            entity.HasIndex(e => e.Email, "UQ__User__A9D10534457EE555").IsUnique();
+            entity.HasIndex(e => e.Email, "UQ__User__A9D10534394DA664").IsUnique();
+
+            entity.HasIndex(e => e.Email, "UX_User_Email").IsUnique();
+
+            entity.HasIndex(e => e.GoogleSub, "UX_User_GoogleSub")
+                .IsUnique()
+                .HasFilter("[GoogleSub] IS NOT NULL");
 
             entity.Property(e => e.UserId)
                 .HasDefaultValueSql("(newid())")
@@ -543,7 +537,11 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
             entity.Property(e => e.Email).HasMaxLength(255);
             entity.Property(e => e.FullName).HasMaxLength(100);
+            entity.Property(e => e.GoogleSub).HasMaxLength(128);
             entity.Property(e => e.PhoneNumber).HasMaxLength(20);
+            entity.Property(e => e.Role)
+                .HasMaxLength(30)
+                .HasDefaultValue("Member");
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .HasDefaultValue("Active");
@@ -551,7 +549,7 @@ public partial class LicosDbContext : DbContext
 
         modelBuilder.Entity<UserSystemRole>(entity =>
         {
-            entity.HasKey(e => new { e.UserId, e.RoleId }).HasName("PK__UserSyst__AF27604F130E0BFC");
+            entity.HasKey(e => new { e.UserId, e.RoleId }).HasName("PK__UserSyst__AF27604FB67F12CF");
 
             entity.ToTable("UserSystemRole");
 
@@ -562,12 +560,12 @@ public partial class LicosDbContext : DbContext
             entity.HasOne(d => d.Role).WithMany(p => p.UserSystemRoles)
                 .HasForeignKey(d => d.RoleId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__UserSyste__RoleI__4222D4EF");
+                .HasConstraintName("FK__UserSyste__RoleI__1332DBDC");
 
             entity.HasOne(d => d.User).WithMany(p => p.UserSystemRoles)
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__UserSyste__UserI__412EB0B6");
+                .HasConstraintName("FK__UserSyste__UserI__14270015");
         });
 
         OnModelCreatingPartial(modelBuilder);
