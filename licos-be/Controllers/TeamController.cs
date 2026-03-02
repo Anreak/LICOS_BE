@@ -1,10 +1,13 @@
 using licos_be.DTOs;
 using licos_be.Interfaces.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace licos_be.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class TeamController : ControllerBase
@@ -17,7 +20,20 @@ public class TeamController : ControllerBase
     }
 
     // Temporary hardcoded UserId for demonstration/testing
-    private Guid CurrentUserId => Guid.Parse("62748B75-B60B-4B5D-A962-60B05E95B00A");
+    private Guid CurrentUserId 
+    {
+        get 
+        {
+            var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value 
+                               ?? User.FindFirst("id")?.Value; // Adjust scheme based on TaiNA's TokenService
+
+            if (Guid.TryParse(userIdString, out Guid userId))
+            {
+                return userId;
+            }
+            throw new UnauthorizedAccessException("User is not authenticated.");
+        }
+    }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetTeam(Guid id)

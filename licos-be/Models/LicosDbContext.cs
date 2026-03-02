@@ -458,6 +458,10 @@ public partial class LicosDbContext : DbContext
                 .HasMaxLength(20)
                 .HasDefaultValue("Pending");
             entity.Property(e => e.TeamName).HasMaxLength(100);
+            entity.Property(e => e.IsDeleted).HasDefaultValue(false);
+            entity.Property(e => e.RowVersion)
+                .IsRowVersion()
+                .IsConcurrencyToken();
 
             entity.HasOne(d => d.Competition).WithMany(p => p.Teams)
                 .HasForeignKey(d => d.CompetitionId)

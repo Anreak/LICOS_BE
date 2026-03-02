@@ -16,7 +16,6 @@ public static class DatabaseSeeder
         var userFaker = new Faker<User>()
             .RuleFor(u => u.UserId, f => Guid.NewGuid())
             .RuleFor(u => u.Email, f => f.Internet.Email())
-            .RuleFor(u => u.PasswordHash, f => "mocked_hash_" + f.Random.AlphaNumeric(10))
             .RuleFor(u => u.FullName, f => f.Name.FullName())
             .RuleFor(u => u.AvatarUrl, f => f.Internet.Avatar())
             .RuleFor(u => u.PhoneNumber, f => f.Phone.PhoneNumber("##########"))

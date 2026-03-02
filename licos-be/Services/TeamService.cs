@@ -456,7 +456,7 @@ public class TeamService : ITeamService
             CompetitionId = team.CompetitionId ?? Guid.Empty,
             TeamName = team.TeamName,
             Description = team.Description,
-            Status = team.Status,
+            Status = team.Status ?? 0, 
             Members = team.TeamMembers.Select(tm => new TeamMemberDto
             {
                 UserId = tm.UserId,

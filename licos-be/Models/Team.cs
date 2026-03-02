@@ -15,9 +15,14 @@ public partial class Team
 
     public string? Description { get; set; }
 
-    public string? Status { get; set; }
+    public byte? Status { get; set; }
 
     public DateTime? CreatedAt { get; set; }
+
+    public bool IsDeleted { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Timestamp]
+    public byte[] RowVersion { get; set; } = new byte[8];
 
     public virtual Competition? Competition { get; set; }
 
