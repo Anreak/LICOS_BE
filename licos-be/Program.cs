@@ -26,6 +26,18 @@ var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<LicosDbContext>();
+        db.Database.EnsureDeleted();
+        db.Database.EnsureCreated();
+        
+        // Seed bogus data
+        Console.WriteLine("--> Commencing Database Seeding...");
+        licos_be.Data.DatabaseSeeder.SeedAsync(db).Wait();
+        Console.WriteLine("--> Database Seeding Completed Successfully.");
+    }
+
     app.UseSwagger();
     app.UseSwaggerUI();
 }
