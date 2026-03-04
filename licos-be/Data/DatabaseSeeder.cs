@@ -22,7 +22,20 @@ public static class DatabaseSeeder
             .RuleFor(u => u.Status, f => "Active")
             .RuleFor(u => u.CreatedAt, f => f.Date.Past(1));
 
-        var users = userFaker.Generate(50);
+        var users = userFaker.Generate(49);
+        
+        var explicitUserId = Guid.Parse("62748B75-B60B-4B5D-A962-60B05E95B00A");
+        var explicitUser = new User
+        {
+            UserId = explicitUserId,
+            Email = "wibuneverdia@gmail.com",
+            FullName = "Wibu Neverdia",
+            AvatarUrl = "https://cloudflare-ipfs.com/ipfs/Qmd3W5DuhgHirLHGVixi6V76LhCkZUz6pnFt5AJBiyvHye/avatar/1.jpg",
+            PhoneNumber = "1234567890",
+            Status = "Active",
+            CreatedAt = DateTime.UtcNow.AddDays(-10)
+        };
+        users.Insert(0, explicitUser);
         await context.Users.AddRangeAsync(users);
         await context.SaveChangesAsync();
 
@@ -131,6 +144,36 @@ public static class DatabaseSeeder
                         InvitedAt = faker.Date.Recent(7)
                     };
                     teamInvites.Add(pInvite);
+                }
+            }
+            
+            // 5. Explicit invites for wibuneverdia in ALL competitions that allow teams
+            foreach (var comp in teamComps)
+            {
+                var compTeam = teams.FirstOrDefault(t => t.CompetitionId == comp.CompetitionId);
+                if (compTeam != null)
+                {
+                    // Avoid duplicating an invite if Bogus already picked this user, which could happen
+                    var alreadyInvited = teamInvites.Any(ti => ti.TeamId == compTeam.TeamId && ti.ReceiverId == explicitUserId);
+                    var alreadyMember = teamMembers.Any(tm => tm.TeamId == compTeam.TeamId && tm.UserId == explicitUserId);
+                    
+                    if (!alreadyInvited && !alreadyMember)
+                    {
+                        teamInvites.Add(new TeamInvite
+                        {
+                            InviteId = Guid.NewGuid(),
+                            TeamId = compTeam.TeamId,
+                            ReceiverId = explicitUserId,
+                            State = 0, // Pending
+                            InvitedAt = DateTime.UtcNow.AddDays(-1)
+                        });
+                    }
+                    else if (alreadyInvited)
+                    {
+                        // Ensure it's not in accepted state per user requirements
+                        var existingInvite = teamInvites.First(ti => ti.TeamId == compTeam.TeamId && ti.ReceiverId == explicitUserId);
+                        existingInvite.State = 0; // Force it to Pending
+                    }
                 }
             }
             

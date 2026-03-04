@@ -4,7 +4,7 @@ namespace licos_be.Interfaces.Services;
 
 public interface ITeamService
 {
-    Task<TeamDto?> GetTeamAsync(Guid teamId);
+    Task<TeamDto?> GetTeamAsync(Guid viewerId, Guid teamId);
     Task<TeamDto> CreateTeamAsync(Guid leaderId, TeamCreateDto dto);
     Task UpdateTeamAsync(Guid leaderId, Guid teamId, TeamUpdateDto dto);
     Task DeleteTeamAsync(Guid leaderId, Guid teamId);

@@ -12,6 +12,17 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.WithOrigins("https://localhost:7223", "http://localhost:5223")
+              .AllowAnyMethod()
+              .AllowAnyHeader()
+              .AllowCredentials(); // needed if using cookies
+    });
+});
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
@@ -85,17 +96,17 @@ var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
-    //using (var scope = app.Services.CreateScope())
-    //{
-    //    var db = scope.ServiceProvider.GetRequiredService<LicosDbContext>();
-    //    db.Database.EnsureDeleted();
-    //    db.Database.EnsureCreated();
-        
-    //    // Seed bogus data
-    //    Console.WriteLine("--> Commencing Database Seeding...");
-    //    licos_be.Data.DatabaseSeeder.SeedAsync(db).Wait();
-    //    Console.WriteLine("--> Database Seeding Completed Successfully.");
-    //}
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<LicosDbContext>();
+        db.Database.EnsureDeleted();
+        db.Database.EnsureCreated();
+
+        // Seed bogus data
+        Console.WriteLine("--> Commencing Database Seeding...");
+        licos_be.Data.DatabaseSeeder.SeedAsync(db).Wait();
+        Console.WriteLine("--> Database Seeding Completed Successfully.");
+    }
 
     app.UseSwagger();
     app.UseSwaggerUI(c =>
@@ -106,6 +117,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseCors();
 
 app.UseAuthentication();
 app.UseAuthorization();

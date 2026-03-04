@@ -38,9 +38,16 @@ public class TeamController : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetTeam(Guid id)
     {
-        var team = await _teamService.GetTeamAsync(id);
-        if (team == null) return NotFound();
-        return Ok(team);
+        try
+        {
+            var team = await _teamService.GetTeamAsync(CurrentUserId, id);
+            if (team == null) return NotFound();
+            return Ok(team);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Forbid(ex.Message);
+        }
     }
 
     [HttpPost]

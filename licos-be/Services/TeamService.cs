@@ -33,12 +33,22 @@ public class TeamService : ITeamService
         _userRepo = userRepo;
     }
 
-    public async Task<TeamDto?> GetTeamAsync(Guid teamId)
+    public async Task<TeamDto?> GetTeamAsync(Guid viewerId, Guid teamId)
     {
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) return null;
 
-        return MapToDto(team);
+        var isMember = team.TeamMembers.Any(tm => tm.UserId == viewerId);
+        var hasPendingInvite = team.TeamInvites.Any(ti => ti.ReceiverId == viewerId && ti.State == (byte)InviteState.Pending);
+
+        if (!isMember && !hasPendingInvite)
+        {
+            throw new UnauthorizedAccessException("You are not authorized to view this team.");
+        }
+
+        var dto = MapToDto(team);
+        dto.HasPendingInvite = hasPendingInvite;
+        return dto;
     }
 
     public async Task<TeamDto> CreateTeamAsync(Guid leaderId, TeamCreateDto dto)

@@ -7,6 +7,7 @@ public class TeamDto
     public string? TeamName { get; set; }
     public string? Description { get; set; }
     public byte Status { get; set; }
+    public bool HasPendingInvite { get; set; }
     public List<TeamMemberDto> Members { get; set; } = new();
 }
 
