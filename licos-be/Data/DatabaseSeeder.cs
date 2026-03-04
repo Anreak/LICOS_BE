@@ -57,6 +57,7 @@ public static class DatabaseSeeder
 
         var competitions = compFaker.Generate(5);
         // Ensure at least one is TeamOnly and Open
+        competitions[0].CompetitionId = Guid.Parse("11111111-1111-1111-1111-111111111111");
         competitions[0].IsTeamOnly = true;
         competitions[0].Status = "Open";
 
@@ -93,7 +94,8 @@ public static class DatabaseSeeder
                 
                 var faker = new Bogus.Faker();
                 int memberCount = faker.Random.Int(1, maxSize);
-                var selectedUsers = faker.PickRandom(users, memberCount).ToList();
+                var eligibleUsers = users.Where(u => u.UserId != explicitUserId).ToList();
+                var selectedUsers = faker.PickRandom(eligibleUsers, Math.Min(memberCount, eligibleUsers.Count)).ToList();
                 
                 for (int i = 0; i < selectedUsers.Count; i++)
                 {

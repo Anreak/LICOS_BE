@@ -26,6 +26,7 @@ public class TeamRepository : ITeamRepository
             .Include(t => t.TeamMembers)
             .ThenInclude(tm => tm.User)
             .Include(t => t.TeamInvites)
+            .ThenInclude(ti => ti.Receiver)
             .FirstOrDefaultAsync(t => t.TeamId == teamId && !t.IsDeleted);
     }
 

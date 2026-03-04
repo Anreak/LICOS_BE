@@ -267,7 +267,18 @@ public class TeamService : ITeamService
         if (userId == leaderId) throw new InvalidOperationException("Leader cannot remove themselves.");
 
         var member = team.TeamMembers.FirstOrDefault(tm => tm.UserId == userId);
-        if (member == null) throw new KeyNotFoundException("Member not found in team.");
+        if (member == null)
+        {
+            var pendingInvite = team.TeamInvites.FirstOrDefault(ti => ti.ReceiverId == userId && ti.State == (byte)InviteState.Pending);
+            if (pendingInvite != null)
+            {
+                pendingInvite.State = (byte)InviteState.Voided;
+                await _teamRepo.UpdateTeamInviteAsync(pendingInvite);
+                await _teamRepo.SaveChangesAsync();
+                return;
+            }
+            throw new KeyNotFoundException("Member or pending invite not found in team.");
+        }
 
         if (team.Competition?.IsTeamOnly == false)
             throw new InvalidOperationException("Cannot remove members in an individual competition.");
@@ -275,12 +286,6 @@ public class TeamService : ITeamService
         if (DateTime.Now > team.Competition?.RegistrationDeadline)
             throw new InvalidOperationException("Cannot remove member after registration deadline.");
 
-        var invite = await _teamRepo.GetTeamInviteAsync(teamId, userId);
-        if (invite != null)
-        {
-            invite.State = (byte)InviteState.Voided;
-            await _teamRepo.UpdateTeamInviteAsync(invite);
-        }
         await _teamRepo.RemoveTeamMemberAsync(member);
 
         // Status Demotion
@@ -467,6 +472,7 @@ public class TeamService : ITeamService
             TeamName = team.TeamName,
             Description = team.Description,
             Status = team.Status ?? 0, 
+            MaxTeamSize = team.Competition?.MaxTeamSize,
             Members = team.TeamMembers.Select(tm => new TeamMemberDto
             {
                 UserId = tm.UserId,
@@ -474,7 +480,15 @@ public class TeamService : ITeamService
                 AvatarUrl = tm.User?.AvatarUrl,
                 IsLeader = tm.IsLeader ?? false,
                 JoinedAt = tm.JoinedAt
-            }).ToList()
+            }).ToList(),
+            PendingInvites = team.TeamInvites != null ? team.TeamInvites
+                .Where(ti => ti.State == (byte)InviteState.Pending)
+                .Select(ti => new TeamPendingInviteDto
+                {
+                    UserId = ti.ReceiverId,
+                    FullName = ti.Receiver?.FullName ?? "Invited User",
+                    AvatarUrl = ti.Receiver?.AvatarUrl
+                }).ToList() : new List<TeamPendingInviteDto>()
         };
     }
 }
