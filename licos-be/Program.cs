@@ -12,10 +12,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
-// ✅ Swagger: add JWT Bearer Authorize button
+
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "licos-be", Version = "v1" });
+    c.CustomSchemaIds(t => t.FullName); 
 
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
@@ -43,7 +44,7 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// DbContext
+
 builder.Services.AddDbContext<LicosDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("MyCnn")));
 
@@ -82,7 +83,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(c =>
     {
         c.SwaggerEndpoint("/swagger/v1/swagger.json", "licos-be v1");
-        c.EnablePersistAuthorization(); // ✅ giữ token sau khi refresh
+        c.EnablePersistAuthorization(); 
     });
 }
 
