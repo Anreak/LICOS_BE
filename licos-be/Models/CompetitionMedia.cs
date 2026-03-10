@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace licos_be.Models;
 
-public partial class CompetitionMedium
+public partial class CompetitionMedia
 {
     public Guid MediaId { get; set; }
 
@@ -12,6 +12,8 @@ public partial class CompetitionMedium
     public string Url { get; set; } = null!;
 
     public string Type { get; set; } = null!;
+
+    public string? CloudinaryPublicId { get; set; }
 
     public DateTime? UploadedAt { get; set; }
 

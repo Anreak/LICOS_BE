@@ -35,7 +35,7 @@ public partial class Competition
 
     public virtual ICollection<CertificateTemplate> CertificateTemplates { get; set; } = new List<CertificateTemplate>();
 
-    public virtual ICollection<CompetitionMedium> CompetitionMedia { get; set; } = new List<CompetitionMedium>();
+    public virtual ICollection<CompetitionMedia> CompetitionMedia { get; set; } = new List<CompetitionMedia>();
 
     public virtual ICollection<CompetitionRound> CompetitionRounds { get; set; } = new List<CompetitionRound>();
 

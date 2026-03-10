@@ -23,7 +23,7 @@ public partial class LicosDbContext : DbContext
 
     public virtual DbSet<Competition> Competitions { get; set; }
 
-    public virtual DbSet<CompetitionMedium> CompetitionMedia { get; set; }
+    public virtual DbSet<CompetitionMedia> CompetitionMedia { get; set; }
 
     public virtual DbSet<CompetitionRound> CompetitionRounds { get; set; }
 
@@ -144,7 +144,7 @@ public partial class LicosDbContext : DbContext
                 .HasConstraintName("FK__Competiti__Organ__7A672E12");
         });
 
-        modelBuilder.Entity<CompetitionMedium>(entity =>
+        modelBuilder.Entity<CompetitionMedia>(entity =>
         {
             entity.HasKey(e => e.MediaId).HasName("PK__Competit__B2C2B5AFE5028E2E");
 
@@ -153,6 +153,7 @@ public partial class LicosDbContext : DbContext
                 .HasColumnName("MediaID");
             entity.Property(e => e.CompetitionId).HasColumnName("CompetitionID");
             entity.Property(e => e.Type).HasMaxLength(20);
+            entity.Property(e => e.CloudinaryPublicId).HasMaxLength(200);
             entity.Property(e => e.UploadedAt).HasDefaultValueSql("(getdate())");
             entity.Property(e => e.Url)
                 .HasMaxLength(500)

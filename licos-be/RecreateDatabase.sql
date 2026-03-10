@@ -13,6 +13,8 @@ GO
 
 USE [LICOS_DB];
 GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE TABLE [CompetitionStaffRole] (
     [StaffRoleID] int NOT NULL IDENTITY,
     [RoleName] nvarchar(50) NULL,

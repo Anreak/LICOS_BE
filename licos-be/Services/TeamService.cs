@@ -399,20 +399,35 @@ public class TeamService : ITeamService
 
     public async Task<IEnumerable<UserSearchDto>> SearchUsersToInviteAsync(Guid leaderId, Guid competitionId, string query)
     {
-        // Simple search for users and their status in the competition
-        // In a real app, this would be more complex and join with User table properly
         var users = await _userRepo.SearchUsersAsync(query, 20);
 
         var teamMembersInCompetition = await _teamRepo.GetTeamMembersInCompetitionAsync(competitionId);
+        // Assuming we need all invites for these users in this competition to check status
+        // More efficient would be a specialized repo method, but we'll filter in memory for now
+        var allInvites = new List<TeamInvite>();
+        foreach (var user in users)
+        {
+            var userInvites = await _teamRepo.GetTeamInvitesByCompetitionAsync(user.UserId, competitionId);
+            allInvites.AddRange(userInvites);
+        }
 
         var result = new List<UserSearchDto>();
         foreach (var user in users)
         {
             var memberRecord = teamMembersInCompetition.FirstOrDefault(tm => tm.UserId == user.UserId);
+            var inviteRecord = allInvites.FirstOrDefault(ti => ti.ReceiverId == user.UserId);
+            
             string status = "Available";
             if (memberRecord != null)
             {
                 status = "Joined";
+            }
+            else if (inviteRecord != null)
+            {
+                if (inviteRecord.State == (byte)InviteState.Pending)
+                    status = "Invited";
+                else if (inviteRecord.State == (byte)InviteState.Declined)
+                    status = "Declined";
             }
 
             result.Add(new UserSearchDto
