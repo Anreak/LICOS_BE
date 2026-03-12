@@ -1,3 +1,4 @@
+using System;
 using licos_be.DTOs;
 using Microsoft.AspNetCore.Http;
 using System.Collections.Generic;
@@ -10,4 +11,9 @@ public interface IMediaService
     Task<CloudinaryUploadResultDto> UploadImageAsync(IFormFile file);
     Task<CompetitionMediaUploadResultDto> UploadCompetitionMediaAsync(Guid competitionId, IFormFile file);
     Task<IEnumerable<CompetitionMediaUploadResultDto>> UploadCompetitionMediaBatchAsync(Guid competitionId, IEnumerable<IFormFile> files);
+    Task<CompetitionMediaUploadResultDto> UploadCompetitionVideoLinkAsync(Guid competitionId, string youtubeUrl);
+    Task<IEnumerable<CompetitionMediaUploadResultDto>> UploadCompetitionVideoLinkBatchAsync(Guid competitionId, IEnumerable<string> youtubeUrls);
+    Task DeleteCompetitionMediaAsync(Guid mediaId);
+    Task DeleteCompetitionMediaBatchAsync(IEnumerable<Guid> mediaIds);
+    Task<IEnumerable<CompetitionMediaUploadResultDto>> GetCompetitionMediaAsync(Guid competitionId);
 }

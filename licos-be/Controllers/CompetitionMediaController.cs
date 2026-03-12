@@ -44,8 +44,6 @@ public class CompetitionMediaController : ControllerBase
     {
         try
         {
-            // Optional: verify that the user is the organizer (based on typical systems)
-            // if (competition.OrganizerId != CurrentUserId) return Forbid();
 
             var result = await _mediaService.UploadCompetitionMediaAsync(competitionId, file);
             return Ok(result);
@@ -85,6 +83,102 @@ public class CompetitionMediaController : ControllerBase
         {
             var msg = ex.InnerException?.Message ?? ex.Message;
             return StatusCode(500, new { message = "An error occurred while uploading the files.", details = msg });
+        }
+    }
+
+    [HttpPost("video")]
+    public async Task<IActionResult> UploadVideoLink(Guid competitionId, [FromBody] licos_be.DTOs.VideoLinkUploadDto dto)
+    {
+        try
+        {
+            var result = await _mediaService.UploadCompetitionVideoLinkAsync(competitionId, dto.YoutubeUrl);
+            return Ok(result);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            var msg = ex.InnerException?.Message ?? ex.Message;
+            return StatusCode(500, new { message = "An error occurred while linking the video.", details = msg });
+        }
+    }
+
+    [HttpPost("video/batch")]
+    public async Task<IActionResult> UploadVideoLinkBatch(Guid competitionId, [FromBody] licos_be.DTOs.VideoLinkBatchUploadDto dto)
+    {
+        try
+        {
+            var result = await _mediaService.UploadCompetitionVideoLinkBatchAsync(competitionId, dto.YoutubeUrls);
+            return Ok(result);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            var msg = ex.InnerException?.Message ?? ex.Message;
+            return StatusCode(500, new { message = "An error occurred while linking video batch.", details = msg });
+        }
+    }
+
+    [HttpGet]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetCompetitionMedia(Guid competitionId)
+    {
+        try
+        {
+            var result = await _mediaService.GetCompetitionMediaAsync(competitionId);
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            var msg = ex.InnerException?.Message ?? ex.Message;
+            return StatusCode(500, new { message = "An error occurred fetching media.", details = msg });
+        }
+    }
+
+    [HttpDelete("{mediaId:guid}")]
+    public async Task<IActionResult> DeleteMedia(Guid competitionId, Guid mediaId)
+    {
+        try
+        {
+            await _mediaService.DeleteCompetitionMediaAsync(mediaId);
+            return NoContent();
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            var msg = ex.InnerException?.Message ?? ex.Message;
+            return StatusCode(500, new { message = "An error occurred deleting media.", details = msg });
+        }
+    }
+
+    [HttpDelete("batch")]
+    public async Task<IActionResult> DeleteMediaBatch(Guid competitionId, [FromBody] IEnumerable<Guid> mediaIds)
+    {
+        try
+        {
+            await _mediaService.DeleteCompetitionMediaBatchAsync(mediaIds);
+            return NoContent();
+        }
+        catch (Exception ex)
+        {
+            var msg = ex.InnerException?.Message ?? ex.Message;
+            return StatusCode(500, new { message = "An error occurred deleting media batch.", details = msg });
         }
     }
 }
