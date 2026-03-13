@@ -7,45 +7,25 @@ public partial class User
 {
     public Guid UserId { get; set; }
 
-    public string PrimaryEmail { get; set; } = null!;
+    public string Email { get; set; } = null!;
 
-    public string? DisplayName { get; set; }
-
-    public string? FirstName { get; set; }
-
-    public string? LastName { get; set; }
+    public string? FullName { get; set; }
 
     public string? AvatarUrl { get; set; }
 
-    public bool IsApproved { get; set; }
+    public string Status { get; set; } = null!;
 
-    public DateTime? ApprovedAt { get; set; }
-
-    public Guid? ApprovedByUserId { get; set; }
-
-    public DateTime? LastLoginAt { get; set; }
+    public string? GoogleSub { get; set; }
 
     public DateTime CreatedAt { get; set; }
 
-    public DateTime UpdatedAt { get; set; }
-
     public byte[] RowVersion { get; set; } = null!;
-
-    public virtual ICollection<AccessRequest> AccessRequestReviewedByUsers { get; set; } = new List<AccessRequest>();
-
-    public virtual ICollection<AccessRequest> AccessRequestUsers { get; set; } = new List<AccessRequest>();
 
     public virtual ICollection<AppealCase> AppealCaseAssignedOrganizerUsers { get; set; } = new List<AppealCase>();
 
     public virtual ICollection<AppealCase> AppealCaseRequesterUsers { get; set; } = new List<AppealCase>();
 
     public virtual ICollection<AppealEvent> AppealEvents { get; set; } = new List<AppealEvent>();
-
-    public virtual ICollection<ApprovedAccount> ApprovedAccountApprovedByUsers { get; set; } = new List<ApprovedAccount>();
-
-    public virtual ApprovedAccount? ApprovedAccountLinkedUser { get; set; }
-
-    public virtual User? ApprovedByUser { get; set; }
 
     public virtual ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
 
@@ -69,10 +49,6 @@ public partial class User
 
     public virtual ICollection<ConversationParticipant> ConversationParticipants { get; set; } = new List<ConversationParticipant>();
 
-    public virtual GoogleIdentity? GoogleIdentity { get; set; }
-
-    public virtual ICollection<User> InverseApprovedByUser { get; set; } = new List<User>();
-
     public virtual ICollection<IssuedCertificate> IssuedCertificateIssuedByUsers { get; set; } = new List<IssuedCertificate>();
 
     public virtual ICollection<IssuedCertificate> IssuedCertificateUsers { get; set; } = new List<IssuedCertificate>();
@@ -84,8 +60,6 @@ public partial class User
     public virtual ICollection<MessageRead> MessageReads { get; set; } = new List<MessageRead>();
 
     public virtual ICollection<Message> Messages { get; set; } = new List<Message>();
-
-    public virtual ICollection<NotificationRecipient> NotificationRecipients { get; set; } = new List<NotificationRecipient>();
 
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 
@@ -115,9 +89,9 @@ public partial class User
 
     public virtual ICollection<SubmissionVersion> SubmissionVersions { get; set; } = new List<SubmissionVersion>();
 
-    public virtual ICollection<TeamInvitation> TeamInvitationInvitedByUsers { get; set; } = new List<TeamInvitation>();
+    public virtual ICollection<TeamInvitation> TeamInvitations { get; set; } = new List<TeamInvitation>();
 
-    public virtual ICollection<TeamInvitation> TeamInvitationInvitedUsers { get; set; } = new List<TeamInvitation>();
+    public virtual ICollection<TeamMember> TeamMembers { get; set; } = new List<TeamMember>();
 
     public virtual ICollection<UserSystemRole> UserSystemRoleGrantedByUsers { get; set; } = new List<UserSystemRole>();
 

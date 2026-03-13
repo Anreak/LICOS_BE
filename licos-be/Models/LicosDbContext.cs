@@ -4,24 +4,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace licos_be.Models;
 
-public partial class LicosContext : DbContext
+public partial class LicosDbContext : DbContext
 {
-    public LicosContext()
+    public LicosDbContext()
     {
     }
 
-    public LicosContext(DbContextOptions<LicosContext> options)
+    public LicosDbContext(DbContextOptions<LicosDbContext> options)
         : base(options)
     {
     }
 
-    public virtual DbSet<AccessRequest> AccessRequests { get; set; }
-
     public virtual DbSet<AppealCase> AppealCases { get; set; }
 
     public virtual DbSet<AppealEvent> AppealEvents { get; set; }
-
-    public virtual DbSet<ApprovedAccount> ApprovedAccounts { get; set; }
 
     public virtual DbSet<AuditLog> AuditLogs { get; set; }
 
@@ -37,8 +33,6 @@ public partial class LicosContext : DbContext
 
     public virtual DbSet<ConversationParticipant> ConversationParticipants { get; set; }
 
-    public virtual DbSet<GoogleIdentity> GoogleIdentities { get; set; }
-
     public virtual DbSet<IssuedCertificate> IssuedCertificates { get; set; }
 
     public virtual DbSet<JudgeScoreItem> JudgeScoreItems { get; set; }
@@ -52,8 +46,6 @@ public partial class LicosContext : DbContext
     public virtual DbSet<MessageRead> MessageReads { get; set; }
 
     public virtual DbSet<Notification> Notifications { get; set; }
-
-    public virtual DbSet<NotificationRecipient> NotificationRecipients { get; set; }
 
     public virtual DbSet<OfficialScore> OfficialScores { get; set; }
 
@@ -89,47 +81,8 @@ public partial class LicosContext : DbContext
 
     public virtual DbSet<VwSubmissionRanking> VwSubmissionRankings { get; set; }
 
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-    {
-        if (!optionsBuilder.IsConfigured)
-        {
-            throw new InvalidOperationException("LicosContext must be configured via dependency injection.");
-        }
-    }
-
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<AccessRequest>(entity =>
-        {
-            entity.ToTable("AccessRequests", "auth");
-
-            entity.HasIndex(e => e.RequestedEmail, "IX_AccessRequests_PendingEmail")
-                .IsUnique()
-                .HasFilter("([StatusCode]='PENDING')");
-
-            entity.Property(e => e.AccessRequestId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.DecisionNote).HasMaxLength(1000);
-            entity.Property(e => e.GoogleSubject).HasMaxLength(128);
-            entity.Property(e => e.RequestedAt)
-                .HasPrecision(0)
-                .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.RequestedDisplayName).HasMaxLength(200);
-            entity.Property(e => e.RequestedEmail).HasMaxLength(320);
-            entity.Property(e => e.ReviewedAt).HasPrecision(0);
-            entity.Property(e => e.StatusCode)
-                .HasMaxLength(16)
-                .IsUnicode(false)
-                .HasDefaultValue("PENDING");
-
-            entity.HasOne(d => d.ReviewedByUser).WithMany(p => p.AccessRequestReviewedByUsers)
-                .HasForeignKey(d => d.ReviewedByUserId)
-                .HasConstraintName("FK_AccessRequests_ReviewedByUser");
-
-            entity.HasOne(d => d.User).WithMany(p => p.AccessRequestUsers)
-                .HasForeignKey(d => d.UserId)
-                .HasConstraintName("FK_AccessRequests_User");
-        });
-
         modelBuilder.Entity<AppealCase>(entity =>
         {
             entity.ToTable("AppealCases", "competition", tb => tb.HasTrigger("trg_AppealCases_ValidateWindow"));
@@ -205,45 +158,6 @@ public partial class LicosContext : DbContext
             entity.HasOne(d => d.EventByUser).WithMany(p => p.AppealEvents)
                 .HasForeignKey(d => d.EventByUserId)
                 .HasConstraintName("FK_AppealEvents_EventByUser");
-        });
-
-        modelBuilder.Entity<ApprovedAccount>(entity =>
-        {
-            entity.ToTable("ApprovedAccounts", "auth");
-
-            entity.HasIndex(e => e.LinkedUserId, "IX_ApprovedAccounts_LinkedUserId")
-                .IsUnique()
-                .HasFilter("([LinkedUserId] IS NOT NULL)");
-
-            entity.HasIndex(e => e.Email, "UQ_ApprovedAccounts_Email").IsUnique();
-
-            entity.Property(e => e.ApprovedAccountId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.ApprovedAt)
-                .HasPrecision(0)
-                .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.DisplayNameHint).HasMaxLength(200);
-            entity.Property(e => e.Email).HasMaxLength(320);
-            entity.Property(e => e.ImportedAt)
-                .HasPrecision(0)
-                .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.Notes).HasMaxLength(500);
-            entity.Property(e => e.RevokedAt).HasPrecision(0);
-            entity.Property(e => e.SourceTypeCode)
-                .HasMaxLength(16)
-                .IsUnicode(false)
-                .HasDefaultValue("IMPORT");
-            entity.Property(e => e.StatusCode)
-                .HasMaxLength(16)
-                .IsUnicode(false)
-                .HasDefaultValue("APPROVED");
-
-            entity.HasOne(d => d.ApprovedByUser).WithMany(p => p.ApprovedAccountApprovedByUsers)
-                .HasForeignKey(d => d.ApprovedByUserId)
-                .HasConstraintName("FK_ApprovedAccounts_ApprovedByUser");
-
-            entity.HasOne(d => d.LinkedUser).WithOne(p => p.ApprovedAccountLinkedUser)
-                .HasForeignKey<ApprovedAccount>(d => d.LinkedUserId)
-                .HasConstraintName("FK_ApprovedAccounts_LinkedUser");
         });
 
         modelBuilder.Entity<AuditLog>(entity =>
@@ -521,33 +435,6 @@ public partial class LicosContext : DbContext
                 .HasConstraintName("FK_ConversationParticipants_User");
         });
 
-        modelBuilder.Entity<GoogleIdentity>(entity =>
-        {
-            entity.ToTable("GoogleIdentities", "auth");
-
-            entity.HasIndex(e => e.GoogleSubject, "UQ_GoogleIdentities_GoogleSubject").IsUnique();
-
-            entity.HasIndex(e => e.UserId, "UQ_GoogleIdentities_UserId").IsUnique();
-
-            entity.Property(e => e.GoogleIdentityId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.CreatedAt)
-                .HasPrecision(0)
-                .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.EmailVerified).HasDefaultValue(true);
-            entity.Property(e => e.GoogleEmail).HasMaxLength(320);
-            entity.Property(e => e.GoogleSubject).HasMaxLength(128);
-            entity.Property(e => e.LastSeenAt).HasPrecision(0);
-            entity.Property(e => e.PictureUrl).HasMaxLength(1000);
-            entity.Property(e => e.UpdatedAt)
-                .HasPrecision(0)
-                .HasDefaultValueSql("(sysutcdatetime())");
-
-            entity.HasOne(d => d.User).WithOne(p => p.GoogleIdentity)
-                .HasForeignKey<GoogleIdentity>(d => d.UserId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_GoogleIdentities_User");
-        });
-
         modelBuilder.Entity<IssuedCertificate>(entity =>
         {
             entity.ToTable("IssuedCertificates", "competition");
@@ -742,57 +629,17 @@ public partial class LicosContext : DbContext
             entity.ToTable("Notifications", "engagement");
 
             entity.Property(e => e.NotificationId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.Body).HasMaxLength(2000);
-            entity.Property(e => e.LinkUrl).HasMaxLength(1000);
-            entity.Property(e => e.NotificationTypeCode)
-                .HasMaxLength(40)
-                .IsUnicode(false);
-            entity.Property(e => e.RowVersion)
-                .IsRowVersion()
-                .IsConcurrencyToken();
-            entity.Property(e => e.Title).HasMaxLength(200);
-            entity.Property(e => e.TriggeredAt)
+            entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.Message).HasMaxLength(2000);
+            entity.Property(e => e.Title).HasMaxLength(200);
+            entity.Property(e => e.Type).HasMaxLength(50);
 
-            entity.HasOne(d => d.Competition).WithMany(p => p.Notifications)
-                .HasForeignKey(d => d.CompetitionId)
-                .HasConstraintName("FK_Notifications_Competition");
-
-            entity.HasOne(d => d.TriggeredByUser).WithMany(p => p.Notifications)
-                .HasForeignKey(d => d.TriggeredByUserId)
-                .HasConstraintName("FK_Notifications_TriggeredByUser");
-        });
-
-        modelBuilder.Entity<NotificationRecipient>(entity =>
-        {
-            entity.ToTable("NotificationRecipients", "engagement");
-
-            entity.HasIndex(e => new { e.UserId, e.DeliveryStatusCode, e.ChannelCode }, "IX_NotificationRecipients_UserStatus");
-
-            entity.HasIndex(e => new { e.NotificationId, e.UserId, e.ChannelCode }, "UQ_NotificationRecipients_UniqueRecipient").IsUnique();
-
-            entity.Property(e => e.NotificationRecipientId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.ChannelCode)
-                .HasMaxLength(16)
-                .IsUnicode(false);
-            entity.Property(e => e.DeliveryStatusCode)
-                .HasMaxLength(16)
-                .IsUnicode(false)
-                .HasDefaultValue("PENDING");
-            entity.Property(e => e.ErrorMessage).HasMaxLength(500);
-            entity.Property(e => e.ReadAt).HasPrecision(0);
-            entity.Property(e => e.SentAt).HasPrecision(0);
-
-            entity.HasOne(d => d.Notification).WithMany(p => p.NotificationRecipients)
-                .HasForeignKey(d => d.NotificationId)
+            entity.HasOne(d => d.Receiver).WithMany(p => p.Notifications)
+                .HasForeignKey(d => d.ReceiverId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_NotificationRecipients_Notification");
-
-            entity.HasOne(d => d.User).WithMany(p => p.NotificationRecipients)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_NotificationRecipients_User");
+                .HasConstraintName("FK_Notifications_Receiver");
         });
 
         modelBuilder.Entity<OfficialScore>(entity =>
@@ -1237,10 +1084,6 @@ public partial class LicosContext : DbContext
             entity.Property(e => e.RowVersion)
                 .IsRowVersion()
                 .IsConcurrencyToken();
-            entity.Property(e => e.StatusCode)
-                .HasMaxLength(20)
-                .IsUnicode(false)
-                .HasDefaultValue("FORMING");
             entity.Property(e => e.TeamDescription).HasMaxLength(1000);
             entity.Property(e => e.TeamName).HasMaxLength(150);
             entity.Property(e => e.UpdatedAt)
@@ -1251,119 +1094,85 @@ public partial class LicosContext : DbContext
                 .HasForeignKey(d => d.CompetitionId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Teams_Competition");
-
-            entity.HasOne(d => d.CompetitionParticipant).WithMany(p => p.Teams)
-                .HasPrincipalKey(p => new { p.CompetitionId, p.ParticipantId })
-                .HasForeignKey(d => new { d.CompetitionId, d.CaptainParticipantId })
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_Teams_CaptainParticipant");
         });
 
         modelBuilder.Entity<TeamInvitation>(entity =>
         {
+            entity.HasKey(e => e.InviteId);
+
             entity.ToTable("TeamInvitations", "competition");
 
-            entity.HasIndex(e => new { e.CompetitionId, e.TeamId, e.InvitedUserId }, "IX_TeamInvitations_PendingInvite")
+            entity.HasIndex(e => new { e.TeamId, e.ReceiverId }, "IX_TeamInvitations_PendingInvite")
                 .IsUnique()
-                .HasFilter("([StatusCode]='PENDING')");
+                .HasFilter("([State]=(0))");
 
-            entity.Property(e => e.TeamInvitationId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.ExpiresAt).HasPrecision(0);
-            entity.Property(e => e.Message).HasMaxLength(500);
-            entity.Property(e => e.RespondedAt).HasPrecision(0);
-            entity.Property(e => e.SentAt)
+            entity.Property(e => e.InviteId).HasDefaultValueSql("(newsequentialid())");
+            entity.Property(e => e.InvitedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.StatusCode)
-                .HasMaxLength(20)
-                .IsUnicode(false)
-                .HasDefaultValue("PENDING");
+            entity.Property(e => e.Message).HasMaxLength(500);
 
-            entity.HasOne(d => d.InvitedByUser).WithMany(p => p.TeamInvitationInvitedByUsers)
-                .HasForeignKey(d => d.InvitedByUserId)
+            entity.HasOne(d => d.Receiver).WithMany(p => p.TeamInvitations)
+                .HasForeignKey(d => d.ReceiverId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_TeamInvitations_InvitedByUser");
-
-            entity.HasOne(d => d.InvitedUser).WithMany(p => p.TeamInvitationInvitedUsers)
-                .HasForeignKey(d => d.InvitedUserId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_TeamInvitations_InvitedUser");
+                .HasConstraintName("FK_TeamInvitations_Receiver");
 
             entity.HasOne(d => d.Team).WithMany(p => p.TeamInvitations)
-                .HasPrincipalKey(p => new { p.CompetitionId, p.TeamId })
-                .HasForeignKey(d => new { d.CompetitionId, d.TeamId })
+                .HasForeignKey(d => d.TeamId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_TeamInvitations_Team");
         });
 
         modelBuilder.Entity<TeamMember>(entity =>
         {
+            entity.HasKey(e => new { e.TeamId, e.UserId });
+
             entity.ToTable("TeamMembers", "competition", tb => tb.HasTrigger("trg_TeamMembers_ValidateCapacity"));
 
-            entity.HasIndex(e => new { e.TeamId, e.RoleCode }, "IX_TeamMembers_ActiveCaptain")
+            entity.HasIndex(e => e.TeamId, "IX_TeamMembers_ActiveCaptain")
                 .IsUnique()
-                .HasFilter("([IsActive]=(1) AND [RoleCode]='CAPTAIN')");
+                .HasFilter("([State]=(1) AND [IsLeader]=(1))");
 
-            entity.HasIndex(e => new { e.CompetitionId, e.ParticipantId }, "IX_TeamMembers_ActiveParticipant")
-                .IsUnique()
-                .HasFilter("([IsActive]=(1))");
+            entity.HasIndex(e => new { e.UserId, e.State }, "IX_TeamMembers_UserState");
 
-            entity.Property(e => e.TeamMemberId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.CreatedAt)
-                .HasPrecision(0)
-                .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.JoinedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.LeftAt).HasPrecision(0);
-            entity.Property(e => e.RoleCode)
-                .HasMaxLength(20)
-                .IsUnicode(false)
-                .HasDefaultValue("MEMBER");
+            entity.Property(e => e.State).HasDefaultValue(true);
 
-            entity.HasOne(d => d.CompetitionParticipant).WithOne(p => p.TeamMember)
-                .HasPrincipalKey<CompetitionParticipant>(p => new { p.CompetitionId, p.ParticipantId })
-                .HasForeignKey<TeamMember>(d => new { d.CompetitionId, d.ParticipantId })
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_TeamMembers_Participant");
-
-            entity.HasOne(d => d.Team).WithMany(p => p.TeamMembers)
-                .HasPrincipalKey(p => new { p.CompetitionId, p.TeamId })
-                .HasForeignKey(d => new { d.CompetitionId, d.TeamId })
+            entity.HasOne(d => d.Team).WithOne(p => p.TeamMember)
+                .HasForeignKey<TeamMember>(d => d.TeamId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_TeamMembers_Team");
+
+            entity.HasOne(d => d.User).WithMany(p => p.TeamMembers)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TeamMembers_User");
         });
 
         modelBuilder.Entity<User>(entity =>
         {
             entity.ToTable("Users", "auth");
 
-            entity.HasIndex(e => new { e.IsApproved, e.PrimaryEmail }, "IX_Users_IsApproved");
+            entity.HasIndex(e => new { e.Status, e.Email }, "IX_Users_Status_Email");
 
-            entity.HasIndex(e => e.PrimaryEmail, "UQ_Users_PrimaryEmail").IsUnique();
+            entity.HasIndex(e => e.Email, "UQ_Users_Email").IsUnique();
 
             entity.Property(e => e.UserId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.ApprovedAt).HasPrecision(0);
             entity.Property(e => e.AvatarUrl).HasMaxLength(1000);
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.DisplayName).HasMaxLength(200);
-            entity.Property(e => e.FirstName).HasMaxLength(100);
-            entity.Property(e => e.LastLoginAt).HasPrecision(0);
-            entity.Property(e => e.LastName).HasMaxLength(100);
-            entity.Property(e => e.PrimaryEmail).HasMaxLength(320);
+            entity.Property(e => e.Email).HasMaxLength(320);
+            entity.Property(e => e.FullName).HasMaxLength(200);
+            entity.Property(e => e.GoogleSub).HasMaxLength(128);
             entity.Property(e => e.RowVersion)
                 .IsRowVersion()
                 .IsConcurrencyToken();
-            entity.Property(e => e.UpdatedAt)
-                .HasPrecision(0)
-                .HasDefaultValueSql("(sysutcdatetime())");
-
-            entity.HasOne(d => d.ApprovedByUser).WithMany(p => p.InverseApprovedByUser)
-                .HasForeignKey(d => d.ApprovedByUserId)
-                .HasConstraintName("FK_Users_ApprovedByUser");
+            entity.Property(e => e.Status)
+                .HasMaxLength(20)
+                .HasDefaultValue("PENDING");
         });
 
         modelBuilder.Entity<UserSystemRole>(entity =>

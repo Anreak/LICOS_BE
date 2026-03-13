@@ -29,9 +29,5 @@ public partial class CompetitionParticipant
 
     public virtual Submission? Submission { get; set; }
 
-    public virtual TeamMember? TeamMember { get; set; }
-
-    public virtual ICollection<Team> Teams { get; set; } = new List<Team>();
-
     public virtual User User { get; set; } = null!;
 }

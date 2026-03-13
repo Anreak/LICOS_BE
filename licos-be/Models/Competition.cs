@@ -89,8 +89,6 @@ public partial class Competition
 
     public virtual ICollection<IssuedCertificate> IssuedCertificates { get; set; } = new List<IssuedCertificate>();
 
-    public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
-
     public virtual User? PausedByUser { get; set; }
 
     public virtual ICollection<PrizeAward> PrizeAwards { get; set; } = new List<PrizeAward>();

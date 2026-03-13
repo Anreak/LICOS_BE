@@ -13,9 +13,7 @@ public partial class Team
 
     public string? TeamDescription { get; set; }
 
-    public Guid CaptainParticipantId { get; set; }
-
-    public string StatusCode { get; set; } = null!;
+    public byte Status { get; set; }
 
     public DateTime CreatedAt { get; set; }
 
@@ -25,8 +23,6 @@ public partial class Team
 
     public virtual Competition Competition { get; set; } = null!;
 
-    public virtual CompetitionParticipant CompetitionParticipant { get; set; } = null!;
-
     public virtual ICollection<IssuedCertificate> IssuedCertificates { get; set; } = new List<IssuedCertificate>();
 
     public virtual ICollection<PrizeAward> PrizeAwards { get; set; } = new List<PrizeAward>();
@@ -35,5 +31,5 @@ public partial class Team
 
     public virtual ICollection<TeamInvitation> TeamInvitations { get; set; } = new List<TeamInvitation>();
 
-    public virtual ICollection<TeamMember> TeamMembers { get; set; } = new List<TeamMember>();
+    public virtual TeamMember? TeamMember { get; set; }
 }
