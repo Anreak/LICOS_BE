@@ -7,23 +7,33 @@ public partial class Team
 {
     public Guid TeamId { get; set; }
 
-    public Guid? CompetitionId { get; set; }
+    public Guid CompetitionId { get; set; }
 
     public string TeamName { get; set; } = null!;
 
-    public string? JoinCode { get; set; }
+    public string? TeamDescription { get; set; }
 
-    public string? Description { get; set; }
+    public Guid CaptainParticipantId { get; set; }
 
-    public string? Status { get; set; }
+    public string StatusCode { get; set; } = null!;
 
-    public DateTime? CreatedAt { get; set; }
+    public DateTime CreatedAt { get; set; }
 
-    public virtual Competition? Competition { get; set; }
+    public DateTime UpdatedAt { get; set; }
 
-    public virtual ICollection<RewardClaim> RewardClaims { get; set; } = new List<RewardClaim>();
+    public byte[] RowVersion { get; set; } = null!;
 
-    public virtual ICollection<RoundResult> RoundResults { get; set; } = new List<RoundResult>();
+    public virtual Competition Competition { get; set; } = null!;
+
+    public virtual CompetitionParticipant CompetitionParticipant { get; set; } = null!;
+
+    public virtual ICollection<IssuedCertificate> IssuedCertificates { get; set; } = new List<IssuedCertificate>();
+
+    public virtual ICollection<PrizeAward> PrizeAwards { get; set; } = new List<PrizeAward>();
+
+    public virtual Submission? Submission { get; set; }
+
+    public virtual ICollection<TeamInvitation> TeamInvitations { get; set; } = new List<TeamInvitation>();
 
     public virtual ICollection<TeamMember> TeamMembers { get; set; } = new List<TeamMember>();
 }
