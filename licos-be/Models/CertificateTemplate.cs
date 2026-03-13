@@ -5,15 +5,29 @@ namespace licos_be.Models;
 
 public partial class CertificateTemplate
 {
-    public Guid TemplateId { get; set; }
+    public Guid CertificateTemplateId { get; set; }
 
-    public Guid? CompetitionId { get; set; }
+    public string TemplateCode { get; set; } = null!;
 
-    public string? BackgroundUrl { get; set; }
+    public string TemplateName { get; set; } = null!;
 
-    public DateTime? CreatedAt { get; set; }
+    public string? Description { get; set; }
 
-    public virtual ICollection<CertTemplateField> CertTemplateFields { get; set; } = new List<CertTemplateField>();
+    public string HtmlTemplate { get; set; } = null!;
 
-    public virtual Competition? Competition { get; set; }
+    public Guid? BackgroundMediaAssetId { get; set; }
+
+    public bool IsActive { get; set; }
+
+    public Guid CreatedByUserId { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    public DateTime UpdatedAt { get; set; }
+
+    public virtual MediaAsset? BackgroundMediaAsset { get; set; }
+
+    public virtual User CreatedByUser { get; set; } = null!;
+
+    public virtual ICollection<IssuedCertificate> IssuedCertificates { get; set; } = new List<IssuedCertificate>();
 }
