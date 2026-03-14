@@ -300,6 +300,10 @@ public partial class LicosDbContext : DbContext
             entity.HasOne(d => d.UpdatedByUser).WithMany(p => p.CompetitionUpdatedByUsers)
                 .HasForeignKey(d => d.UpdatedByUserId)
                 .HasConstraintName("FK_Competitions_UpdatedByUser");
+
+            entity.HasOne(d => d.Banner).WithMany()
+                .HasForeignKey(d => d.BannerId)
+                .HasConstraintName("FK_Competitions_Banner");
         });
 
         modelBuilder.Entity<Media>(entity =>
@@ -315,6 +319,10 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.Url)
                 .HasMaxLength(500)
                 .HasColumnName("URL");
+
+            entity.HasOne(d => d.Competition).WithMany(p => p.Media)
+                .HasForeignKey(d => d.CompetitionId)
+                .HasConstraintName("FK_Media_Competition");
         });
 
         modelBuilder.Entity<CertTemplateField>(entity =>
