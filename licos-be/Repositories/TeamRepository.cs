@@ -1,4 +1,5 @@
 using licos_be.Interfaces.Repositories;
+using licos_be.Constants;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,7 +17,7 @@ public class TeamRepository : ITeamRepository
     public async Task<Team?> GetTeamByIdAsync(Guid teamId)
     {
         return await _context.Teams
-            .FirstOrDefaultAsync(t => t.TeamId == teamId && !t.IsDeleted);
+            .FirstOrDefaultAsync(t => t.TeamId == teamId && t.Status != TeamStatusCode.Deleted);
     }
 
     public async Task<Team?> GetTeamWithMembersAndCompetitionAsync(Guid teamId)
@@ -26,13 +27,14 @@ public class TeamRepository : ITeamRepository
             .Include(t => t.TeamMembers)
             .ThenInclude(tm => tm.User)
             .Include(t => t.TeamInvites)
-            .FirstOrDefaultAsync(t => t.TeamId == teamId && !t.IsDeleted);
+            .ThenInclude(ti => ti.Receiver)
+            .FirstOrDefaultAsync(t => t.TeamId == teamId && t.Status != TeamStatusCode.Deleted);
     }
 
     public async Task<IEnumerable<Team>> GetActiveTeamsByCompetitionIdAsync(Guid competitionId)
     {
         return await _context.Teams
-            .Where(t => t.CompetitionId == competitionId && !t.IsDeleted)
+            .Where(t => t.CompetitionId == competitionId && t.Status != TeamStatusCode.Deleted)
             .Include(t => t.TeamMembers)
             .ToListAsync();
     }
@@ -58,7 +60,7 @@ public class TeamRepository : ITeamRepository
     {
         return await _context.TeamMembers
             .Include(tm => tm.Team)
-            .Where(tm => tm.UserId == userId && tm.Team.CompetitionId == competitionId && !tm.Team.IsDeleted)
+            .Where(tm => tm.UserId == userId && tm.Team.CompetitionId == competitionId && tm.Team.Status != TeamStatusCode.Deleted)
             .ToListAsync();
     }
 
@@ -82,7 +84,7 @@ public class TeamRepository : ITeamRepository
     public async Task<int> GetActiveTeamCountByCompetitionIdAsync(Guid competitionId)
     {
         return await _context.Teams
-            .CountAsync(t => t.CompetitionId == competitionId && !t.IsDeleted);
+            .CountAsync(t => t.CompetitionId == competitionId && t.Status != TeamStatusCode.Deleted);
     }
 
     public async Task<Competition?> GetCompetitionByIdAsync(Guid competitionId)
@@ -100,7 +102,7 @@ public class TeamRepository : ITeamRepository
     {
         return await _context.TeamInvites
             .Include(ti => ti.Team)
-            .Where(ti => ti.ReceiverId == userId && ti.Team.CompetitionId == competitionId && !ti.Team.IsDeleted)
+            .Where(ti => ti.ReceiverId == userId && ti.Team.CompetitionId == competitionId && ti.Team.Status != TeamStatusCode.Deleted)
             .ToListAsync();
     }
 
@@ -120,7 +122,7 @@ public class TeamRepository : ITeamRepository
         return await _context.TeamInvites
             .Include(ti => ti.Team)
             .ThenInclude(t => t.Competition)
-            .Where(ti => ti.ReceiverId == userId && ti.State == 0 && !ti.Team.IsDeleted)
+            .Where(ti => ti.ReceiverId == userId && ti.State == 0 && ti.Team.Status != TeamStatusCode.Deleted)
             .ToListAsync();
     }
 
@@ -129,14 +131,14 @@ public class TeamRepository : ITeamRepository
         return !await _context.Teams.AnyAsync(t => 
             t.CompetitionId == competitionId && 
             t.TeamName == teamName && 
-            !t.IsDeleted);
+            t.Status != TeamStatusCode.Deleted);
     }
 
     public async Task<IEnumerable<TeamMember>> GetTeamMembersInCompetitionAsync(Guid competitionId)
     {
         return await _context.TeamMembers
             .Include(tm => tm.Team)
-            .Where(tm => tm.Team.CompetitionId == competitionId && !tm.Team.IsDeleted)
+            .Where(tm => tm.Team.CompetitionId == competitionId && tm.Team.Status != TeamStatusCode.Deleted)
             .ToListAsync();
     }
 
@@ -150,3 +152,4 @@ public class TeamRepository : ITeamRepository
         await _context.SaveChangesAsync();
     }
 }
+

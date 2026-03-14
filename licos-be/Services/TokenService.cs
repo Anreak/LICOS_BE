@@ -1,4 +1,4 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using licos_be.Interfaces.IServices;
@@ -42,7 +42,8 @@ public class TokenService : ITokenService
             new Claim(ClaimTypes.Name, string.IsNullOrWhiteSpace(user.FullName) ? user.Email : user.FullName),
             // Claim value cannot be null.
             new Claim("google_sub", user.GoogleSub ?? string.Empty),
-           new Claim(ClaimTypes.Role, string.IsNullOrWhiteSpace(user.Role) ? "Member" : user.Role)        };
+           new Claim(ClaimTypes.Role, user.UserSystemRoleUsers.FirstOrDefault()?.Role?.RoleCode ?? "Member")
+        };
 
         var expiresAt = DateTime.UtcNow.AddMinutes(minutes);
 

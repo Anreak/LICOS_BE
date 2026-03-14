@@ -1,3 +1,4 @@
+using licos_be.Constants;
 using licos_be.DTOs;
 using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
@@ -33,12 +34,22 @@ public class TeamService : ITeamService
         _userRepo = userRepo;
     }
 
-    public async Task<TeamDto?> GetTeamAsync(Guid teamId)
+    public async Task<TeamDto?> GetTeamAsync(Guid viewerId, Guid teamId)
     {
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) return null;
 
-        return MapToDto(team);
+        var isMember = team.TeamMembers.Any(tm => tm.UserId == viewerId);
+        var hasPendingInvite = team.TeamInvites.Any(ti => ti.ReceiverId == viewerId && ti.State == (byte)InviteState.Pending);
+
+        if (!isMember && !hasPendingInvite)
+        {
+            throw new UnauthorizedAccessException("You are not authorized to view this team.");
+        }
+
+        var dto = MapToDto(team);
+        dto.HasPendingInvite = hasPendingInvite;
+        return dto;
     }
 
     public async Task<TeamDto> CreateTeamAsync(Guid leaderId, TeamCreateDto dto)
@@ -46,7 +57,7 @@ public class TeamService : ITeamService
         var competition = await _teamRepo.GetCompetitionByIdAsync(dto.CompetitionId);
         if (competition == null) throw new KeyNotFoundException("Competition not found.");
 
-        if (competition.IsTeamOnly == false && string.IsNullOrWhiteSpace(dto.TeamName))
+        if (competition.ParticipationModeCode != ParticipationMode.Team && string.IsNullOrWhiteSpace(dto.TeamName))
         {
             dto.TeamName = "Individual Entry";
         }
@@ -55,12 +66,12 @@ public class TeamService : ITeamService
             throw new InvalidOperationException("TeamName cannot be null or empty.");
         }
 
-        if (DateTime.Now > competition.RegistrationDeadline)
+        if (DateTime.Now > competition.RegistrationCloseAt)
             throw new InvalidOperationException("Registration deadline has passed.");
 
         var activeTeamCount = await _teamRepo.GetActiveTeamCountByCompetitionIdAsync(dto.CompetitionId);
-        if (competition.MaxTeams.HasValue && activeTeamCount >= competition.MaxTeams.Value)
-            throw new InvalidOperationException("Competition team quota reached.");
+        // MaxTeams not in schema  Eskip
+        // if (competition.MaxTeams.HasValue && activeTeamCount >= competition.MaxTeams.Value)
 
         bool isTeamNameUnique = await _teamRepo.IsTeamNameUniqueAsync(dto.CompetitionId, dto.TeamName);
         if (!isTeamNameUnique)
@@ -76,10 +87,9 @@ public class TeamService : ITeamService
         {
             CompetitionId = dto.CompetitionId,
             TeamName = dto.TeamName,
-            Description = dto.Description,
-            Status = (byte)TeamStatus.Draft, // Draft
-            CreatedAt = DateTime.Now,
-            IsDeleted = false
+            TeamDescription = dto.Description,
+            Status = TeamStatusCode.Draft, // Draft
+            CreatedAt = DateTime.Now
         };
 
         await _teamRepo.AddTeamAsync(team);
@@ -94,10 +104,10 @@ public class TeamService : ITeamService
 
         await _teamRepo.AddTeamMemberAsync(leaderMember);
 
-        // Promotion check (in case MinTeamSize is 1)
-        if (competition.MinTeamSize.HasValue && 1 >= competition.MinTeamSize.Value)
+        // Promotion check (in case MinTeamMembers is 1)
+        if (competition.MinTeamMembers.HasValue && 1 >= competition.MinTeamMembers.Value)
         {
-            team.Status = 1; // Participating
+            team.Status = TeamStatusCode.Participating; // Participating
         }
 
         await _teamRepo.SaveChangesAsync();
@@ -112,10 +122,10 @@ public class TeamService : ITeamService
         var leader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (leader == null) throw new UnauthorizedAccessException("Only the leader can update the team.");
 
-        if (team.Competition?.IsTeamOnly == false)
+        if (team.Competition?.ParticipationModeCode != ParticipationMode.Team)
             throw new InvalidOperationException("Cannot update team details in an individual competition.");
 
-        if (DateTime.Now > team.Competition?.RegistrationDeadline)
+        if (DateTime.Now > team.Competition?.RegistrationCloseAt)
             throw new InvalidOperationException("Cannot update team info after the registration deadline.");
 
         if (string.IsNullOrWhiteSpace(dto.TeamName))
@@ -125,14 +135,14 @@ public class TeamService : ITeamService
         {
             if (dto.TeamName != team.TeamName)
             {
-                if (team.CompetitionId == null) throw new InvalidOperationException("Team is not associated with a competition.");
-                bool isTeamNameUnique = await _teamRepo.IsTeamNameUniqueAsync(team.CompetitionId.Value, dto.TeamName);
+                if (team.CompetitionId == Guid.Empty) throw new InvalidOperationException("Team is not associated with a competition.");
+                bool isTeamNameUnique = await _teamRepo.IsTeamNameUniqueAsync(team.CompetitionId, dto.TeamName);
                 if (!isTeamNameUnique)
                     throw new InvalidOperationException("TeamName must be unique within the competition.");
             }
             team.TeamName = dto.TeamName;
         }
-        if (dto.Description != null) team.Description = dto.Description;
+        if (dto.Description != null) team.TeamDescription = dto.Description;
 
         await _teamRepo.UpdateTeamAsync(team);
         await _teamRepo.SaveChangesAsync();
@@ -146,10 +156,10 @@ public class TeamService : ITeamService
         var leader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (leader == null) throw new UnauthorizedAccessException("Only the leader can delete the team.");
 
-        if (DateTime.Now > team.Competition?.RegistrationDeadline)
+        if (DateTime.Now > team.Competition?.RegistrationCloseAt)
             throw new InvalidOperationException("Cannot delete team after the registration deadline.");
 
-        team.IsDeleted = true;
+        team.Status = TeamStatusCode.Deleted; // Soft-delete via status
         foreach (var member in team.TeamMembers)
         {
             var invite = team.TeamInvites.FirstOrDefault(ti => ti.ReceiverId == member.UserId);
@@ -178,20 +188,20 @@ public class TeamService : ITeamService
         var competition = team.Competition;
         if (competition == null) throw new InvalidOperationException("Competition not found.");
 
-        if (competition.IsTeamOnly == false)
+        if (competition.ParticipationModeCode != ParticipationMode.Team)
             throw new InvalidOperationException("Cannot invite members to an individual competition.");
 
-        if (DateTime.Now > competition.RegistrationDeadline)
+        if (DateTime.Now > competition.RegistrationCloseAt)
             throw new InvalidOperationException("Registration deadline has passed.");
 
         // Strict Slot rule: Pending and Accepted count
         int currentSlots = team.TeamMembers.Count + team.TeamInvites.Count(ti => ti.State == (byte)InviteState.Pending);
-        if (competition.MaxTeamSize.HasValue && currentSlots >= competition.MaxTeamSize.Value)
+        if (competition.MaxTeamMembers.HasValue && currentSlots >= competition.MaxTeamMembers.Value)
             throw new InvalidOperationException("Team roster is full (including pending invites).");
 
         // Uniqueness check: User already in a team for this competition
-        if (team.CompetitionId == null) throw new InvalidOperationException("Team is not associated with a competition.");
-        var existingInCompetition = await _teamRepo.GetTeamMembersByCompetitionAsync(dto.UserId, team.CompetitionId.Value);
+        if (team.CompetitionId == Guid.Empty) throw new InvalidOperationException("Team is not associated with a competition.");
+        var existingInCompetition = await _teamRepo.GetTeamMembersByCompetitionAsync(dto.UserId, team.CompetitionId);
         if (existingInCompetition.Any(tm => tm.TeamId != teamId))
             throw new InvalidOperationException("User is already participating in another team.");
 
@@ -257,27 +267,32 @@ public class TeamService : ITeamService
         if (userId == leaderId) throw new InvalidOperationException("Leader cannot remove themselves.");
 
         var member = team.TeamMembers.FirstOrDefault(tm => tm.UserId == userId);
-        if (member == null) throw new KeyNotFoundException("Member not found in team.");
+        if (member == null)
+        {
+            var pendingInvite = team.TeamInvites.FirstOrDefault(ti => ti.ReceiverId == userId && ti.State == (byte)InviteState.Pending);
+            if (pendingInvite != null)
+            {
+                pendingInvite.State = (byte)InviteState.Voided;
+                await _teamRepo.UpdateTeamInviteAsync(pendingInvite);
+                await _teamRepo.SaveChangesAsync();
+                return;
+            }
+            throw new KeyNotFoundException("Member or pending invite not found in team.");
+        }
 
-        if (team.Competition?.IsTeamOnly == false)
+        if (team.Competition?.ParticipationModeCode != ParticipationMode.Team)
             throw new InvalidOperationException("Cannot remove members in an individual competition.");
 
-        if (DateTime.Now > team.Competition?.RegistrationDeadline)
+        if (DateTime.Now > team.Competition?.RegistrationCloseAt)
             throw new InvalidOperationException("Cannot remove member after registration deadline.");
 
-        var invite = await _teamRepo.GetTeamInviteAsync(teamId, userId);
-        if (invite != null)
-        {
-            invite.State = (byte)InviteState.Voided;
-            await _teamRepo.UpdateTeamInviteAsync(invite);
-        }
         await _teamRepo.RemoveTeamMemberAsync(member);
 
         // Status Demotion
         int acceptedCount = team.TeamMembers.Count(tm => tm.UserId != userId);
-        if (team.Competition?.MinTeamSize.HasValue == true && acceptedCount < team.Competition.MinTeamSize.Value)
+        if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value)
         {
-            team.Status = 0; // Draft
+            team.Status = TeamStatusCode.Draft; // Draft
         }
 
         await _teamRepo.SaveChangesAsync();
@@ -293,12 +308,12 @@ public class TeamService : ITeamService
 
         if (dto.State == (byte)InviteState.Accepted) // Accept
         {
-            if (DateTime.Now > team.Competition?.RegistrationDeadline)
+            if (DateTime.Now > team.Competition?.RegistrationCloseAt)
                 throw new InvalidOperationException("Registration deadline has passed.");
 
             // Uniqueness check
             if (team.CompetitionId == null) throw new InvalidOperationException("Team is not associated with a competition.");
-            var otherParticipating = await _teamRepo.GetTeamMembersByCompetitionAsync(userId, team.CompetitionId.Value);
+            var otherParticipating = await _teamRepo.GetTeamMembersByCompetitionAsync(userId, team.CompetitionId);
             if (otherParticipating.Any(tm => tm.TeamId != teamId))
                 throw new InvalidOperationException("You are already a member of another team.");
 
@@ -323,9 +338,9 @@ public class TeamService : ITeamService
 
             // Status Promotion
             int newAcceptedCount = team.TeamMembers.Count + 1; // +1 for the newly accepted member
-            if (team.Competition?.MinTeamSize.HasValue == true && newAcceptedCount >= team.Competition.MinTeamSize.Value)
+            if (team.Competition?.MinTeamMembers.HasValue == true && newAcceptedCount >= team.Competition.MinTeamMembers.Value)
             {
-                team.Status = (byte)TeamStatus.Participating; // Participating
+                team.Status = TeamStatusCode.Participating; // Participating
             }
         }
         else if (dto.State == (byte)InviteState.Declined) // Decline
@@ -350,10 +365,10 @@ public class TeamService : ITeamService
 
         if (member.IsLeader == true)
         {
-            if (team.Competition?.IsTeamOnly == false)
+            if (team.Competition?.ParticipationModeCode != ParticipationMode.Team)
             {
                 // For individual competitions, leaving means soft-deleting the abstract team
-                team.IsDeleted = true;
+                team.Status = TeamStatusCode.Deleted; // soft-deleted
             }
             else
             {
@@ -361,7 +376,7 @@ public class TeamService : ITeamService
             }
         }
 
-        if (DateTime.Now > team.Competition?.RegistrationDeadline)
+        if (DateTime.Now > team.Competition?.RegistrationCloseAt)
             throw new InvalidOperationException("Cannot leave team after registration deadline.");
 
         var invite = team.TeamInvites.FirstOrDefault(ti => ti.ReceiverId == userId);
@@ -374,9 +389,9 @@ public class TeamService : ITeamService
 
         // Status Demotion
         int acceptedCount = team.TeamMembers.Count(tm => tm.UserId != userId);
-        if (team.Competition?.MinTeamSize.HasValue == true && acceptedCount < team.Competition.MinTeamSize.Value)
+        if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value)
         {
-            team.Status = (byte)TeamStatus.Draft; // Draft
+            team.Status = TeamStatusCode.Draft; // Draft
         }
 
         await _teamRepo.SaveChangesAsync();
@@ -384,20 +399,35 @@ public class TeamService : ITeamService
 
     public async Task<IEnumerable<UserSearchDto>> SearchUsersToInviteAsync(Guid leaderId, Guid competitionId, string query)
     {
-        // Simple search for users and their status in the competition
-        // In a real app, this would be more complex and join with User table properly
         var users = await _userRepo.SearchUsersAsync(query, 20);
 
         var teamMembersInCompetition = await _teamRepo.GetTeamMembersInCompetitionAsync(competitionId);
+        // Assuming we need all invites for these users in this competition to check status
+        // More efficient would be a specialized repo method, but we'll filter in memory for now
+        var allInvites = new List<TeamInvite>();
+        foreach (var user in users)
+        {
+            var userInvites = await _teamRepo.GetTeamInvitesByCompetitionAsync(user.UserId, competitionId);
+            allInvites.AddRange(userInvites);
+        }
 
         var result = new List<UserSearchDto>();
         foreach (var user in users)
         {
             var memberRecord = teamMembersInCompetition.FirstOrDefault(tm => tm.UserId == user.UserId);
+            var inviteRecord = allInvites.FirstOrDefault(ti => ti.ReceiverId == user.UserId);
+            
             string status = "Available";
             if (memberRecord != null)
             {
                 status = "Joined";
+            }
+            else if (inviteRecord != null)
+            {
+                if (inviteRecord.State == (byte)InviteState.Pending)
+                    status = "Invited";
+                else if (inviteRecord.State == (byte)InviteState.Declined)
+                    status = "Declined";
             }
 
             result.Add(new UserSearchDto
@@ -435,7 +465,7 @@ public class TeamService : ITeamService
         var currentLeader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (currentLeader == null) throw new UnauthorizedAccessException("Only the leader can transfer leadership.");
 
-        if (team.Competition?.IsTeamOnly == false)
+        if (team.Competition?.ParticipationModeCode != ParticipationMode.Team)
             throw new InvalidOperationException("Cannot transfer leadership in an individual competition.");
 
         var newLeader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == dto.NewUserId);
@@ -453,18 +483,29 @@ public class TeamService : ITeamService
         return new TeamDto
         {
             TeamId = team.TeamId,
-            CompetitionId = team.CompetitionId ?? Guid.Empty,
+            CompetitionId = team.CompetitionId,
             TeamName = team.TeamName,
-            Description = team.Description,
-            Status = team.Status ?? 0, 
+            Description = team.TeamDescription,
+            Status = team.Status, 
+            MaxTeamSize = (int?)team.Competition?.MaxTeamMembers,
             Members = team.TeamMembers.Select(tm => new TeamMemberDto
             {
                 UserId = tm.UserId,
                 FullName = tm.User?.FullName ?? "Unknown",
                 AvatarUrl = tm.User?.AvatarUrl,
-                IsLeader = tm.IsLeader ?? false,
+                IsLeader = tm.IsLeader,
                 JoinedAt = tm.JoinedAt
-            }).ToList()
+            }).ToList(),
+            PendingInvites = team.TeamInvites != null ? team.TeamInvites
+                .Where(ti => ti.State == (byte)InviteState.Pending)
+                .Select(ti => new TeamPendingInviteDto
+                {
+                    UserId = ti.ReceiverId,
+                    FullName = ti.Receiver?.FullName ?? "Invited User",
+                    AvatarUrl = ti.Receiver?.AvatarUrl
+                }).ToList() : new List<TeamPendingInviteDto>()
         };
     }
 }
+
+
