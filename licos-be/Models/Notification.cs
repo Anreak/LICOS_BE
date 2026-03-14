@@ -13,7 +13,7 @@ public partial class Notification
 
     public string? Message { get; set; }
 
-    public bool? IsRead { get; set; }
+    public bool IsRead { get; set; }
 
     public string? Type { get; set; }
 

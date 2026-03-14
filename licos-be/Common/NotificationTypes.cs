@@ -7,6 +7,16 @@
         public const string CompetitionCancelled = "COMPETITION_CANCELLED";
         public const string TeamInvitation = "TEAM_INVITATION";
         public const string SystemAlert = "SYSTEM_ALERT";
+
+        // UC-47
+        public const string PendingAccessRequest = "PENDING_ACCESS_REQUEST";
+
+        // UC-48
+        public const string SubmissionDeadlineReminder = "SUBMISSION_DEADLINE_REMINDER";
+
+        // UC-49
+        public const string ScoreChanged = "SCORE_CHANGED";
     }
 }
+
 

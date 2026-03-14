@@ -29,6 +29,25 @@ namespace licos_be.Services
                         $"We regret to inform that <b>{data["CompetitionName"]}</b> has been cancelled."
                     );
 
+                case "PENDING_ACCESS_REQUEST":
+                    return (
+                        "New Access Request",
+                        $"User <b>{data["UserName"]}</b> has requested access to the system."
+                    );
+
+                case "SUBMISSION_DEADLINE_REMINDER":
+                    return (
+                        $"Submission Deadline Reminder",
+                        $"Dear {data["UserName"]},<br/>" +
+                        $"Your submission for <b>{data["CompetitionName"]}</b> closes at <b>{data["Deadline"]}</b>."
+                    );
+
+                case "SCORE_CHANGED":
+                    return (
+                        $"Score Updated",
+                        $"Your score for <b>{data["CompetitionName"]}</b> has been updated to <b>{data["Score"]}</b>."
+                    );
+
                 default:
                     return ("Notification", "You have a new notification.");
             }
