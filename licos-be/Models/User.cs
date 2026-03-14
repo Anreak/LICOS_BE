@@ -71,10 +71,6 @@ public partial class User
 
     public virtual ICollection<PrizeAward> PrizeAwardUsers { get; set; } = new List<PrizeAward>();
 
-    public virtual ICollection<PublicPage> PublicPageCreatedByUsers { get; set; } = new List<PublicPage>();
-
-    public virtual ICollection<PublicPage> PublicPageUpdatedByUsers { get; set; } = new List<PublicPage>();
-
     public virtual ICollection<PublicPost> PublicPostCreatedByUsers { get; set; } = new List<PublicPost>();
 
     public virtual ICollection<PublicPost> PublicPostUpdatedByUsers { get; set; } = new List<PublicPost>();

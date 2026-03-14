@@ -1,5 +1,6 @@
 using FluentAssertions;
 using licos_be.DTOs;
+using licos_be.Constants;
 using licos_be.Models;
 using licos_be.Repositories;
 using licos_be.Services;
@@ -9,6 +10,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 using static System.Net.Mime.MediaTypeNames;
+
+using Licos_BE_Test;
 
 namespace Licos_BE_Test.Services
 {
@@ -33,11 +36,11 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "leader1@test.com", Role = "Member" });
-                context.Users.Add(new User { UserId = targetUserId, FullName = "Target User", Email = "target1@test.com", Role = "Member" });
-                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp 1", MaxTeamSize = 5, RegistrationDeadline = DateTime.Now.AddDays(10) });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Leader", "leader1@test.com"));
+                context.Users.Add(TestEntityBuilder.MakeUser(targetUserId, "Target User", "target1@test.com"));
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId));
                 
-                var team = new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Alpha", Status = 1 };
+                var team = TestEntityBuilder.MakeTeam(teamId, compId, "Alpha", 1);
                 context.Teams.Add(team);
                 context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
                 context.SaveChanges();
@@ -75,13 +78,13 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l2@t.com", Role = "Member" });
-                context.Users.Add(new User { UserId = targetUserId, FullName = "Target", Email = "t2@t.com", Role = "Member" });
-                context.Users.Add(new User { UserId = extraUserId, FullName = "Extra", Email = "e2@t.com", Role = "Member" });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Leader", "l2@t.com"));
+                context.Users.Add(TestEntityBuilder.MakeUser(targetUserId, "Target", "t2@t.com"));
+                context.Users.Add(TestEntityBuilder.MakeUser(extraUserId, "Extra", "e2@t.com"));
                 
-                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 2, RegistrationDeadline = DateTime.Now.AddDays(10) }); // Max Size: 2
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId)); // Max Size: 2
                 
-                context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Beta" });
+                context.Teams.Add(TestEntityBuilder.MakeTeam(teamId, compId, "Beta"));
                 context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
                 context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = extraUserId }); // Slot 2 filled
                 context.SaveChanges();
@@ -110,12 +113,12 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l3@t.com", Role = "Member" });
-                context.Users.Add(new User { UserId = targetUserId, FullName = "Target", Email = "t3@t.com", Role = "Member" });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Leader", "l3@t.com"));
+                context.Users.Add(TestEntityBuilder.MakeUser(targetUserId, "Target", "t3@t.com"));
                 
-                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 2, RegistrationDeadline = DateTime.Now.AddDays(10) }); // Max Size = 2
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId)); // Max Size = 2
                 
-                context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Gamma" });
+                context.Teams.Add(TestEntityBuilder.MakeTeam(teamId, compId, "Gamma"));
                 context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true }); // 1 slot left
                 context.SaveChanges();
             }
@@ -147,11 +150,11 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l4@t.com", Role = "Member" });
-                context.Users.Add(new User { UserId = targetUserId, FullName = "Target", Email = "t4@t.com", Role = "Member" });
-                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 5, RegistrationDeadline = DateTime.Now.AddDays(10) });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Leader", "l4@t.com"));
+                context.Users.Add(TestEntityBuilder.MakeUser(targetUserId, "Target", "t4@t.com"));
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId));
                 
-                context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Delta" });
+                context.Teams.Add(TestEntityBuilder.MakeTeam(teamId, compId, "Delta"));
                 context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
                 context.TeamInvites.Add(new TeamInvite { TeamId = teamId, ReceiverId = targetUserId, State = 0 }); // Already pending
                 context.SaveChanges();
@@ -181,14 +184,14 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l5@t.com", Role = "Member" });
-                context.Users.Add(new User { UserId = targetUserId, FullName = "Target", Email = "t5@t.com", Role = "Member" });
-                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 5, RegistrationDeadline = DateTime.Now.AddDays(10) });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Leader", "l5@t.com"));
+                context.Users.Add(TestEntityBuilder.MakeUser(targetUserId, "Target", "t5@t.com"));
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId));
                 
-                context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Epsilon" });
+                context.Teams.Add(TestEntityBuilder.MakeTeam(teamId, compId, "Epsilon"));
                 context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
 
-                context.Teams.Add(new Team { TeamId = otherTeamId, CompetitionId = compId, TeamName = "Zeta" });
+                context.Teams.Add(TestEntityBuilder.MakeTeam(otherTeamId, compId, "Zeta"));
                 context.TeamMembers.Add(new TeamMember { TeamId = otherTeamId, UserId = targetUserId }); // Target user in another team
                 context.SaveChanges();
             }
@@ -216,10 +219,10 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Leader", Email = "l6@t.com", Role = "Member" });
-                context.Competitions.Add(new Competition { CompetitionId = compId, Title = "Comp", MaxTeamSize = 5, RegistrationDeadline = DateTime.Now.AddDays(10) });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Leader", "l6@t.com"));
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId));
                 
-                context.Teams.Add(new Team { TeamId = teamId, CompetitionId = compId, TeamName = "Eta" });
+                context.Teams.Add(TestEntityBuilder.MakeTeam(teamId, compId, "Eta"));
                 context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
                 context.SaveChanges();
             }
@@ -236,4 +239,8 @@ namespace Licos_BE_Test.Services
         }
     }
 }
+
+
+
+
 

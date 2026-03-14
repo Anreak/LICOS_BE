@@ -56,7 +56,6 @@ public partial class LicosDbContext : DbContext
 
     public virtual DbSet<PrizeAward> PrizeAwards { get; set; }
 
-    public virtual DbSet<PublicPage> PublicPages { get; set; }
 
     public virtual DbSet<PublicPost> PublicPosts { get; set; }
 
@@ -770,48 +769,6 @@ public partial class LicosDbContext : DbContext
                 .HasPrincipalKey(p => new { p.CompetitionId, p.TeamId })
                 .HasForeignKey(d => new { d.CompetitionId, d.TeamId })
                 .HasConstraintName("FK_PrizeAwards_Team");
-        });
-
-        modelBuilder.Entity<PublicPage>(entity =>
-        {
-            entity.ToTable("PublicPages", "content");
-
-            entity.HasIndex(e => e.PageCode, "UQ_PublicPages_PageCode").IsUnique();
-
-            entity.HasIndex(e => e.Slug, "UQ_PublicPages_Slug").IsUnique();
-
-            entity.Property(e => e.PublicPageId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.CreatedAt)
-                .HasPrecision(0)
-                .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.PageCode)
-                .HasMaxLength(40)
-                .IsUnicode(false);
-            entity.Property(e => e.PublishedAt).HasPrecision(0);
-            entity.Property(e => e.RowVersion)
-                .IsRowVersion()
-                .IsConcurrencyToken();
-            entity.Property(e => e.Slug).HasMaxLength(200);
-            entity.Property(e => e.StatusCode)
-                .HasMaxLength(16)
-                .IsUnicode(false)
-                .HasDefaultValue("DRAFT");
-            entity.Property(e => e.Summary).HasMaxLength(1000);
-            entity.Property(e => e.Title).HasMaxLength(200);
-            entity.Property(e => e.UpdatedAt)
-                .HasPrecision(0)
-                .HasDefaultValueSql("(sysutcdatetime())");
-
-
-
-            entity.HasOne(d => d.CreatedByUser).WithMany(p => p.PublicPageCreatedByUsers)
-                .HasForeignKey(d => d.CreatedByUserId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_PublicPages_CreatedByUser");
-
-            entity.HasOne(d => d.UpdatedByUser).WithMany(p => p.PublicPageUpdatedByUsers)
-                .HasForeignKey(d => d.UpdatedByUserId)
-                .HasConstraintName("FK_PublicPages_UpdatedByUser");
         });
 
         modelBuilder.Entity<PublicPost>(entity =>

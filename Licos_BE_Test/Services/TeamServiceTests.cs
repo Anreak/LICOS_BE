@@ -3,12 +3,15 @@ using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
 using licos_be.Interfaces;
+using licos_be.Constants;
 using licos_be.Models;
 using licos_be.DTOs;
 using licos_be.Repositories;
 using licos_be.Services;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+
+using Licos_BE_Test;
 
 namespace Licos_BE_Test.Services
 {
@@ -31,16 +34,8 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
-                context.Competitions.Add(new Competition 
-                { 
-                    CompetitionId = compId, 
-                    Title = "Test Comp", 
-                    IsTeamOnly = true, 
-                    Status = "Draft",
-                    RegistrationDeadline = DateTime.Now.AddDays(10),
-                    MaxTeams = 10 
-                });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(10)));
                 context.SaveChanges();
             }
 
@@ -82,16 +77,8 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
-                context.Competitions.Add(new Competition 
-                { 
-                    CompetitionId = compId, 
-                    Title = "Test Comp", 
-                    IsTeamOnly = true, 
-                    Status = "Draft",
-                    RegistrationDeadline = DateTime.Now.AddDays(10),
-                    MaxTeams = 10 
-                });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(10)));
                 context.SaveChanges();
             }
 
@@ -123,19 +110,11 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
-                context.Competitions.Add(new Competition 
-                { 
-                    CompetitionId = compId, 
-                    Title = "Test Comp", 
-                    IsTeamOnly = true, 
-                    Status = "Draft",
-                    RegistrationDeadline = DateTime.Now.AddDays(10),
-                    MaxTeams = 1 // Quota is 1
-                });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(10)));
                 
                 // Add an existing team to reach quota
-                context.Teams.Add(new Team { CompetitionId = compId, TeamName = "Existing Team", Status = 1, IsDeleted = false });
+                context.Teams.Add(new Team { CompetitionId = compId, TeamName = "Existing Team", Status = 1, UpdatedAt = DateTime.UtcNow });
                 context.SaveChanges();
             }
 
@@ -168,16 +147,8 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
-                context.Competitions.Add(new Competition 
-                { 
-                    CompetitionId = compId, 
-                    Title = "Test Comp", 
-                    IsTeamOnly = true, 
-                    Status = "Ended", // Ended/Suspended
-                    RegistrationDeadline = DateTime.Now.AddDays(-1), // Past Deadline
-                    MaxTeams = 10 
-                });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(-1)));
                 context.SaveChanges();
             }
 
@@ -210,16 +181,8 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
-                context.Competitions.Add(new Competition 
-                { 
-                    CompetitionId = compId, 
-                    Title = "Test Comp", 
-                    IsTeamOnly = false, // FALSE (0)
-                    Status = "Draft",
-                    RegistrationDeadline = DateTime.Now.AddDays(10),
-                    MaxTeams = 10 
-                });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(10)));
                 context.SaveChanges();
             }
 
@@ -253,7 +216,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
                 context.SaveChanges();
                 // No Competition added
             }
@@ -287,19 +250,11 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(new User { UserId = leaderId, FullName = "Test User", Email = "test@example.com", Role = "Member" });
-                context.Competitions.Add(new Competition 
-                { 
-                    CompetitionId = compId, 
-                    Title = "Test Comp", 
-                    IsTeamOnly = true, 
-                    Status = "Draft",
-                    RegistrationDeadline = DateTime.Now.AddDays(10),
-                    MaxTeams = 10 
-                });
+                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(10)));
                 
                 // Add the user to an existing team for this competition
-                var existingTeam = new Team { TeamId = existingTeamId, CompetitionId = compId, TeamName = "Alpha", IsDeleted = false };
+                var existingTeam = TestEntityBuilder.MakeTeam(existingTeamId, compId, "Alpha");
                 context.Teams.Add(existingTeam);
                 context.TeamMembers.Add(new TeamMember { TeamId = existingTeamId, UserId = leaderId });
                 
@@ -326,4 +281,8 @@ namespace Licos_BE_Test.Services
         }
     }
 }
+
+
+
+
 

@@ -67,6 +67,9 @@ public partial class Competition
 
     public Guid? PausedByUserId { get; set; }
 
+    public Guid? BannerId { get; set; }
+    public virtual Media? Banner { get; set; }
+
     public string? PauseReason { get; set; }
 
     public DateTime CreatedAt { get; set; }
@@ -102,4 +105,5 @@ public partial class Competition
     public virtual ICollection<Team> Teams { get; set; } = new List<Team>();
 
     public virtual User? UpdatedByUser { get; set; }
+
 }
