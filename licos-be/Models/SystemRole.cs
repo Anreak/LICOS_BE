@@ -5,11 +5,15 @@ namespace licos_be.Models;
 
 public partial class SystemRole
 {
-    public int RoleId { get; set; }
+    public Guid RoleId { get; set; }
+
+    public string RoleCode { get; set; } = null!;
 
     public string RoleName { get; set; } = null!;
 
-    public string? Description { get; set; }
+    public bool IsAssignable { get; set; }
+
+    public DateTime CreatedAt { get; set; }
 
     public virtual ICollection<UserSystemRole> UserSystemRoles { get; set; } = new List<UserSystemRole>();
 }

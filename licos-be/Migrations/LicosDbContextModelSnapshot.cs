@@ -22,39 +22,210 @@ namespace licos_be.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("licos_be.Models.AiContent", b =>
+            modelBuilder.Entity("licos_be.Models.AppealCase", b =>
                 {
-                    b.Property<Guid>("ContentId")
+                    b.Property<Guid>("AppealCaseId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ContentID")
-                        .HasDefaultValueSql("(newid())");
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<string>("AppealReason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid?>("AssignedOrganizerUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid>("DirectConversationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DueAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<Guid?>("OfficialScoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RequesterUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ResolutionSummary")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("StatusCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("OPEN");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.HasKey("AppealCaseId");
+
+                    b.HasIndex("AssignedOrganizerUserId");
+
+                    b.HasIndex("DirectConversationId");
+
+                    b.HasIndex("OfficialScoreId");
+
+                    b.HasIndex("RequesterUserId");
+
+                    b.HasIndex("CompetitionId", "SubmissionId");
+
+                    b.ToTable("AppealCases", "competition", t =>
+                        {
+                            t.HasTrigger("trg_AppealCases_ValidateWindow");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("licos_be.Models.AppealEvent", b =>
+                {
+                    b.Property<Guid>("AppealEventId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<Guid>("AppealCaseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("EventAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid?>("EventByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EventNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("EventTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("OldValue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("AppealEventId");
+
+                    b.HasIndex("AppealCaseId");
+
+                    b.HasIndex("EventByUserId");
+
+                    b.ToTable("AppealEvents", "competition");
+                });
+
+            modelBuilder.Entity("licos_be.Models.AuditLog", b =>
+                {
+                    b.Property<Guid>("AuditLogId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<string>("ActionCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("CompetitionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CompetitionID");
+                        .HasColumnType("uniqueidentifier");
 
-                    b.Property<DateTime?>("CreatedAt")
+                    b.Property<Guid?>("CorrelationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DetailsJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("EntityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EntityTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("OccurredAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
 
-                    b.Property<string>("GeneratedOutput")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
-                    b.Property<string>("PromptUsed")
-                        .HasColumnType("nvarchar(max)");
+                    b.HasKey("AuditLogId");
 
-                    b.Property<string>("Type")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.HasIndex("ActorUserId");
 
-                    b.HasKey("ContentId")
-                        .HasName("PK__AiConten__2907A87EF7C4F82A");
+                    b.HasIndex(new[] { "CompetitionId", "OccurredAt" }, "IX_AuditLogs_Competition")
+                        .IsDescending(false, true);
 
-                    b.HasIndex("CompetitionId");
+                    b.HasIndex(new[] { "EntityTypeCode", "EntityId", "OccurredAt" }, "IX_AuditLogs_Entity")
+                        .IsDescending(false, false, true);
 
-                    b.ToTable("AiContent", (string)null);
+                    b.ToTable("AuditLogs", "core");
                 });
 
             modelBuilder.Entity("licos_be.Models.CertTemplateField", b =>
@@ -63,7 +234,7 @@ namespace licos_be.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("FieldID")
-                        .HasDefaultValueSql("(newid())");
+                        .HasDefaultValueSql("(newsequentialid())");
 
                     b.Property<string>("FieldName")
                         .HasMaxLength(50)
@@ -93,32 +264,63 @@ namespace licos_be.Migrations
 
             modelBuilder.Entity("licos_be.Models.CertificateTemplate", b =>
                 {
-                    b.Property<Guid>("TemplateId")
+                    b.Property<Guid>("CertificateTemplateId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TemplateID")
-                        .HasDefaultValueSql("(newid())");
+                        .HasDefaultValueSql("(newsequentialid())");
 
-                    b.Property<string>("BackgroundUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("BackgroundURL");
+                    b.Property<Guid?>("BackgroundMediaId")
+                        .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid?>("CompetitionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CompetitionID");
-
-                    b.Property<DateTime?>("CreatedAt")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
 
-                    b.HasKey("TemplateId")
-                        .HasName("PK__Certific__F87ADD07322EDF7D");
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
 
-                    b.HasIndex("CompetitionId");
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
-                    b.ToTable("CertificateTemplate", (string)null);
+                    b.Property<string>("HtmlTemplate")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("TemplateCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("TemplateName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.HasKey("CertificateTemplateId");
+
+                    b.HasIndex("BackgroundMediaId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex(new[] { "TemplateCode" }, "UQ_CertificateTemplates_TemplateCode")
+                        .IsUnique();
+
+                    b.ToTable("CertificateTemplates", "competition");
                 });
 
             modelBuilder.Entity("licos_be.Models.Competition", b =>
@@ -126,68 +328,582 @@ namespace licos_be.Migrations
                     b.Property<Guid>("CompetitionId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CompetitionID")
-                        .HasDefaultValueSql("(newid())");
+                        .HasDefaultValueSql("(newsequentialid())");
 
-                    b.Property<DateTime?>("CreatedAt")
+                    b.Property<DateTime?>("AppealCloseAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AwardedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<string>("CompetitionCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<DateTime?>("EndDate")
-                        .HasColumnType("datetime2");
-
-                    b.Property<bool?>("IsTeamOnly")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
-
-                    b.Property<int?>("MaxTeamSize")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
-
-                    b.Property<int?>("MaxTeams")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("MinTeamSize")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
-
-                    b.Property<Guid?>("OrganizerId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("OrganizerID");
-
-                    b.Property<DateTime?>("RegistrationDeadline")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("StartDate")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Status")
-                        .ValueGeneratedOnAdd()
+                    b.Property<string>("EvaluationModeCode")
+                        .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasDefaultValue("Draft");
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<decimal>("LikeWeightPct")
+                        .HasColumnType("decimal(5, 2)");
+
+                    b.Property<byte?>("MaxTeamMembers")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte?>("MinTeamMembers")
+                        .HasColumnType("tinyint");
+
+                    b.Property<decimal>("OrganizerWeightPct")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(5, 2)")
+                        .HasDefaultValue(100.00m);
+
+                    b.Property<string>("ParticipationModeCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<string>("PauseReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("PausedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<Guid?>("PausedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PreviousStatusCode")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<DateTime>("RegistrationCloseAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTime>("RegistrationOpenAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTime?>("ResultsPublishedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("RulesText")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("StatusCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)")
+                        .HasDefaultValue("DRAFT");
+
+                    b.Property<DateTime>("SubmissionCloseAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTime>("SubmissionOpenAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.HasKey("CompetitionId")
-                        .HasName("PK__Competit__8F32F4F360A42A78");
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
 
-                    b.HasIndex("OrganizerId");
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
 
-                    b.ToTable("Competition", (string)null);
+                    b.Property<DateTime?>("VotingCloseAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTime?>("VotingOpenAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.HasKey("CompetitionId");
+
+                    b.HasIndex("ApprovedByUserId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("PausedByUserId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex(new[] { "StatusCode", "RegistrationOpenAt", "SubmissionCloseAt" }, "IX_Competitions_StatusCode");
+
+                    b.HasIndex(new[] { "CompetitionCode" }, "UQ_Competitions_CompetitionCode")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "Slug" }, "UQ_Competitions_Slug")
+                        .IsUnique();
+
+                    b.ToTable("Competitions", "competition");
                 });
 
-            modelBuilder.Entity("licos_be.Models.CompetitionMedia", b =>
+            modelBuilder.Entity("licos_be.Models.CompetitionComment", b =>
+                {
+                    b.Property<Guid>("CommentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTime?>("EditedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("CommentId");
+
+                    b.HasIndex("CompetitionId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("CompetitionComments", "engagement");
+                });
+
+            modelBuilder.Entity("licos_be.Models.CompetitionParticipant", b =>
+                {
+                    b.Property<Guid>("ParticipantId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<DateTime?>("DisqualifiedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("RegisteredAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<string>("RegistrationStatusCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("REGISTERED");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("WithdrawnAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.HasKey("ParticipantId");
+
+                    b.HasIndex(new[] { "UserId", "CompetitionId" }, "IX_CompetitionParticipants_UserId");
+
+                    b.HasIndex(new[] { "CompetitionId", "ParticipantId" }, "UQ_CompetitionParticipants_CompetitionParticipant")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "CompetitionId", "UserId" }, "UQ_CompetitionParticipants_CompetitionUser")
+                        .IsUnique();
+
+                    b.ToTable("CompetitionParticipants", "competition");
+                });
+
+            modelBuilder.Entity("licos_be.Models.Conversation", b =>
+                {
+                    b.Property<Guid>("ConversationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ConversationTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("InitiatorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastMessageAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.HasKey("ConversationId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("InitiatorUserId");
+
+                    b.HasIndex(new[] { "CompetitionId", "ConversationTypeCode", "InitiatorUserId" }, "IX_Conversations_DirectPerMember")
+                        .IsUnique()
+                        .HasFilter("([ConversationTypeCode]='DIRECT')");
+
+                    b.HasIndex(new[] { "CompetitionId", "ConversationTypeCode" }, "IX_Conversations_GeneralPerCompetition")
+                        .IsUnique()
+                        .HasFilter("([ConversationTypeCode]='GENERAL')");
+
+                    b.ToTable("Conversations", "messaging");
+                });
+
+            modelBuilder.Entity("licos_be.Models.ConversationParticipant", b =>
+                {
+                    b.Property<Guid>("ConversationParticipantId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime>("JoinedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<DateTime?>("LeftAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<string>("ParticipantRoleCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("MEMBER");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("ConversationParticipantId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex(new[] { "ConversationId", "UserId" }, "UQ_ConversationParticipants_ConversationUser")
+                        .IsUnique();
+
+                    b.ToTable("ConversationParticipants", "messaging");
+                });
+
+            modelBuilder.Entity("licos_be.Models.IssuedCertificate", b =>
+                {
+                    b.Property<Guid>("IssuedCertificateId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<string>("CertificateCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid>("CertificateTemplateId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FileUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("IssuedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid>("IssuedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("IssuedToName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("PrizeAwardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RecipientTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<Guid?>("SubmissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("IssuedCertificateId");
+
+                    b.HasIndex("CertificateTemplateId");
+
+                    b.HasIndex("IssuedByUserId");
+
+                    b.HasIndex("PrizeAwardId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("CompetitionId", "SubmissionId");
+
+                    b.HasIndex("CompetitionId", "TeamId");
+
+                    b.HasIndex(new[] { "CertificateCode" }, "UQ_IssuedCertificates_CertificateCode")
+                        .IsUnique();
+
+                    b.ToTable("IssuedCertificates", "competition");
+                });
+
+            modelBuilder.Entity("licos_be.Models.JudgeScoreItem", b =>
+                {
+                    b.Property<Guid>("JudgeScoreItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid>("CriterionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("JudgeScoreSheetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("RawScore")
+                        .HasColumnType("decimal(9, 2)");
+
+                    b.HasKey("JudgeScoreItemId");
+
+                    b.HasIndex("CriterionId");
+
+                    b.HasIndex(new[] { "JudgeScoreSheetId", "CriterionId" }, "UQ_JudgeScoreItems_SheetCriterion")
+                        .IsUnique();
+
+                    b.ToTable("JudgeScoreItems", "competition");
+                });
+
+            modelBuilder.Entity("licos_be.Models.JudgeScoreSheet", b =>
+                {
+                    b.Property<Guid>("JudgeScoreSheetId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<DateTime?>("FinalizedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<bool>("IsFinalized")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("JudgeComment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("JudgeUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("NormalizedScore")
+                        .HasColumnType("decimal(9, 2)");
+
+                    b.Property<decimal>("RawTotalScore")
+                        .HasColumnType("decimal(9, 2)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("ScoredVersionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.HasKey("JudgeScoreSheetId");
+
+                    b.HasIndex("JudgeUserId");
+
+                    b.HasIndex("ScoredVersionId");
+
+                    b.HasIndex("CompetitionId", "SubmissionId");
+
+                    b.HasIndex(new[] { "CompetitionId", "JudgeUserId", "SubmissionId" }, "IX_JudgeScoreSheets_CompetitionJudge");
+
+                    b.HasIndex(new[] { "SubmissionId", "JudgeUserId" }, "UQ_JudgeScoreSheets_SubmissionJudge")
+                        .IsUnique();
+
+                    b.ToTable("JudgeScoreSheets", "competition");
+                });
+
+            modelBuilder.Entity("licos_be.Models.Media", b =>
                 {
                     b.Property<Guid>("MediaId")
                         .ValueGeneratedOnAdd()
@@ -219,199 +935,90 @@ namespace licos_be.Migrations
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("URL");
 
-                    b.HasKey("MediaId")
-                        .HasName("PK__Competit__B2C2B5AFE5028E2E");
+                    b.HasKey("MediaId");
 
                     b.HasIndex("CompetitionId");
 
-                    b.ToTable("CompetitionMedia");
+                    b.ToTable("Media");
                 });
 
-            modelBuilder.Entity("licos_be.Models.CompetitionRound", b =>
-                {
-                    b.Property<Guid>("RoundId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("RoundID")
-                        .HasDefaultValueSql("(newid())");
-
-                    b.Property<Guid?>("CompetitionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CompetitionID");
-
-                    b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime?>("EndTime")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("FileConfig")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("OrderIndex")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("StartTime")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("SubmissionType")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<string>("Title")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.HasKey("RoundId")
-                        .HasName("PK__Competit__94D84E1A93580227");
-
-                    b.HasIndex("CompetitionId");
-
-                    b.ToTable("CompetitionRound", (string)null);
-                });
-
-            modelBuilder.Entity("licos_be.Models.CompetitionStaff", b =>
-                {
-                    b.Property<Guid>("CompetitionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CompetitionID");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("UserID");
-
-                    b.Property<int?>("StaffRoleId")
-                        .HasColumnType("int")
-                        .HasColumnName("StaffRoleID");
-
-                    b.HasKey("CompetitionId", "UserId")
-                        .HasName("PK__Competit__5E4A7839306A390D");
-
-                    b.HasIndex("StaffRoleId");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("CompetitionStaff", (string)null);
-                });
-
-            modelBuilder.Entity("licos_be.Models.CompetitionStaffRole", b =>
-                {
-                    b.Property<int>("StaffRoleId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasColumnName("StaffRoleID");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("StaffRoleId"));
-
-                    b.Property<string>("RoleName")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.HasKey("StaffRoleId")
-                        .HasName("PK__Competit__10792D71AAB32D3A");
-
-                    b.ToTable("CompetitionStaffRole", (string)null);
-                });
-
-            modelBuilder.Entity("licos_be.Models.DisputeMessage", b =>
+            modelBuilder.Entity("licos_be.Models.Message", b =>
                 {
                     b.Property<Guid>("MessageId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("MessageID")
-                        .HasDefaultValueSql("(newid())");
+                        .HasDefaultValueSql("(newsequentialid())");
 
-                    b.Property<string>("Content")
+                    b.Property<string>("AttachmentPath")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Body")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<Guid?>("SenderId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("SenderID");
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uniqueidentifier");
 
-                    b.Property<DateTime?>("SentAt")
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTime?>("EditedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("SenderUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("SentAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
 
-                    b.Property<Guid?>("ThreadId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ThreadID");
+                    b.HasKey("MessageId");
 
-                    b.HasKey("MessageId")
-                        .HasName("PK__DisputeM__C87C037C174BC212");
+                    b.HasIndex("SenderUserId");
 
-                    b.HasIndex("SenderId");
+                    b.HasIndex(new[] { "ConversationId", "SentAt" }, "IX_Messages_ConversationSentAt")
+                        .IsDescending(false, true);
 
-                    b.HasIndex("ThreadId");
-
-                    b.ToTable("DisputeMessage", (string)null);
+                    b.ToTable("Messages", "messaging");
                 });
 
-            modelBuilder.Entity("licos_be.Models.DisputeThread", b =>
+            modelBuilder.Entity("licos_be.Models.MessageRead", b =>
                 {
-                    b.Property<Guid>("ThreadId")
+                    b.Property<Guid>("MessageReadId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ThreadID")
-                        .HasDefaultValueSql("(newid())");
+                        .HasDefaultValueSql("(newsequentialid())");
 
-                    b.Property<Guid?>("CompetitionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CompetitionID");
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uniqueidentifier");
 
-                    b.Property<DateTime?>("CreatedAt")
+                    b.Property<DateTime>("ReadAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
 
-                    b.Property<string>("Status")
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasDefaultValue("Open");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
 
-                    b.HasKey("ThreadId")
-                        .HasName("PK__DisputeT__688356E471962FB0");
-
-                    b.HasIndex("CompetitionId");
-
-                    b.ToTable("DisputeThread", (string)null);
-                });
-
-            modelBuilder.Entity("licos_be.Models.IssuedCertificate", b =>
-                {
-                    b.Property<Guid>("CertId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CertID")
-                        .HasDefaultValueSql("(newid())");
-
-                    b.Property<string>("CertUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("CertURL");
-
-                    b.Property<Guid?>("ClaimId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ClaimID");
-
-                    b.Property<DateTime?>("IssuedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
-
-                    b.Property<Guid?>("UserId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("UserID");
-
-                    b.HasKey("CertId")
-                        .HasName("PK__IssuedCe__E5BD38E52D287253");
-
-                    b.HasIndex("ClaimId");
+                    b.HasKey("MessageReadId");
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("IssuedCertificate", (string)null);
+                    b.HasIndex(new[] { "MessageId", "UserId" }, "UQ_MessageReads_MessageUser")
+                        .IsUnique();
+
+                    b.ToTable("MessageReads", "messaging");
                 });
 
             modelBuilder.Entity("licos_be.Models.Notification", b =>
@@ -419,27 +1026,27 @@ namespace licos_be.Migrations
                     b.Property<Guid>("NotificationId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("NotificationID")
-                        .HasDefaultValueSql("(newid())");
+                        .HasDefaultValueSql("(newsequentialid())");
 
-                    b.Property<DateTime?>("CreatedAt")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
 
-                    b.Property<bool?>("IsRead")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Message")
-                        .HasColumnType("nvarchar(max)");
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
-                    b.Property<Guid?>("ReceiverId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ReceiverID");
+                    b.Property<Guid>("ReceiverId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Title")
+                        .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
@@ -447,12 +1054,103 @@ namespace licos_be.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
-                    b.HasKey("NotificationId")
-                        .HasName("PK__Notifica__20CF2E3266747AC4");
+                    b.HasKey("NotificationId");
 
                     b.HasIndex("ReceiverId");
 
-                    b.ToTable("Notification", (string)null);
+                    b.ToTable("Notifications", "engagement");
+                });
+
+            modelBuilder.Entity("licos_be.Models.OfficialScore", b =>
+                {
+                    b.Property<Guid>("OfficialScoreId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ConsensusSummary")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<decimal>("FinalScore")
+                        .HasColumnType("decimal(9, 2)");
+
+                    b.Property<DateTime?>("FinalizedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<Guid?>("FinalizedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LikeCount")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("LikeNormalizedScore")
+                        .HasColumnType("decimal(9, 2)");
+
+                    b.Property<decimal>("OrganizerNormalizedScore")
+                        .HasColumnType("decimal(9, 2)");
+
+                    b.Property<decimal>("OrganizerRawScore")
+                        .HasColumnType("decimal(9, 2)");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int?>("RankNumber")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("ScoredVersionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("OfficialScoreId");
+
+                    b.HasIndex("FinalizedByUserId");
+
+                    b.HasIndex("ScoredVersionId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex("CompetitionId", "SubmissionId");
+
+                    b.HasIndex(new[] { "CompetitionId", "FinalScore", "OrganizerNormalizedScore", "LikeCount", "RankNumber" }, "IX_OfficialScores_CompetitionRank")
+                        .IsDescending(false, true, true, true, false);
+
+                    b.HasIndex(new[] { "SubmissionId" }, "UQ_OfficialScores_Submission")
+                        .IsUnique();
+
+                    b.ToTable("OfficialScores", "competition");
                 });
 
             modelBuilder.Entity("licos_be.Models.Prize", b =>
@@ -460,242 +1158,700 @@ namespace licos_be.Migrations
                     b.Property<Guid>("PrizeId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PrizeID")
-                        .HasDefaultValueSql("(newid())");
+                        .HasDefaultValueSql("(newsequentialid())");
 
-                    b.Property<Guid?>("CompetitionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CompetitionID");
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("ConditionType")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
 
-                    b.Property<decimal?>("ConditionValue")
-                        .HasColumnType("decimal(5, 2)");
+                    b.Property<decimal?>("MonetaryValue")
+                        .HasColumnType("decimal(18, 2)");
 
-                    b.Property<string>("Name")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                    b.Property<string>("PrizeCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("PrizeDescription")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("PrizeName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("PrizeTargetTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
 
                     b.Property<int?>("Quantity")
                         .HasColumnType("int");
 
-                    b.Property<string>("Type")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.Property<int?>("RankFrom")
+                        .HasColumnType("int");
 
-                    b.Property<decimal?>("Value")
-                        .HasColumnType("decimal(18, 2)");
+                    b.Property<int?>("RankTo")
+                        .HasColumnType("int");
 
-                    b.HasKey("PrizeId")
-                        .HasName("PK__Prize__5C36F4BB02E753AA");
+                    b.HasKey("PrizeId");
 
-                    b.HasIndex("CompetitionId");
+                    b.HasIndex(new[] { "CompetitionId", "PrizeCode" }, "UQ_Prizes_CompetitionCode")
+                        .IsUnique();
 
-                    b.ToTable("Prize", (string)null);
+                    b.ToTable("Prizes", "competition");
                 });
 
-            modelBuilder.Entity("licos_be.Models.ResultReport", b =>
+            modelBuilder.Entity("licos_be.Models.PrizeAward", b =>
                 {
-                    b.Property<Guid>("ReportId")
+                    b.Property<Guid>("PrizeAwardId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ReportID")
-                        .HasDefaultValueSql("(newid())");
+                        .HasDefaultValueSql("(newsequentialid())");
 
-                    b.Property<DateTime?>("CreatedAt")
+                    b.Property<string>("AwardNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("AwardedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
 
-                    b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<Guid?>("AwardedByUserId")
+                        .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("EvidenceUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("EvidenceURL");
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid?>("ReporterId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ReporterID");
+                    b.Property<Guid>("PrizeId")
+                        .HasColumnType("uniqueidentifier");
 
-                    b.Property<DateTime?>("ResolvedAt")
-                        .HasColumnType("datetime2");
+                    b.Property<string>("PrizeTargetTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
 
-                    b.Property<Guid?>("ResolverId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ResolverID");
-
-                    b.Property<string>("Response")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<Guid?>("ResultId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ResultID");
-
-                    b.Property<string>("Status")
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasDefaultValue("Pending");
-
-                    b.HasKey("ReportId")
-                        .HasName("PK__ResultRe__D5BD48E5EE8E7B44");
-
-                    b.HasIndex("ReporterId");
-
-                    b.HasIndex("ResolverId");
-
-                    b.HasIndex("ResultId");
-
-                    b.ToTable("ResultReport", (string)null);
-                });
-
-            modelBuilder.Entity("licos_be.Models.RewardClaim", b =>
-                {
-                    b.Property<Guid>("ClaimId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ClaimID")
-                        .HasDefaultValueSql("(newid())");
-
-                    b.Property<DateTime?>("AwardedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
-
-                    b.Property<Guid?>("PrizeId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PrizeID");
-
-                    b.Property<Guid?>("ResultId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ResultID");
+                    b.Property<Guid?>("SubmissionId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("TeamId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TeamID");
+                        .HasColumnType("uniqueidentifier");
 
-                    b.HasKey("ClaimId")
-                        .HasName("PK__RewardCl__EF2E13BBE1FBB329");
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("PrizeAwardId");
+
+                    b.HasIndex("AwardedByUserId");
 
                     b.HasIndex("PrizeId");
 
-                    b.HasIndex("ResultId");
+                    b.HasIndex("UserId");
 
-                    b.HasIndex("TeamId");
+                    b.HasIndex("CompetitionId", "SubmissionId");
 
-                    b.ToTable("RewardClaim", (string)null);
+                    b.HasIndex("CompetitionId", "TeamId");
+
+                    b.ToTable("PrizeAwards", "competition");
                 });
 
-            modelBuilder.Entity("licos_be.Models.RoundResult", b =>
+            modelBuilder.Entity("licos_be.Models.PublicPage", b =>
                 {
-                    b.Property<Guid>("ResultId")
+                    b.Property<Guid>("PublicPageId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ResultID")
-                        .HasDefaultValueSql("(newid())");
+                        .HasDefaultValueSql("(newsequentialid())");
 
-                    b.Property<string>("Feedback")
+                    b.Property<string>("BodyHtml")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<DateTime?>("GradedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<Guid?>("GradedBy")
+                    b.Property<Guid?>("CoverMediaId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<bool?>("IsQualified")
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PageCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("StatusCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)")
+                        .HasDefaultValue("DRAFT");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("PublicPageId");
+
+                    b.HasIndex("CoverMediaId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex(new[] { "PageCode" }, "UQ_PublicPages_PageCode")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "Slug" }, "UQ_PublicPages_Slug")
+                        .IsUnique();
+
+                    b.ToTable("PublicPages", "content");
+                });
+
+            modelBuilder.Entity("licos_be.Models.PublicPost", b =>
+                {
+                    b.Property<Guid>("PublicPostId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<string>("ContentHtml")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("CoverMediaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Excerpt")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("PostCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("StatusCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)")
+                        .HasDefaultValue("DRAFT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("PublicPostId");
+
+                    b.HasIndex("CoverMediaId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex(new[] { "StatusCode", "PublishedAt" }, "IX_PublicPosts_StatusPublishedAt")
+                        .IsDescending(false, true);
+
+                    b.HasIndex(new[] { "PostCode" }, "UQ_PublicPosts_PostCode")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "Slug" }, "UQ_PublicPosts_Slug")
+                        .IsUnique();
+
+                    b.ToTable("PublicPosts", "content");
+                });
+
+            modelBuilder.Entity("licos_be.Models.ScoringCriterion", b =>
+                {
+                    b.Property<Guid>("CriterionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<string>("CriterionCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("CriterionName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                        .HasDefaultValue(true);
 
-                    b.Property<int?>("RankInRound")
-                        .HasColumnType("int");
+                    b.Property<decimal>("MaxScore")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(9, 2)")
+                        .HasDefaultValue(100.00m);
 
-                    b.Property<Guid?>("RoundId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("RoundID");
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
 
-                    b.Property<decimal?>("Score")
-                        .HasColumnType("decimal(5, 2)");
+                    b.Property<decimal>("WeightPct")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(5, 2)")
+                        .HasDefaultValue(100.00m);
 
-                    b.Property<string>("SubmissionUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("SubmissionURL");
+                    b.HasKey("CriterionId");
 
-                    b.Property<DateTime?>("SubmittedAt")
-                        .HasColumnType("datetime2");
+                    b.HasIndex(new[] { "CompetitionId", "CriterionCode" }, "UQ_ScoringCriteria_CompetitionCode")
+                        .IsUnique();
 
-                    b.Property<Guid?>("TeamId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TeamID");
-
-                    b.HasKey("ResultId")
-                        .HasName("PK__RoundRes__97690228A2905B04");
-
-                    b.HasIndex("GradedBy");
-
-                    b.HasIndex("RoundId");
-
-                    b.HasIndex("TeamId");
-
-                    b.ToTable("RoundResult", (string)null);
+                    b.ToTable("ScoringCriteria", "competition");
                 });
 
-            modelBuilder.Entity("licos_be.Models.SystemConfig", b =>
+            modelBuilder.Entity("licos_be.Models.Session", b =>
                 {
-                    b.Property<string>("ConfigKey")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<string>("ConfigValue")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime?>("UpdatedAt")
+                    b.Property<Guid>("SessionId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
 
-                    b.Property<Guid?>("UpdatedBy")
+                    b.Property<string>("ClientIp")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTime>("LastSeenAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<string>("PreviousRefreshTokenHash")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("RefreshTokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("TokenVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.HasKey("ConfigKey")
-                        .HasName("PK__SystemCo__4A3067858BA9AE02");
+                    b.HasKey("SessionId");
 
-                    b.HasIndex("UpdatedBy");
+                    b.HasIndex(new[] { "UserId", "ExpiresAt" }, "IX_Sessions_UserId_ExpiresAt");
 
-                    b.ToTable("SystemConfig", (string)null);
+                    b.ToTable("Sessions", "auth");
+                });
+
+            modelBuilder.Entity("licos_be.Models.Submission", b =>
+                {
+                    b.Property<Guid>("SubmissionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DisqualifiedReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("LastVersionNumber")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LatestSubmittedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<string>("OwnerTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<Guid?>("ParticipantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("StatusCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)")
+                        .HasDefaultValue("ACTIVE");
+
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("WithdrawnAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.HasKey("SubmissionId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex(new[] { "CompetitionId", "ParticipantId" }, "IX_Submissions_CompetitionParticipant")
+                        .IsUnique()
+                        .HasFilter("([ParticipantId] IS NOT NULL)");
+
+                    b.HasIndex(new[] { "CompetitionId", "TeamId" }, "IX_Submissions_CompetitionTeam")
+                        .IsUnique()
+                        .HasFilter("([TeamId] IS NOT NULL)");
+
+                    b.HasIndex(new[] { "CompetitionId", "SubmissionId" }, "UQ_Submissions_CompetitionSubmission")
+                        .IsUnique();
+
+                    b.ToTable("Submissions", "competition", t =>
+                        {
+                            t.HasTrigger("trg_Submissions_ValidateOwnerMode");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("licos_be.Models.SubmissionLike", b =>
+                {
+                    b.Property<Guid>("SubmissionLikeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime>("LikedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid>("LikedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UnlikedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.HasKey("SubmissionLikeId");
+
+                    b.HasIndex("LikedByUserId");
+
+                    b.HasIndex(new[] { "SubmissionId", "LikedByUserId" }, "IX_SubmissionLikes_ActiveLike")
+                        .IsUnique()
+                        .HasFilter("([IsActive]=(1))");
+
+                    b.HasIndex(new[] { "CompetitionId", "SubmissionId", "IsActive" }, "IX_SubmissionLikes_CompetitionSubmission");
+
+                    b.ToTable("SubmissionLikes", "engagement", t =>
+                        {
+                            t.HasTrigger("trg_SubmissionLikes_ValidateRules");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("licos_be.Models.SubmissionVersion", b =>
+                {
+                    b.Property<Guid>("SubmissionVersionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<string>("ArtifactPath")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ChecksumSha256")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<string>("DemoUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("InvalidReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsLate")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsValid")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("ReleaseNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("SourceCodeUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid>("SubmittedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("VersionLabel")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("int");
+
+                    b.HasKey("SubmissionVersionId");
+
+                    b.HasIndex("SubmittedByUserId");
+
+                    b.HasIndex(new[] { "SubmissionId", "SubmittedAt" }, "IX_SubmissionVersions_SubmissionSubmittedAt")
+                        .IsDescending(false, true);
+
+                    b.HasIndex(new[] { "SubmissionId", "VersionNumber" }, "UQ_SubmissionVersions_SubmissionVersion")
+                        .IsUnique();
+
+                    b.ToTable("SubmissionVersions", "competition");
                 });
 
             modelBuilder.Entity("licos_be.Models.SystemRole", b =>
                 {
-                    b.Property<int>("RoleId")
+                    b.Property<Guid>("RoleId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasColumnName("RoleID");
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RoleId"));
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
 
-                    b.Property<string>("Description")
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)");
+                    b.Property<bool>("IsAssignable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("RoleCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
 
                     b.Property<string>("RoleName")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
-                    b.HasKey("RoleId")
-                        .HasName("PK__SystemRo__8AFACE3A8A2D12DB");
+                    b.HasKey("RoleId");
 
-                    b.HasIndex(new[] { "RoleName" }, "UQ__SystemRo__8A2B616060370E41")
+                    b.HasIndex(new[] { "RoleCode" }, "UQ_SystemRoles_RoleCode")
                         .IsUnique();
 
-                    b.ToTable("SystemRole", (string)null);
+                    b.ToTable("SystemRoles", "auth");
                 });
 
             modelBuilder.Entity("licos_be.Models.Team", b =>
@@ -703,21 +1859,16 @@ namespace licos_be.Migrations
                     b.Property<Guid>("TeamId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TeamID")
-                        .HasDefaultValueSql("(newid())");
+                        .HasDefaultValueSql("(newsequentialid())");
 
-                    b.Property<Guid?>("CompetitionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CompetitionID");
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
 
-                    b.Property<DateTime?>("CreatedAt")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
 
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
@@ -734,22 +1885,37 @@ namespace licos_be.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
-                    b.Property<byte?>("Status")
+                    b.Property<byte>("Status")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint")
                         .HasDefaultValue((byte)0);
 
+                    b.Property<string>("TeamDescription")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("TeamName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
-                    b.HasKey("TeamId")
-                        .HasName("PK__Team__123AE7B962C88A57");
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
 
-                    b.HasIndex("CompetitionId");
+                    b.HasKey("TeamId");
 
-                    b.ToTable("Team", (string)null);
+                    b.HasIndex(new[] { "CompetitionId", "TeamName" }, "UQ_Teams_CompetitionName")
+                        .IsUnique();
+
+                    b.ToTable("Teams", "competition", t =>
+                        {
+                            t.HasTrigger("trg_Teams_ValidateCompetitionMode");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("licos_be.Models.TeamInvite", b =>
@@ -791,34 +1957,39 @@ namespace licos_be.Migrations
             modelBuilder.Entity("licos_be.Models.TeamMember", b =>
                 {
                     b.Property<Guid>("TeamId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("TeamID");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("UserId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("UserID");
+                        .HasColumnType("uniqueidentifier");
 
-                    b.Property<bool?>("IsLeader")
+                    b.Property<bool>("IsLeader")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("JoinedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<bool>("State")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                        .HasDefaultValue(true);
 
-                    b.Property<DateTime?>("JoinedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
+                    b.HasKey("TeamId", "UserId");
 
-                    b.Property<bool?>("State")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                    b.HasIndex(new[] { "TeamId" }, "IX_TeamMembers_ActiveCaptain")
+                        .IsUnique()
+                        .HasFilter("([State]=(1) AND [IsLeader]=(1))");
 
-                    b.HasKey("TeamId", "UserId")
-                        .HasName("PK__TeamMemb__C3426B73286DCB54");
+                    b.HasIndex(new[] { "UserId", "State" }, "IX_TeamMembers_UserState");
 
-                    b.HasIndex("UserId");
+                    b.ToTable("TeamMembers", "competition", t =>
+                        {
+                            t.HasTrigger("trg_TeamMembers_ValidateCapacity");
+                        });
 
-                    b.ToTable("TeamMember", (string)null);
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("licos_be.Models.User", b =>
@@ -826,95 +1997,237 @@ namespace licos_be.Migrations
                     b.Property<Guid>("UserId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("UserID")
-                        .HasDefaultValueSql("(newid())");
+                        .HasDefaultValueSql("(newsequentialid())");
+
+                    b.Property<Guid?>("AvatarMediaId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("AvatarUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("AvatarURL");
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
-                    b.Property<DateTime?>("CreatedAt")
+                    b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
 
                     b.Property<string>("Email")
                         .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)");
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
 
                     b.Property<string>("FullName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("GoogleSub")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
-                    b.Property<string>("PhoneNumber")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<string>("Role")
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasDefaultValue("Member");
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<string>("Status")
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
-                        .HasDefaultValue("Active");
+                        .HasDefaultValue("PENDING");
 
-                    b.HasKey("UserId")
-                        .HasName("PK__User__1788CCACC61D0B36");
+                    b.HasKey("UserId");
 
-                    b.HasIndex(new[] { "Email" }, "UQ__User__A9D10534394DA664")
+                    b.HasIndex("AvatarMediaId");
+
+                    b.HasIndex(new[] { "Status", "Email" }, "IX_Users_Status_Email");
+
+                    b.HasIndex(new[] { "Email" }, "UQ_Users_Email")
                         .IsUnique();
 
-                    b.HasIndex(new[] { "Email" }, "UX_User_Email")
-                        .IsUnique();
-
-                    b.HasIndex(new[] { "GoogleSub" }, "UX_User_GoogleSub")
-                        .IsUnique()
-                        .HasFilter("[GoogleSub] IS NOT NULL");
-
-                    b.ToTable("User", (string)null);
+                    b.ToTable("Users", "auth");
                 });
 
             modelBuilder.Entity("licos_be.Models.UserSystemRole", b =>
                 {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("UserID");
-
-                    b.Property<int>("RoleId")
-                        .HasColumnType("int")
-                        .HasColumnName("RoleID");
-
-                    b.Property<DateTime?>("AssignedAt")
+                    b.Property<Guid>("UserSystemRoleId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("(getdate())");
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("(newsequentialid())");
 
-                    b.HasKey("UserId", "RoleId")
-                        .HasName("PK__UserSyst__AF27604FB67F12CF");
+                    b.Property<DateTime>("GrantedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("(sysutcdatetime())");
+
+                    b.Property<Guid?>("GrantedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("UserSystemRoleId");
+
+                    b.HasIndex("GrantedByUserId");
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("UserSystemRole", (string)null);
+                    b.HasIndex(new[] { "UserId", "RoleId" }, "UQ_UserSystemRoles_UserRole")
+                        .IsUnique();
+
+                    b.ToTable("UserSystemRoles", "auth");
                 });
 
-            modelBuilder.Entity("licos_be.Models.AiContent", b =>
+            modelBuilder.Entity("licos_be.Models.VwSubmissionRanking", b =>
                 {
+                    b.Property<long?>("ActiveLikeCount")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal?>("CalculatedFinalScore")
+                        .HasColumnType("decimal(9, 2)");
+
+                    b.Property<decimal?>("CalculatedLikeNormalizedScore")
+                        .HasColumnType("decimal(9, 2)");
+
+                    b.Property<long?>("CalculatedRank")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("CompetitionCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("LatestSubmittedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<Guid?>("OfficialScoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("OwnerDisplayName")
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<string>("OwnerTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<Guid?>("ParticipantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("StoredFinalScore")
+                        .HasColumnType("decimal(9, 2)");
+
+                    b.Property<int?>("StoredLikeCount")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("StoredLikeNormalizedScore")
+                        .HasColumnType("decimal(9, 2)");
+
+                    b.Property<decimal?>("StoredOrganizerNormalizedScore")
+                        .HasColumnType("decimal(9, 2)");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("vw_SubmissionRanking", "competition");
+                });
+
+            modelBuilder.Entity("licos_be.Models.AppealCase", b =>
+                {
+                    b.HasOne("licos_be.Models.User", "AssignedOrganizerUser")
+                        .WithMany("AppealCaseAssignedOrganizerUsers")
+                        .HasForeignKey("AssignedOrganizerUserId")
+                        .HasConstraintName("FK_AppealCases_AssignedOrganizerUser");
+
+                    b.HasOne("licos_be.Models.Conversation", "DirectConversation")
+                        .WithMany("AppealCases")
+                        .HasForeignKey("DirectConversationId")
+                        .IsRequired()
+                        .HasConstraintName("FK_AppealCases_DirectConversation");
+
+                    b.HasOne("licos_be.Models.OfficialScore", "OfficialScore")
+                        .WithMany("AppealCases")
+                        .HasForeignKey("OfficialScoreId")
+                        .HasConstraintName("FK_AppealCases_OfficialScore");
+
+                    b.HasOne("licos_be.Models.User", "RequesterUser")
+                        .WithMany("AppealCaseRequesterUsers")
+                        .HasForeignKey("RequesterUserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_AppealCases_RequesterUser");
+
+                    b.HasOne("licos_be.Models.Submission", "Submission")
+                        .WithMany("AppealCases")
+                        .HasForeignKey("CompetitionId", "SubmissionId")
+                        .HasPrincipalKey("CompetitionId", "SubmissionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_AppealCases_Submission");
+
+                    b.Navigation("AssignedOrganizerUser");
+
+                    b.Navigation("DirectConversation");
+
+                    b.Navigation("OfficialScore");
+
+                    b.Navigation("RequesterUser");
+
+                    b.Navigation("Submission");
+                });
+
+            modelBuilder.Entity("licos_be.Models.AppealEvent", b =>
+                {
+                    b.HasOne("licos_be.Models.AppealCase", "AppealCase")
+                        .WithMany("AppealEvents")
+                        .HasForeignKey("AppealCaseId")
+                        .IsRequired()
+                        .HasConstraintName("FK_AppealEvents_AppealCase");
+
+                    b.HasOne("licos_be.Models.User", "EventByUser")
+                        .WithMany("AppealEvents")
+                        .HasForeignKey("EventByUserId")
+                        .HasConstraintName("FK_AppealEvents_EventByUser");
+
+                    b.Navigation("AppealCase");
+
+                    b.Navigation("EventByUser");
+                });
+
+            modelBuilder.Entity("licos_be.Models.AuditLog", b =>
+                {
+                    b.HasOne("licos_be.Models.User", "ActorUser")
+                        .WithMany("AuditLogs")
+                        .HasForeignKey("ActorUserId")
+                        .HasConstraintName("FK_AuditLogs_ActorUser");
+
                     b.HasOne("licos_be.Models.Competition", "Competition")
-                        .WithMany("AiContents")
+                        .WithMany("AuditLogs")
                         .HasForeignKey("CompetitionId")
-                        .HasConstraintName("FK__AiContent__Compe__778AC167");
+                        .HasConstraintName("FK_AuditLogs_Competition");
+
+                    b.Navigation("ActorUser");
 
                     b.Navigation("Competition");
                 });
@@ -931,110 +2244,284 @@ namespace licos_be.Migrations
 
             modelBuilder.Entity("licos_be.Models.CertificateTemplate", b =>
                 {
-                    b.HasOne("licos_be.Models.Competition", "Competition")
+                    b.HasOne("licos_be.Models.Media", "BackgroundMedia")
                         .WithMany("CertificateTemplates")
-                        .HasForeignKey("CompetitionId")
-                        .HasConstraintName("FK__Certifica__Compe__787EE5A0");
+                        .HasForeignKey("BackgroundMediaId")
+                        .HasConstraintName("FK_CertificateTemplates_BackgroundMedia");
 
-                    b.Navigation("Competition");
+                    b.HasOne("licos_be.Models.User", "CreatedByUser")
+                        .WithMany("CertificateTemplates")
+                        .HasForeignKey("CreatedByUserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_CertificateTemplates_CreatedByUser");
+
+                    b.Navigation("BackgroundMedia");
+
+                    b.Navigation("CreatedByUser");
                 });
 
             modelBuilder.Entity("licos_be.Models.Competition", b =>
                 {
-                    b.HasOne("licos_be.Models.User", "Organizer")
-                        .WithMany("Competitions")
-                        .HasForeignKey("OrganizerId")
-                        .HasConstraintName("FK__Competiti__Organ__7A672E12");
+                    b.HasOne("licos_be.Models.User", "ApprovedByUser")
+                        .WithMany("CompetitionApprovedByUsers")
+                        .HasForeignKey("ApprovedByUserId")
+                        .HasConstraintName("FK_Competitions_ApprovedByUser");
 
-                    b.Navigation("Organizer");
+                    b.HasOne("licos_be.Models.User", "CreatedByUser")
+                        .WithMany("CompetitionCreatedByUsers")
+                        .HasForeignKey("CreatedByUserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_Competitions_CreatedByUser");
+
+                    b.HasOne("licos_be.Models.User", "PausedByUser")
+                        .WithMany("CompetitionPausedByUsers")
+                        .HasForeignKey("PausedByUserId")
+                        .HasConstraintName("FK_Competitions_PausedByUser");
+
+                    b.HasOne("licos_be.Models.User", "UpdatedByUser")
+                        .WithMany("CompetitionUpdatedByUsers")
+                        .HasForeignKey("UpdatedByUserId")
+                        .HasConstraintName("FK_Competitions_UpdatedByUser");
+
+                    b.Navigation("ApprovedByUser");
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("PausedByUser");
+
+                    b.Navigation("UpdatedByUser");
                 });
 
-            modelBuilder.Entity("licos_be.Models.CompetitionMedia", b =>
+            modelBuilder.Entity("licos_be.Models.CompetitionComment", b =>
                 {
                     b.HasOne("licos_be.Models.Competition", "Competition")
-                        .WithMany("CompetitionMedia")
-                        .HasForeignKey("CompetitionId")
-                        .HasConstraintName("FK__Competiti__Compe__7B5B524B");
-
-                    b.Navigation("Competition");
-                });
-
-            modelBuilder.Entity("licos_be.Models.CompetitionRound", b =>
-                {
-                    b.HasOne("licos_be.Models.Competition", "Competition")
-                        .WithMany("CompetitionRounds")
-                        .HasForeignKey("CompetitionId")
-                        .HasConstraintName("FK__Competiti__Compe__7C4F7684");
-
-                    b.Navigation("Competition");
-                });
-
-            modelBuilder.Entity("licos_be.Models.CompetitionStaff", b =>
-                {
-                    b.HasOne("licos_be.Models.Competition", "Competition")
-                        .WithMany("CompetitionStaffs")
+                        .WithMany("CompetitionComments")
                         .HasForeignKey("CompetitionId")
                         .IsRequired()
-                        .HasConstraintName("FK__Competiti__Compe__7D439ABD");
-
-                    b.HasOne("licos_be.Models.CompetitionStaffRole", "StaffRole")
-                        .WithMany("CompetitionStaffs")
-                        .HasForeignKey("StaffRoleId")
-                        .HasConstraintName("FK__Competiti__Staff__7E37BEF6");
+                        .HasConstraintName("FK_CompetitionComments_Competition");
 
                     b.HasOne("licos_be.Models.User", "User")
-                        .WithMany("CompetitionStaffs")
+                        .WithMany("CompetitionComments")
                         .HasForeignKey("UserId")
                         .IsRequired()
-                        .HasConstraintName("FK__Competiti__UserI__7F2BE32F");
+                        .HasConstraintName("FK_CompetitionComments_User");
 
                     b.Navigation("Competition");
-
-                    b.Navigation("StaffRole");
 
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("licos_be.Models.DisputeMessage", b =>
-                {
-                    b.HasOne("licos_be.Models.User", "Sender")
-                        .WithMany("DisputeMessages")
-                        .HasForeignKey("SenderId")
-                        .HasConstraintName("FK__DisputeMe__Sende__00200768");
-
-                    b.HasOne("licos_be.Models.DisputeThread", "Thread")
-                        .WithMany("DisputeMessages")
-                        .HasForeignKey("ThreadId")
-                        .HasConstraintName("FK__DisputeMe__Threa__01142BA1");
-
-                    b.Navigation("Sender");
-
-                    b.Navigation("Thread");
-                });
-
-            modelBuilder.Entity("licos_be.Models.DisputeThread", b =>
+            modelBuilder.Entity("licos_be.Models.CompetitionParticipant", b =>
                 {
                     b.HasOne("licos_be.Models.Competition", "Competition")
-                        .WithMany("DisputeThreads")
+                        .WithMany("CompetitionParticipants")
                         .HasForeignKey("CompetitionId")
-                        .HasConstraintName("FK__DisputeTh__Compe__02084FDA");
+                        .IsRequired()
+                        .HasConstraintName("FK_CompetitionParticipants_Competition");
+
+                    b.HasOne("licos_be.Models.User", "User")
+                        .WithMany("CompetitionParticipants")
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_CompetitionParticipants_User");
 
                     b.Navigation("Competition");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("licos_be.Models.Conversation", b =>
+                {
+                    b.HasOne("licos_be.Models.Competition", "Competition")
+                        .WithMany("Conversations")
+                        .HasForeignKey("CompetitionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_Conversations_Competition");
+
+                    b.HasOne("licos_be.Models.User", "CreatedByUser")
+                        .WithMany("ConversationCreatedByUsers")
+                        .HasForeignKey("CreatedByUserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_Conversations_CreatedByUser");
+
+                    b.HasOne("licos_be.Models.User", "InitiatorUser")
+                        .WithMany("ConversationInitiatorUsers")
+                        .HasForeignKey("InitiatorUserId")
+                        .HasConstraintName("FK_Conversations_InitiatorUser");
+
+                    b.Navigation("Competition");
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("InitiatorUser");
+                });
+
+            modelBuilder.Entity("licos_be.Models.ConversationParticipant", b =>
+                {
+                    b.HasOne("licos_be.Models.Conversation", "Conversation")
+                        .WithMany("ConversationParticipants")
+                        .HasForeignKey("ConversationId")
+                        .IsRequired()
+                        .HasConstraintName("FK_ConversationParticipants_Conversation");
+
+                    b.HasOne("licos_be.Models.User", "User")
+                        .WithMany("ConversationParticipants")
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_ConversationParticipants_User");
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("licos_be.Models.IssuedCertificate", b =>
                 {
-                    b.HasOne("licos_be.Models.RewardClaim", "Claim")
+                    b.HasOne("licos_be.Models.CertificateTemplate", "CertificateTemplate")
                         .WithMany("IssuedCertificates")
-                        .HasForeignKey("ClaimId")
-                        .HasConstraintName("FK__IssuedCer__Claim__02FC7413");
+                        .HasForeignKey("CertificateTemplateId")
+                        .IsRequired()
+                        .HasConstraintName("FK_IssuedCertificates_Template");
+
+                    b.HasOne("licos_be.Models.Competition", "Competition")
+                        .WithMany("IssuedCertificates")
+                        .HasForeignKey("CompetitionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_IssuedCertificates_Competition");
+
+                    b.HasOne("licos_be.Models.User", "IssuedByUser")
+                        .WithMany("IssuedCertificateIssuedByUsers")
+                        .HasForeignKey("IssuedByUserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_IssuedCertificates_IssuedByUser");
+
+                    b.HasOne("licos_be.Models.PrizeAward", "PrizeAward")
+                        .WithMany("IssuedCertificates")
+                        .HasForeignKey("PrizeAwardId")
+                        .HasConstraintName("FK_IssuedCertificates_PrizeAward");
 
                     b.HasOne("licos_be.Models.User", "User")
-                        .WithMany("IssuedCertificates")
+                        .WithMany("IssuedCertificateUsers")
                         .HasForeignKey("UserId")
-                        .HasConstraintName("FK__IssuedCer__UserI__03F0984C");
+                        .HasConstraintName("FK_IssuedCertificates_User");
 
-                    b.Navigation("Claim");
+                    b.HasOne("licos_be.Models.Submission", "Submission")
+                        .WithMany("IssuedCertificates")
+                        .HasForeignKey("CompetitionId", "SubmissionId")
+                        .HasPrincipalKey("CompetitionId", "SubmissionId")
+                        .HasConstraintName("FK_IssuedCertificates_Submission");
+
+                    b.HasOne("licos_be.Models.Team", "Team")
+                        .WithMany("IssuedCertificates")
+                        .HasForeignKey("CompetitionId", "TeamId")
+                        .HasPrincipalKey("CompetitionId", "TeamId")
+                        .HasConstraintName("FK_IssuedCertificates_Team");
+
+                    b.Navigation("CertificateTemplate");
+
+                    b.Navigation("Competition");
+
+                    b.Navigation("IssuedByUser");
+
+                    b.Navigation("PrizeAward");
+
+                    b.Navigation("Submission");
+
+                    b.Navigation("Team");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("licos_be.Models.JudgeScoreItem", b =>
+                {
+                    b.HasOne("licos_be.Models.ScoringCriterion", "Criterion")
+                        .WithMany("JudgeScoreItems")
+                        .HasForeignKey("CriterionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_JudgeScoreItems_Criterion");
+
+                    b.HasOne("licos_be.Models.JudgeScoreSheet", "JudgeScoreSheet")
+                        .WithMany("JudgeScoreItems")
+                        .HasForeignKey("JudgeScoreSheetId")
+                        .IsRequired()
+                        .HasConstraintName("FK_JudgeScoreItems_Sheet");
+
+                    b.Navigation("Criterion");
+
+                    b.Navigation("JudgeScoreSheet");
+                });
+
+            modelBuilder.Entity("licos_be.Models.JudgeScoreSheet", b =>
+                {
+                    b.HasOne("licos_be.Models.User", "JudgeUser")
+                        .WithMany("JudgeScoreSheets")
+                        .HasForeignKey("JudgeUserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_JudgeScoreSheets_JudgeUser");
+
+                    b.HasOne("licos_be.Models.SubmissionVersion", "ScoredVersion")
+                        .WithMany("JudgeScoreSheets")
+                        .HasForeignKey("ScoredVersionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_JudgeScoreSheets_ScoredVersion");
+
+                    b.HasOne("licos_be.Models.Submission", "Submission")
+                        .WithMany("JudgeScoreSheets")
+                        .HasForeignKey("CompetitionId", "SubmissionId")
+                        .HasPrincipalKey("CompetitionId", "SubmissionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_JudgeScoreSheets_Submission");
+
+                    b.Navigation("JudgeUser");
+
+                    b.Navigation("ScoredVersion");
+
+                    b.Navigation("Submission");
+                });
+
+            modelBuilder.Entity("licos_be.Models.Media", b =>
+                {
+                    b.HasOne("licos_be.Models.Competition", "Competition")
+                        .WithMany()
+                        .HasForeignKey("CompetitionId");
+
+                    b.Navigation("Competition");
+                });
+
+            modelBuilder.Entity("licos_be.Models.Message", b =>
+                {
+                    b.HasOne("licos_be.Models.Conversation", "Conversation")
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .IsRequired()
+                        .HasConstraintName("FK_Messages_Conversation");
+
+                    b.HasOne("licos_be.Models.User", "SenderUser")
+                        .WithMany("Messages")
+                        .HasForeignKey("SenderUserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_Messages_SenderUser");
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("SenderUser");
+                });
+
+            modelBuilder.Entity("licos_be.Models.MessageRead", b =>
+                {
+                    b.HasOne("licos_be.Models.Message", "Message")
+                        .WithMany("MessageReads")
+                        .HasForeignKey("MessageId")
+                        .IsRequired()
+                        .HasConstraintName("FK_MessageReads_Message");
+
+                    b.HasOne("licos_be.Models.User", "User")
+                        .WithMany("MessageReads")
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_MessageReads_User");
+
+                    b.Navigation("Message");
 
                     b.Navigation("User");
                 });
@@ -1044,9 +2531,44 @@ namespace licos_be.Migrations
                     b.HasOne("licos_be.Models.User", "Receiver")
                         .WithMany("Notifications")
                         .HasForeignKey("ReceiverId")
-                        .HasConstraintName("FK__Notificat__Recei__04E4BC85");
+                        .IsRequired()
+                        .HasConstraintName("FK_Notifications_Receiver");
 
                     b.Navigation("Receiver");
+                });
+
+            modelBuilder.Entity("licos_be.Models.OfficialScore", b =>
+                {
+                    b.HasOne("licos_be.Models.User", "FinalizedByUser")
+                        .WithMany("OfficialScoreFinalizedByUsers")
+                        .HasForeignKey("FinalizedByUserId")
+                        .HasConstraintName("FK_OfficialScores_FinalizedByUser");
+
+                    b.HasOne("licos_be.Models.SubmissionVersion", "ScoredVersion")
+                        .WithMany("OfficialScores")
+                        .HasForeignKey("ScoredVersionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_OfficialScores_ScoredVersion");
+
+                    b.HasOne("licos_be.Models.User", "UpdatedByUser")
+                        .WithMany("OfficialScoreUpdatedByUsers")
+                        .HasForeignKey("UpdatedByUserId")
+                        .HasConstraintName("FK_OfficialScores_UpdatedByUser");
+
+                    b.HasOne("licos_be.Models.Submission", "Submission")
+                        .WithMany("OfficialScores")
+                        .HasForeignKey("CompetitionId", "SubmissionId")
+                        .HasPrincipalKey("CompetitionId", "SubmissionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_OfficialScores_Submission");
+
+                    b.Navigation("FinalizedByUser");
+
+                    b.Navigation("ScoredVersion");
+
+                    b.Navigation("Submission");
+
+                    b.Navigation("UpdatedByUser");
                 });
 
             modelBuilder.Entity("licos_be.Models.Prize", b =>
@@ -1054,91 +2576,210 @@ namespace licos_be.Migrations
                     b.HasOne("licos_be.Models.Competition", "Competition")
                         .WithMany("Prizes")
                         .HasForeignKey("CompetitionId")
-                        .HasConstraintName("FK__Prize__Competiti__05D8E0BE");
+                        .IsRequired()
+                        .HasConstraintName("FK_Prizes_Competition");
 
                     b.Navigation("Competition");
                 });
 
-            modelBuilder.Entity("licos_be.Models.ResultReport", b =>
+            modelBuilder.Entity("licos_be.Models.PrizeAward", b =>
                 {
-                    b.HasOne("licos_be.Models.User", "Reporter")
-                        .WithMany("ResultReportReporters")
-                        .HasForeignKey("ReporterId")
-                        .HasConstraintName("FK__ResultRep__Repor__06CD04F7");
+                    b.HasOne("licos_be.Models.User", "AwardedByUser")
+                        .WithMany("PrizeAwardAwardedByUsers")
+                        .HasForeignKey("AwardedByUserId")
+                        .HasConstraintName("FK_PrizeAwards_AwardedByUser");
 
-                    b.HasOne("licos_be.Models.User", "Resolver")
-                        .WithMany("ResultReportResolvers")
-                        .HasForeignKey("ResolverId")
-                        .HasConstraintName("FK__ResultRep__Resol__07C12930");
+                    b.HasOne("licos_be.Models.Competition", "Competition")
+                        .WithMany("PrizeAwards")
+                        .HasForeignKey("CompetitionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_PrizeAwards_Competition");
 
-                    b.HasOne("licos_be.Models.RoundResult", "Result")
-                        .WithMany("ResultReports")
-                        .HasForeignKey("ResultId")
-                        .HasConstraintName("FK__ResultRep__Resul__08B54D69");
-
-                    b.Navigation("Reporter");
-
-                    b.Navigation("Resolver");
-
-                    b.Navigation("Result");
-                });
-
-            modelBuilder.Entity("licos_be.Models.RewardClaim", b =>
-                {
                     b.HasOne("licos_be.Models.Prize", "Prize")
-                        .WithMany("RewardClaims")
+                        .WithMany("PrizeAwards")
                         .HasForeignKey("PrizeId")
-                        .HasConstraintName("FK__RewardCla__Prize__09A971A2");
+                        .IsRequired()
+                        .HasConstraintName("FK_PrizeAwards_Prize");
 
-                    b.HasOne("licos_be.Models.RoundResult", "Result")
-                        .WithMany("RewardClaims")
-                        .HasForeignKey("ResultId")
-                        .HasConstraintName("FK__RewardCla__Resul__0A9D95DB");
+                    b.HasOne("licos_be.Models.User", "User")
+                        .WithMany("PrizeAwardUsers")
+                        .HasForeignKey("UserId")
+                        .HasConstraintName("FK_PrizeAwards_User");
+
+                    b.HasOne("licos_be.Models.Submission", "Submission")
+                        .WithMany("PrizeAwards")
+                        .HasForeignKey("CompetitionId", "SubmissionId")
+                        .HasPrincipalKey("CompetitionId", "SubmissionId")
+                        .HasConstraintName("FK_PrizeAwards_Submission");
 
                     b.HasOne("licos_be.Models.Team", "Team")
-                        .WithMany("RewardClaims")
-                        .HasForeignKey("TeamId")
-                        .HasConstraintName("FK__RewardCla__TeamI__0B91BA14");
+                        .WithMany("PrizeAwards")
+                        .HasForeignKey("CompetitionId", "TeamId")
+                        .HasPrincipalKey("CompetitionId", "TeamId")
+                        .HasConstraintName("FK_PrizeAwards_Team");
+
+                    b.Navigation("AwardedByUser");
+
+                    b.Navigation("Competition");
 
                     b.Navigation("Prize");
 
-                    b.Navigation("Result");
+                    b.Navigation("Submission");
 
                     b.Navigation("Team");
+
+                    b.Navigation("User");
                 });
 
-            modelBuilder.Entity("licos_be.Models.RoundResult", b =>
+            modelBuilder.Entity("licos_be.Models.PublicPage", b =>
                 {
-                    b.HasOne("licos_be.Models.User", "GradedByNavigation")
-                        .WithMany("RoundResults")
-                        .HasForeignKey("GradedBy")
-                        .HasConstraintName("FK__RoundResu__Grade__0C85DE4D");
+                    b.HasOne("licos_be.Models.Media", "CoverMedia")
+                        .WithMany("PublicPages")
+                        .HasForeignKey("CoverMediaId");
 
-                    b.HasOne("licos_be.Models.CompetitionRound", "Round")
-                        .WithMany("RoundResults")
-                        .HasForeignKey("RoundId")
-                        .HasConstraintName("FK__RoundResu__Round__0D7A0286");
+                    b.HasOne("licos_be.Models.User", "CreatedByUser")
+                        .WithMany("PublicPageCreatedByUsers")
+                        .HasForeignKey("CreatedByUserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_PublicPages_CreatedByUser");
+
+                    b.HasOne("licos_be.Models.User", "UpdatedByUser")
+                        .WithMany("PublicPageUpdatedByUsers")
+                        .HasForeignKey("UpdatedByUserId")
+                        .HasConstraintName("FK_PublicPages_UpdatedByUser");
+
+                    b.Navigation("CoverMedia");
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("UpdatedByUser");
+                });
+
+            modelBuilder.Entity("licos_be.Models.PublicPost", b =>
+                {
+                    b.HasOne("licos_be.Models.Media", "CoverMedia")
+                        .WithMany("PublicPosts")
+                        .HasForeignKey("CoverMediaId");
+
+                    b.HasOne("licos_be.Models.User", "CreatedByUser")
+                        .WithMany("PublicPostCreatedByUsers")
+                        .HasForeignKey("CreatedByUserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_PublicPosts_CreatedByUser");
+
+                    b.HasOne("licos_be.Models.User", "UpdatedByUser")
+                        .WithMany("PublicPostUpdatedByUsers")
+                        .HasForeignKey("UpdatedByUserId")
+                        .HasConstraintName("FK_PublicPosts_UpdatedByUser");
+
+                    b.Navigation("CoverMedia");
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("UpdatedByUser");
+                });
+
+            modelBuilder.Entity("licos_be.Models.ScoringCriterion", b =>
+                {
+                    b.HasOne("licos_be.Models.Competition", "Competition")
+                        .WithMany("ScoringCriteria")
+                        .HasForeignKey("CompetitionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_ScoringCriteria_Competition");
+
+                    b.Navigation("Competition");
+                });
+
+            modelBuilder.Entity("licos_be.Models.Session", b =>
+                {
+                    b.HasOne("licos_be.Models.User", "User")
+                        .WithMany("Sessions")
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_Sessions_User");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("licos_be.Models.Submission", b =>
+                {
+                    b.HasOne("licos_be.Models.Competition", "Competition")
+                        .WithMany("Submissions")
+                        .HasForeignKey("CompetitionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_Submissions_Competition");
+
+                    b.HasOne("licos_be.Models.User", "CreatedByUser")
+                        .WithMany("SubmissionCreatedByUsers")
+                        .HasForeignKey("CreatedByUserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_Submissions_CreatedByUser");
+
+                    b.HasOne("licos_be.Models.User", "UpdatedByUser")
+                        .WithMany("SubmissionUpdatedByUsers")
+                        .HasForeignKey("UpdatedByUserId")
+                        .HasConstraintName("FK_Submissions_UpdatedByUser");
+
+                    b.HasOne("licos_be.Models.CompetitionParticipant", "CompetitionParticipant")
+                        .WithOne("Submission")
+                        .HasForeignKey("licos_be.Models.Submission", "CompetitionId", "ParticipantId")
+                        .HasPrincipalKey("licos_be.Models.CompetitionParticipant", "CompetitionId", "ParticipantId")
+                        .HasConstraintName("FK_Submissions_Participant");
 
                     b.HasOne("licos_be.Models.Team", "Team")
-                        .WithMany("RoundResults")
-                        .HasForeignKey("TeamId")
-                        .HasConstraintName("FK__RoundResu__TeamI__0E6E26BF");
+                        .WithOne("Submission")
+                        .HasForeignKey("licos_be.Models.Submission", "CompetitionId", "TeamId")
+                        .HasPrincipalKey("licos_be.Models.Team", "CompetitionId", "TeamId")
+                        .HasConstraintName("FK_Submissions_Team");
 
-                    b.Navigation("GradedByNavigation");
+                    b.Navigation("Competition");
 
-                    b.Navigation("Round");
+                    b.Navigation("CompetitionParticipant");
+
+                    b.Navigation("CreatedByUser");
 
                     b.Navigation("Team");
+
+                    b.Navigation("UpdatedByUser");
                 });
 
-            modelBuilder.Entity("licos_be.Models.SystemConfig", b =>
+            modelBuilder.Entity("licos_be.Models.SubmissionLike", b =>
                 {
-                    b.HasOne("licos_be.Models.User", "UpdatedByNavigation")
-                        .WithMany("SystemConfigs")
-                        .HasForeignKey("UpdatedBy")
-                        .HasConstraintName("FK__SystemCon__Updat__0F624AF8");
+                    b.HasOne("licos_be.Models.User", "LikedByUser")
+                        .WithMany("SubmissionLikes")
+                        .HasForeignKey("LikedByUserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_SubmissionLikes_User");
 
-                    b.Navigation("UpdatedByNavigation");
+                    b.HasOne("licos_be.Models.Submission", "Submission")
+                        .WithMany("SubmissionLikes")
+                        .HasForeignKey("CompetitionId", "SubmissionId")
+                        .HasPrincipalKey("CompetitionId", "SubmissionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_SubmissionLikes_Submission");
+
+                    b.Navigation("LikedByUser");
+
+                    b.Navigation("Submission");
+                });
+
+            modelBuilder.Entity("licos_be.Models.SubmissionVersion", b =>
+                {
+                    b.HasOne("licos_be.Models.Submission", "Submission")
+                        .WithMany("SubmissionVersions")
+                        .HasForeignKey("SubmissionId")
+                        .IsRequired()
+                        .HasConstraintName("FK_SubmissionVersions_Submission");
+
+                    b.HasOne("licos_be.Models.User", "SubmittedByUser")
+                        .WithMany("SubmissionVersions")
+                        .HasForeignKey("SubmittedByUserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_SubmissionVersions_SubmittedByUser");
+
+                    b.Navigation("Submission");
+
+                    b.Navigation("SubmittedByUser");
                 });
 
             modelBuilder.Entity("licos_be.Models.Team", b =>
@@ -1146,7 +2787,8 @@ namespace licos_be.Migrations
                     b.HasOne("licos_be.Models.Competition", "Competition")
                         .WithMany("Teams")
                         .HasForeignKey("CompetitionId")
-                        .HasConstraintName("FK__Team__Competitio__10566F31");
+                        .IsRequired()
+                        .HasConstraintName("FK_Teams_Competition");
 
                     b.Navigation("Competition");
                 });
@@ -1178,92 +2820,166 @@ namespace licos_be.Migrations
                         .WithMany("TeamMembers")
                         .HasForeignKey("TeamId")
                         .IsRequired()
-                        .HasConstraintName("FK__TeamMembe__TeamI__114A936A");
+                        .HasConstraintName("FK_TeamMembers_Team");
 
                     b.HasOne("licos_be.Models.User", "User")
                         .WithMany("TeamMembers")
                         .HasForeignKey("UserId")
                         .IsRequired()
-                        .HasConstraintName("FK__TeamMembe__UserI__123EB7A3");
+                        .HasConstraintName("FK_TeamMembers_User");
 
                     b.Navigation("Team");
 
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("licos_be.Models.User", b =>
+                {
+                    b.HasOne("licos_be.Models.Media", "AvatarMedia")
+                        .WithMany("Users")
+                        .HasForeignKey("AvatarMediaId");
+
+                    b.Navigation("AvatarMedia");
+                });
+
             modelBuilder.Entity("licos_be.Models.UserSystemRole", b =>
                 {
+                    b.HasOne("licos_be.Models.User", "GrantedByUser")
+                        .WithMany("UserSystemRoleGrantedByUsers")
+                        .HasForeignKey("GrantedByUserId")
+                        .HasConstraintName("FK_UserSystemRoles_GrantedByUser");
+
                     b.HasOne("licos_be.Models.SystemRole", "Role")
                         .WithMany("UserSystemRoles")
                         .HasForeignKey("RoleId")
                         .IsRequired()
-                        .HasConstraintName("FK__UserSyste__RoleI__1332DBDC");
+                        .HasConstraintName("FK_UserSystemRoles_Role");
 
                     b.HasOne("licos_be.Models.User", "User")
-                        .WithMany("UserSystemRoles")
+                        .WithMany("UserSystemRoleUsers")
                         .HasForeignKey("UserId")
                         .IsRequired()
-                        .HasConstraintName("FK__UserSyste__UserI__14270015");
+                        .HasConstraintName("FK_UserSystemRoles_User");
+
+                    b.Navigation("GrantedByUser");
 
                     b.Navigation("Role");
 
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("licos_be.Models.AppealCase", b =>
+                {
+                    b.Navigation("AppealEvents");
+                });
+
             modelBuilder.Entity("licos_be.Models.CertificateTemplate", b =>
                 {
                     b.Navigation("CertTemplateFields");
+
+                    b.Navigation("IssuedCertificates");
                 });
 
             modelBuilder.Entity("licos_be.Models.Competition", b =>
                 {
-                    b.Navigation("AiContents");
+                    b.Navigation("AuditLogs");
 
-                    b.Navigation("CertificateTemplates");
+                    b.Navigation("CompetitionComments");
 
-                    b.Navigation("CompetitionMedia");
+                    b.Navigation("CompetitionParticipants");
 
-                    b.Navigation("CompetitionRounds");
+                    b.Navigation("Conversations");
 
-                    b.Navigation("CompetitionStaffs");
+                    b.Navigation("IssuedCertificates");
 
-                    b.Navigation("DisputeThreads");
+                    b.Navigation("PrizeAwards");
 
                     b.Navigation("Prizes");
+
+                    b.Navigation("ScoringCriteria");
+
+                    b.Navigation("Submissions");
 
                     b.Navigation("Teams");
                 });
 
-            modelBuilder.Entity("licos_be.Models.CompetitionRound", b =>
+            modelBuilder.Entity("licos_be.Models.CompetitionParticipant", b =>
                 {
-                    b.Navigation("RoundResults");
+                    b.Navigation("Submission");
                 });
 
-            modelBuilder.Entity("licos_be.Models.CompetitionStaffRole", b =>
+            modelBuilder.Entity("licos_be.Models.Conversation", b =>
                 {
-                    b.Navigation("CompetitionStaffs");
+                    b.Navigation("AppealCases");
+
+                    b.Navigation("ConversationParticipants");
+
+                    b.Navigation("Messages");
                 });
 
-            modelBuilder.Entity("licos_be.Models.DisputeThread", b =>
+            modelBuilder.Entity("licos_be.Models.JudgeScoreSheet", b =>
                 {
-                    b.Navigation("DisputeMessages");
+                    b.Navigation("JudgeScoreItems");
+                });
+
+            modelBuilder.Entity("licos_be.Models.Media", b =>
+                {
+                    b.Navigation("CertificateTemplates");
+
+                    b.Navigation("PublicPages");
+
+                    b.Navigation("PublicPosts");
+
+                    b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("licos_be.Models.Message", b =>
+                {
+                    b.Navigation("MessageReads");
+                });
+
+            modelBuilder.Entity("licos_be.Models.OfficialScore", b =>
+                {
+                    b.Navigation("AppealCases");
                 });
 
             modelBuilder.Entity("licos_be.Models.Prize", b =>
                 {
-                    b.Navigation("RewardClaims");
+                    b.Navigation("PrizeAwards");
                 });
 
-            modelBuilder.Entity("licos_be.Models.RewardClaim", b =>
+            modelBuilder.Entity("licos_be.Models.PrizeAward", b =>
                 {
                     b.Navigation("IssuedCertificates");
                 });
 
-            modelBuilder.Entity("licos_be.Models.RoundResult", b =>
+            modelBuilder.Entity("licos_be.Models.ScoringCriterion", b =>
                 {
-                    b.Navigation("ResultReports");
+                    b.Navigation("JudgeScoreItems");
+                });
 
-                    b.Navigation("RewardClaims");
+            modelBuilder.Entity("licos_be.Models.Submission", b =>
+                {
+                    b.Navigation("AppealCases");
+
+                    b.Navigation("IssuedCertificates");
+
+                    b.Navigation("JudgeScoreSheets");
+
+                    b.Navigation("OfficialScores");
+
+                    b.Navigation("PrizeAwards");
+
+                    b.Navigation("SubmissionLikes");
+
+                    b.Navigation("SubmissionVersions");
+                });
+
+            modelBuilder.Entity("licos_be.Models.SubmissionVersion", b =>
+                {
+                    b.Navigation("JudgeScoreSheets");
+
+                    b.Navigation("OfficialScores");
                 });
 
             modelBuilder.Entity("licos_be.Models.SystemRole", b =>
@@ -1273,9 +2989,11 @@ namespace licos_be.Migrations
 
             modelBuilder.Entity("licos_be.Models.Team", b =>
                 {
-                    b.Navigation("RewardClaims");
+                    b.Navigation("IssuedCertificates");
 
-                    b.Navigation("RoundResults");
+                    b.Navigation("PrizeAwards");
+
+                    b.Navigation("Submission");
 
                     b.Navigation("TeamInvites");
 
@@ -1284,29 +3002,79 @@ namespace licos_be.Migrations
 
             modelBuilder.Entity("licos_be.Models.User", b =>
                 {
-                    b.Navigation("CompetitionStaffs");
+                    b.Navigation("AppealCaseAssignedOrganizerUsers");
 
-                    b.Navigation("Competitions");
+                    b.Navigation("AppealCaseRequesterUsers");
 
-                    b.Navigation("DisputeMessages");
+                    b.Navigation("AppealEvents");
 
-                    b.Navigation("IssuedCertificates");
+                    b.Navigation("AuditLogs");
+
+                    b.Navigation("CertificateTemplates");
+
+                    b.Navigation("CompetitionApprovedByUsers");
+
+                    b.Navigation("CompetitionComments");
+
+                    b.Navigation("CompetitionCreatedByUsers");
+
+                    b.Navigation("CompetitionParticipants");
+
+                    b.Navigation("CompetitionPausedByUsers");
+
+                    b.Navigation("CompetitionUpdatedByUsers");
+
+                    b.Navigation("ConversationCreatedByUsers");
+
+                    b.Navigation("ConversationInitiatorUsers");
+
+                    b.Navigation("ConversationParticipants");
+
+                    b.Navigation("IssuedCertificateIssuedByUsers");
+
+                    b.Navigation("IssuedCertificateUsers");
+
+                    b.Navigation("JudgeScoreSheets");
+
+                    b.Navigation("MessageReads");
+
+                    b.Navigation("Messages");
 
                     b.Navigation("Notifications");
 
-                    b.Navigation("ResultReportReporters");
+                    b.Navigation("OfficialScoreFinalizedByUsers");
 
-                    b.Navigation("ResultReportResolvers");
+                    b.Navigation("OfficialScoreUpdatedByUsers");
 
-                    b.Navigation("RoundResults");
+                    b.Navigation("PrizeAwardAwardedByUsers");
 
-                    b.Navigation("SystemConfigs");
+                    b.Navigation("PrizeAwardUsers");
+
+                    b.Navigation("PublicPageCreatedByUsers");
+
+                    b.Navigation("PublicPageUpdatedByUsers");
+
+                    b.Navigation("PublicPostCreatedByUsers");
+
+                    b.Navigation("PublicPostUpdatedByUsers");
+
+                    b.Navigation("Sessions");
+
+                    b.Navigation("SubmissionCreatedByUsers");
+
+                    b.Navigation("SubmissionLikes");
+
+                    b.Navigation("SubmissionUpdatedByUsers");
+
+                    b.Navigation("SubmissionVersions");
 
                     b.Navigation("TeamInvites");
 
                     b.Navigation("TeamMembers");
 
-                    b.Navigation("UserSystemRoles");
+                    b.Navigation("UserSystemRoleGrantedByUsers");
+
+                    b.Navigation("UserSystemRoleUsers");
                 });
 #pragma warning restore 612, 618
         }

@@ -109,7 +109,7 @@ public static class DatabaseSeeder
                         TeamId = team.TeamId,
                         ReceiverId = user.UserId,
                         State = 1, // 1 = Accepted
-                        InvitedAt = faker.Date.Past(1, team.CreatedAt ?? DateTime.Now)
+                        InvitedAt = faker.Date.Past(1, team.CreatedAt)
                     };
                     teamInvites.Add(invite);
                     

@@ -82,8 +82,8 @@ public class MediaService : IMediaService
         // Upload to Cloudinary
         var cloudinaryResult = await UploadImageAsync(file);
 
-        // Create new CompetitionMedia entry
-        var media = new CompetitionMedia
+        // Create new Media entry
+        var media = new Media
         {
             CompetitionId = competitionId,
             Url = cloudinaryResult.Url,
@@ -92,7 +92,7 @@ public class MediaService : IMediaService
             UploadedAt = DateTime.Now
         };
 
-        await _dbContext.CompetitionMedia.AddAsync(media);
+        await _dbContext.Media.AddAsync(media);
         await _dbContext.SaveChangesAsync();
 
         return new CompetitionMediaUploadResultDto
@@ -131,7 +131,7 @@ public class MediaService : IMediaService
             throw new KeyNotFoundException("Competition not found.");
         }
 
-        var uploadedMedia = new ConcurrentBag<CompetitionMedia>();
+        var uploadedMedia = new ConcurrentBag<Media>();
 
         await Parallel.ForEachAsync(fileList, new ParallelOptions { MaxDegreeOfParallelism = 5 }, async (file, ct) =>
         {
@@ -139,7 +139,7 @@ public class MediaService : IMediaService
             {
                 var cloudinaryResult = await UploadImageAsync(file);
                 
-                uploadedMedia.Add(new CompetitionMedia
+                uploadedMedia.Add(new Media
                 {
                     CompetitionId = competitionId,
                     Url = cloudinaryResult.Url,
@@ -158,7 +158,7 @@ public class MediaService : IMediaService
         if (uploadedMedia.Any())
         {
             // Save all records to database at once
-            await _dbContext.CompetitionMedia.AddRangeAsync(uploadedMedia);
+            await _dbContext.Media.AddRangeAsync(uploadedMedia);
             await _dbContext.SaveChangesAsync();
         }
 
@@ -188,8 +188,8 @@ public class MediaService : IMediaService
             throw new ArgumentException("Only YouTube video links are supported.");
         }
 
-        // Create new CompetitionMedia entry for video
-        var media = new CompetitionMedia
+        // Create new Media entry for video
+        var media = new Media
         {
             CompetitionId = competitionId,
             Url = youtubeUrl,
@@ -197,7 +197,7 @@ public class MediaService : IMediaService
             UploadedAt = DateTime.Now
         };
 
-        await _dbContext.CompetitionMedia.AddAsync(media);
+        await _dbContext.Media.AddAsync(media);
         await _dbContext.SaveChangesAsync();
 
         return new CompetitionMediaUploadResultDto
@@ -224,7 +224,7 @@ public class MediaService : IMediaService
             throw new KeyNotFoundException("Competition not found.");
         }
 
-        var newMediaItems = new List<CompetitionMedia>();
+        var newMediaItems = new List<Media>();
 
         foreach (var url in youtubeUrls)
         {
@@ -235,7 +235,7 @@ public class MediaService : IMediaService
                 continue;
             }
 
-            newMediaItems.Add(new CompetitionMedia
+            newMediaItems.Add(new Media
             {
                 CompetitionId = competitionId,
                 Url = url,
@@ -246,7 +246,7 @@ public class MediaService : IMediaService
 
         if (newMediaItems.Any())
         {
-            await _dbContext.CompetitionMedia.AddRangeAsync(newMediaItems);
+            await _dbContext.Media.AddRangeAsync(newMediaItems);
             await _dbContext.SaveChangesAsync();
         }
 
@@ -262,7 +262,7 @@ public class MediaService : IMediaService
 
     public async Task<IEnumerable<CompetitionMediaUploadResultDto>> GetCompetitionMediaAsync(Guid competitionId)
     {
-        var mediaList = await _dbContext.CompetitionMedia
+        var mediaList = await _dbContext.Media
             .Where(m => m.CompetitionId == competitionId)
             .OrderByDescending(m => m.UploadedAt)
             .ToListAsync();
@@ -279,7 +279,7 @@ public class MediaService : IMediaService
 
     public async Task DeleteCompetitionMediaAsync(Guid mediaId)
     {
-        var media = await _dbContext.CompetitionMedia.FindAsync(mediaId);
+        var media = await _dbContext.Media.FindAsync(mediaId);
         
         if (media == null)
         {
@@ -299,7 +299,7 @@ public class MediaService : IMediaService
             }
         }
 
-        _dbContext.CompetitionMedia.Remove(media);
+        _dbContext.Media.Remove(media);
         await _dbContext.SaveChangesAsync();
     }
 
@@ -310,7 +310,7 @@ public class MediaService : IMediaService
             return;
         }
 
-        var mediaList = await _dbContext.CompetitionMedia
+        var mediaList = await _dbContext.Media
             .Where(m => mediaIds.Contains(m.MediaId))
             .ToListAsync();
 
@@ -343,7 +343,7 @@ public class MediaService : IMediaService
         }
 
         // DB Deletion (Single transaction)
-        _dbContext.CompetitionMedia.RemoveRange(mediaList);
+        _dbContext.Media.RemoveRange(mediaList);
         await _dbContext.SaveChangesAsync();
     }
 
@@ -381,3 +381,6 @@ public class MediaService : IMediaService
         return url; // fallback
     }
 }
+
+
+

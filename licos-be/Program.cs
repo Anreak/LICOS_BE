@@ -30,6 +30,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "licos-be", Version = "v1" });
+    c.CustomSchemaIds(t => t.FullName); 
 
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
@@ -57,7 +58,7 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// DbContext
+
 builder.Services.AddDbContext<LicosDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 

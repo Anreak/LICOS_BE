@@ -7,21 +7,27 @@ public partial class Prize
 {
     public Guid PrizeId { get; set; }
 
-    public Guid? CompetitionId { get; set; }
+    public Guid CompetitionId { get; set; }
 
-    public string? Name { get; set; }
+    public string PrizeCode { get; set; } = null!;
 
-    public string? Type { get; set; }
+    public string PrizeName { get; set; } = null!;
 
-    public decimal? Value { get; set; }
+    public string? PrizeDescription { get; set; }
+
+    public string PrizeTargetTypeCode { get; set; } = null!;
+
+    public int? RankFrom { get; set; }
+
+    public int? RankTo { get; set; }
 
     public int? Quantity { get; set; }
 
-    public string? ConditionType { get; set; }
+    public decimal? MonetaryValue { get; set; }
 
-    public decimal? ConditionValue { get; set; }
+    public DateTime CreatedAt { get; set; }
 
-    public virtual Competition? Competition { get; set; }
+    public virtual Competition Competition { get; set; } = null!;
 
-    public virtual ICollection<RewardClaim> RewardClaims { get; set; } = new List<RewardClaim>();
+    public virtual ICollection<PrizeAward> PrizeAwards { get; set; } = new List<PrizeAward>();
 }

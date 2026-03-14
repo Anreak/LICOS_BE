@@ -135,8 +135,8 @@ public class TeamService : ITeamService
         {
             if (dto.TeamName != team.TeamName)
             {
-                if (team.CompetitionId == null) throw new InvalidOperationException("Team is not associated with a competition.");
-                bool isTeamNameUnique = await _teamRepo.IsTeamNameUniqueAsync(team.CompetitionId.Value, dto.TeamName);
+                if (team.CompetitionId == Guid.Empty) throw new InvalidOperationException("Team is not associated with a competition.");
+                bool isTeamNameUnique = await _teamRepo.IsTeamNameUniqueAsync(team.CompetitionId, dto.TeamName);
                 if (!isTeamNameUnique)
                     throw new InvalidOperationException("TeamName must be unique within the competition.");
             }
@@ -200,8 +200,8 @@ public class TeamService : ITeamService
             throw new InvalidOperationException("Team roster is full (including pending invites).");
 
         // Uniqueness check: User already in a team for this competition
-        if (team.CompetitionId == null) throw new InvalidOperationException("Team is not associated with a competition.");
-        var existingInCompetition = await _teamRepo.GetTeamMembersByCompetitionAsync(dto.UserId, team.CompetitionId.Value);
+        if (team.CompetitionId == Guid.Empty) throw new InvalidOperationException("Team is not associated with a competition.");
+        var existingInCompetition = await _teamRepo.GetTeamMembersByCompetitionAsync(dto.UserId, team.CompetitionId);
         if (existingInCompetition.Any(tm => tm.TeamId != teamId))
             throw new InvalidOperationException("User is already participating in another team.");
 
@@ -313,7 +313,7 @@ public class TeamService : ITeamService
 
             // Uniqueness check
             if (team.CompetitionId == null) throw new InvalidOperationException("Team is not associated with a competition.");
-            var otherParticipating = await _teamRepo.GetTeamMembersByCompetitionAsync(userId, team.CompetitionId.Value);
+            var otherParticipating = await _teamRepo.GetTeamMembersByCompetitionAsync(userId, team.CompetitionId);
             if (otherParticipating.Any(tm => tm.TeamId != teamId))
                 throw new InvalidOperationException("You are already a member of another team.");
 
@@ -483,17 +483,17 @@ public class TeamService : ITeamService
         return new TeamDto
         {
             TeamId = team.TeamId,
-            CompetitionId = team.CompetitionId ?? Guid.Empty,
+            CompetitionId = team.CompetitionId,
             TeamName = team.TeamName,
             Description = team.Description,
-            Status = team.Status ?? 0, 
+            Status = team.Status, 
             MaxTeamSize = team.Competition?.MaxTeamSize,
             Members = team.TeamMembers.Select(tm => new TeamMemberDto
             {
                 UserId = tm.UserId,
                 FullName = tm.User?.FullName ?? "Unknown",
                 AvatarUrl = tm.User?.AvatarUrl,
-                IsLeader = tm.IsLeader ?? false,
+                IsLeader = tm.IsLeader,
                 JoinedAt = tm.JoinedAt
             }).ToList(),
             PendingInvites = team.TeamInvites != null ? team.TeamInvites
@@ -507,3 +507,4 @@ public class TeamService : ITeamService
         };
     }
 }
+
