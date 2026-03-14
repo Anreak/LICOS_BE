@@ -57,9 +57,6 @@ public partial class User
 
     public virtual ICollection<JudgeScoreSheet> JudgeScoreSheets { get; set; } = new List<JudgeScoreSheet>();
 
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public virtual ICollection<Media> MediaAssets { get; set; } = new List<Media>();
-
     public virtual ICollection<MessageRead> MessageReads { get; set; } = new List<MessageRead>();
 
     public virtual ICollection<Message> Messages { get; set; } = new List<Message>();
@@ -102,9 +99,4 @@ public partial class User
 
     public virtual Media? AvatarMedia { get; set; }
 
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public string? PhoneNumber { get; set; }
-
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public string? Role { get; set; }
 }

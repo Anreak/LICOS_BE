@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Bogus;
+using licos_be.Constants;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,7 +19,6 @@ public static class DatabaseSeeder
             .RuleFor(u => u.Email, f => f.Internet.Email())
             .RuleFor(u => u.FullName, f => f.Name.FullName())
             .RuleFor(u => u.AvatarUrl, f => f.Internet.Avatar())
-            .RuleFor(u => u.PhoneNumber, f => f.Phone.PhoneNumber("##########"))
             .RuleFor(u => u.Status, f => "Active")
             .RuleFor(u => u.CreatedAt, f => f.Date.Past(1));
 
@@ -31,7 +31,6 @@ public static class DatabaseSeeder
             Email = "wibuneverdia@gmail.com",
             FullName = "Wibu Neverdia",
             AvatarUrl = "https://cloudflare-ipfs.com/ipfs/Qmd3W5DuhgHirLHGVixi6V76LhCkZUz6pnFt5AJBiyvHye/avatar/1.jpg",
-            PhoneNumber = "1234567890",
             Status = "Active",
             CreatedAt = DateTime.UtcNow.AddDays(-10)
         };
@@ -40,43 +39,49 @@ public static class DatabaseSeeder
         await context.SaveChangesAsync();
 
         // 2. Generate Competitions
+        // Note: CompetitionCode and Slug are required; use a faker-generated value
         var compFaker = new Faker<Competition>()
             .RuleFor(c => c.CompetitionId, f => Guid.NewGuid())
-            .RuleFor(c => c.OrganizerId, f => f.PickRandom(users).UserId)
+            .RuleFor(c => c.CompetitionCode, f => f.Random.AlphaNumeric(8).ToUpper())
+            .RuleFor(c => c.Slug, f => f.Lorem.Slug())
+            .RuleFor(c => c.CreatedByUserId, f => f.PickRandom(users).UserId)
             .RuleFor(c => c.Title, f => f.Company.CatchPhrase())
             .RuleFor(c => c.Description, f => f.Lorem.Paragraph())
-            .RuleFor(c => c.Status, f => f.PickRandom(new[] { "Open", "Draft" }))
-            .RuleFor(c => c.IsTeamOnly, f => f.Random.Bool(0.6f))
-            .RuleFor(c => c.MinTeamSize, f => f.Random.Int(2, 3))
-            .RuleFor(c => c.MaxTeamSize, f => f.Random.Int(4, 5))
-            .RuleFor(c => c.MaxTeams, f => f.Random.Int(10, 20))
-            .RuleFor(c => c.RegistrationDeadline, f => f.Date.Future(1))
-            .RuleFor(c => c.StartDate, (f, c) => c.RegistrationDeadline?.AddDays(f.Random.Int(1, 5)))
-            .RuleFor(c => c.EndDate, (f, c) => c.StartDate?.AddDays(f.Random.Int(5, 14)))
-            .RuleFor(c => c.CreatedAt, f => f.Date.Past(1));
+            .RuleFor(c => c.StatusCode, f => f.PickRandom(new[] { CompetitionStatusCode.Open, CompetitionStatusCode.Draft }))
+            .RuleFor(c => c.ParticipationModeCode, f => f.Random.Bool(0.6f) ? ParticipationMode.Team : ParticipationMode.Any)
+            .RuleFor(c => c.EvaluationModeCode, f => EvaluationMode.Judge)
+            .RuleFor(c => c.OrganizerWeightPct, f => 50)
+            .RuleFor(c => c.LikeWeightPct, f => 50)
+            .RuleFor(c => c.MinTeamMembers, f => (byte?)f.Random.Int(2, 3))
+            .RuleFor(c => c.MaxTeamMembers, f => (byte?)f.Random.Int(4, 5))
+            .RuleFor(c => c.RegistrationCloseAt, f => f.Date.Future(1))
+            .RuleFor(c => c.RegistrationOpenAt, (f, c) => c.RegistrationCloseAt.AddDays(-f.Random.Int(1, 5)))
+            .RuleFor(c => c.SubmissionOpenAt, (f, c) => c.RegistrationCloseAt.AddDays(f.Random.Int(1, 3)))
+            .RuleFor(c => c.SubmissionCloseAt, (f, c) => c.SubmissionOpenAt.AddDays(f.Random.Int(5, 14)))
+            .RuleFor(c => c.CreatedAt, f => f.Date.Past(1))
+            .RuleFor(c => c.UpdatedAt, f => DateTime.UtcNow);
 
         var competitions = compFaker.Generate(5);
         // Ensure at least one is TeamOnly and Open
         competitions[0].CompetitionId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        competitions[0].IsTeamOnly = true;
-        competitions[0].Status = "Open";
+        competitions[0].ParticipationModeCode = ParticipationMode.Team;
+        competitions[0].StatusCode = CompetitionStatusCode.Open;
 
         await context.Competitions.AddRangeAsync(competitions);
         await context.SaveChangesAsync();
 
         // 3. Generate Teams and Members
-        var teamComps = competitions.Where(c => c.IsTeamOnly == true).ToList();
+        var teamComps = competitions.Where(c => c.ParticipationModeCode == ParticipationMode.Team).ToList();
         if (teamComps.Any())
         {
             var teamFaker = new Faker<Team>()
                 .RuleFor(t => t.TeamId, f => Guid.NewGuid())
-                .RuleFor(t => t.CompetitionId, f => f.PickRandom(teamComps).CompetitionId)
+                .RuleFor(t => t.CompetitionId, (f, t) => f.PickRandom(teamComps).CompetitionId)
                 .RuleFor(t => t.TeamName, f => f.Company.CompanyName())
-                .RuleFor(t => t.JoinCode, f => f.Random.String2(6, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
-                .RuleFor(t => t.Description, f => f.Lorem.Sentence())
+                .RuleFor(t => t.TeamDescription, f => f.Lorem.Sentence())
                 .RuleFor(t => t.Status, f => (byte)0) // 0=Draft initially
                 .RuleFor(t => t.CreatedAt, f => f.Date.Recent(30))
-                .RuleFor(t => t.IsDeleted, f => false);
+                .RuleFor(t => t.UpdatedAt, f => DateTime.UtcNow);
 
             var teams = teamFaker.Generate(10);
             await context.Teams.AddRangeAsync(teams);
@@ -89,8 +94,8 @@ public static class DatabaseSeeder
             foreach (var team in teams)
             {
                 var comp = teamComps.First(c => c.CompetitionId == team.CompetitionId);
-                var minSize = comp.MinTeamSize ?? 1;
-                var maxSize = comp.MaxTeamSize ?? 5;
+                var minSize = (int?)comp.MinTeamMembers ?? 1;
+                var maxSize = (int?)comp.MaxTeamMembers ?? 5;
                 
                 var faker = new Bogus.Faker();
                 int memberCount = faker.Random.Int(1, maxSize);
@@ -185,3 +190,4 @@ public static class DatabaseSeeder
         }
     }
 }
+

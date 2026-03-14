@@ -33,12 +33,4 @@ public partial class Team
 
     public virtual ICollection<TeamMember> TeamMembers { get; set; } = new List<TeamMember>();
 
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public bool IsDeleted { get; set; }
-
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public string? Description { get => TeamDescription; set => TeamDescription = value; }
-
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public string? JoinCode { get; set; }
 }

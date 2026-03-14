@@ -1092,10 +1092,8 @@ public partial class LicosDbContext : DbContext
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.TeamDescription).HasMaxLength(1000);
-            entity.Property(e => e.JoinCode).HasMaxLength(20);
             entity.Property(e => e.Status).HasDefaultValue((byte)0);
             entity.Property(e => e.TeamName).HasMaxLength(150);
-            entity.Property(e => e.IsDeleted).HasDefaultValue(false);
             entity.Property(e => e.UpdatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");

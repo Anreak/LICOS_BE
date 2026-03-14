@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using licos_be.DTOs.Auth;
 using licos_be.Interfaces.IServices;
 using licos_be.Models;
@@ -39,11 +39,9 @@ public class AuthService : IAuthService
                 Email = emailNorm,
                 FullName = string.IsNullOrWhiteSpace(g.Name) ? emailNorm : g.Name!,
                 AvatarUrl = g.Picture,
-                PhoneNumber = null,
                 Status = "Pending",
                 CreatedAt = DateTime.UtcNow,
-                GoogleSub = g.Sub,    
-                Role = "Member"
+                GoogleSub = g.Sub
             };
 
             _db.Users.Add(user);

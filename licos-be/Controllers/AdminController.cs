@@ -1,4 +1,4 @@
-﻿using System.Net.Mail;
+using System.Net.Mail;
 using System.Text;
 using ClosedXML.Excel;
 using licos_be.DTOs.Admin;
@@ -63,11 +63,9 @@ public class AdminController : ControllerBase
                 Email = email,
                 FullName = email,
                 AvatarUrl = null,
-                PhoneNumber = null,
                 Status = "Active",
                 CreatedAt = now,
-                GoogleSub = null,
-                Role = "Member"
+                GoogleSub = null
             });
 
             created.Add(email);
@@ -180,7 +178,7 @@ public class AdminController : ControllerBase
         {
             if (existingMap.TryGetValue(email, out var u))
             {
-                u.Role = role;
+                // u.Role = role; // TODO: Assign UserSystemRole
                 u.Status = "Active";
                 if (u.CreatedAt == null) u.CreatedAt = now;
                 updated++;
@@ -193,11 +191,9 @@ public class AdminController : ControllerBase
                     Email = email,
                     FullName = email,
                     AvatarUrl = null,
-                    PhoneNumber = null,
                     Status = "Active",
                     CreatedAt = now,
-                    GoogleSub = null,
-                    Role = role
+                    GoogleSub = null
                 });
                 created++;
             }

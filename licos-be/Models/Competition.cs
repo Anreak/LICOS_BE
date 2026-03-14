@@ -102,31 +102,4 @@ public partial class Competition
     public virtual ICollection<Team> Teams { get; set; } = new List<Team>();
 
     public virtual User? UpdatedByUser { get; set; }
-
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public bool IsTeamOnly { get => ParticipationModeCode == "TEAM"; set => ParticipationModeCode = value ? "TEAM" : "ANY"; }
-
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public DateTime? RegistrationDeadline { get => RegistrationCloseAt; set { if (value.HasValue) RegistrationCloseAt = value.Value; } }
-
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public int? MinTeamSize { get => MinTeamMembers; set => MinTeamMembers = (byte?)value; }
-
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public int? MaxTeamSize { get => MaxTeamMembers; set => MaxTeamMembers = (byte?)value; }
-
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public Guid? OrganizerId { get => CreatedByUserId; set { if (value.HasValue) CreatedByUserId = value.Value; } }
-
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public int? MaxTeams { get; set; }
-
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public string? Status { get => StatusCode; set => StatusCode = value ?? "DRAFT"; }
-
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public DateTime? StartDate { get => RegistrationOpenAt; set { if (value.HasValue) RegistrationOpenAt = value.Value; } }
-
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public DateTime? EndDate { get => SubmissionCloseAt; set { if (value.HasValue) SubmissionCloseAt = value.Value; } }
 }
