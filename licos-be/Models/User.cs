@@ -21,6 +21,7 @@ public partial class User
 
     public DateTime CreatedAt { get; set; }
 
+    [System.ComponentModel.DataAnnotations.Timestamp]
     public byte[] RowVersion { get; set; } = null!;
 
     public virtual ICollection<AppealCase> AppealCaseAssignedOrganizerUsers { get; set; } = new List<AppealCase>();

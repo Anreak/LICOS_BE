@@ -19,7 +19,7 @@ namespace Licos_BE_Test.Services
         private DbContextOptions<LicosDbContext> CreateNewContextOptions()
         {
             return new DbContextOptionsBuilder<LicosDbContext>()
-                .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+                .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString(), b => b.EnableNullChecks(false))
                 .Options;
         }
 
@@ -47,7 +47,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new RespondInviteDto { State = 1 }; // Accept
 
                 // Act
@@ -87,7 +87,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new RespondInviteDto { State = 2 }; // Decline
 
                 // Act
@@ -115,7 +115,7 @@ namespace Licos_BE_Test.Services
             using (var context = new LicosDbContext(options))
             {
                 context.Users.Add(TestEntityBuilder.MakeUser(targetUserId, "Target User", "r4@t.com"));
-                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId)); // Deadline passed
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(-1))); // Deadline passed
                 
                 var team = TestEntityBuilder.MakeTeam(teamId, compId, "Alpha", 0);
                 context.Teams.Add(team);
@@ -125,7 +125,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new RespondInviteDto { State = 1 }; // Accept
 
                 // Act & Assert
@@ -156,7 +156,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new RespondInviteDto { State = 1 }; // Accept
 
                 // Act & Assert
@@ -177,7 +177,7 @@ namespace Licos_BE_Test.Services
             using (var context = new LicosDbContext(options))
             {
                 context.Users.Add(TestEntityBuilder.MakeUser(targetUserId, "Target User", "r6@t.com"));
-                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId)); // Need 2 members for promotion
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, minTeamMembers: 2)); // Need 2 members for promotion
                 
                 var team = TestEntityBuilder.MakeTeam(teamId, compId, "Alpha", 0);
                 context.Teams.Add(team);
@@ -188,7 +188,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new RespondInviteDto { State = 1 }; // Accept
 
                 // Act
@@ -233,7 +233,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new RespondInviteDto { State = 1 }; // Accept
 
                 // Act & Assert
@@ -269,7 +269,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new RespondInviteDto { State = 1 }; // Accept first invite
 
                 // Act

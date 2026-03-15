@@ -1,4 +1,4 @@
-﻿using licos_be.Interfaces.Repositories;
+using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.IServices;
 using licos_be.Models;
 using licos_be.Repositories;
@@ -92,7 +92,9 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITeamRepository, TeamRepository>();
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IParticipantRepository, ParticipantRepository>();
 builder.Services.AddScoped<ITeamService, TeamService>();
+builder.Services.AddScoped<IParticipantService, ParticipantService>();
 
 // Media
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));

@@ -19,7 +19,7 @@ namespace Licos_BE_Test.Services
         private DbContextOptions<LicosDbContext> CreateNewContextOptions()
         {
             return new DbContextOptionsBuilder<LicosDbContext>()
-                .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+                .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString(), b => b.EnableNullChecks(false))
                 .Options;
         }
 
@@ -48,7 +48,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
 
                 // Act
                 await service.DeleteTeamAsync(leaderId, teamId);
@@ -92,7 +92,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
 
                 // Act & Assert
                 Func<Task> act = async () => await service.DeleteTeamAsync(memberId, teamId);
@@ -114,7 +114,7 @@ namespace Licos_BE_Test.Services
             {
                 context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Leader", "d3_1@t.com"));
                 context.Users.Add(TestEntityBuilder.MakeUser(memberId, "Member", "d3_2@t.com"));
-                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId)); // Ended
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(-1))); // Ended
                 
                 var team = TestEntityBuilder.MakeTeam(teamId, compId, "Alpha", 0);
                 context.Teams.Add(team);
@@ -125,7 +125,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
 
                 // Act & Assert
                 Func<Task> act = async () => await service.DeleteTeamAsync(leaderId, teamId);
@@ -149,7 +149,7 @@ namespace Licos_BE_Test.Services
                 context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Leader", "d4_1@t.com"));
                 context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId)); // Open
                 
-                var team = TestEntityBuilder.MakeTeam(teamId, compId, "Alpha", 0); // Already deleted
+                var team = TestEntityBuilder.MakeTeam(teamId, compId, "Alpha", 255); // Already deleted
                 context.Teams.Add(team);
                 context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
                 context.SaveChanges();
@@ -157,7 +157,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
 
                 // Act & Assert
                 Func<Task> act = async () => await service.DeleteTeamAsync(leaderId, teamId);

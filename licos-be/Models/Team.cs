@@ -19,6 +19,7 @@ public partial class Team
 
     public DateTime UpdatedAt { get; set; }
 
+    [System.ComponentModel.DataAnnotations.Timestamp]
     public byte[] RowVersion { get; set; } = null!;
 
     public virtual Competition Competition { get; set; } = null!;

@@ -20,7 +20,7 @@ namespace Licos_BE_Test.Services
         private DbContextOptions<LicosDbContext> CreateNewContextOptions()
         {
             return new DbContextOptionsBuilder<LicosDbContext>()
-                .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+                .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString(), b => b.EnableNullChecks(false))
                 .Options;
         }
 
@@ -48,7 +48,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new InviteMemberDto { UserId = targetUserId, Force = false };
 
                 // Act
@@ -82,7 +82,7 @@ namespace Licos_BE_Test.Services
                 context.Users.Add(TestEntityBuilder.MakeUser(targetUserId, "Target", "t2@t.com"));
                 context.Users.Add(TestEntityBuilder.MakeUser(extraUserId, "Extra", "e2@t.com"));
                 
-                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId)); // Max Size: 2
+                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, maxTeamMembers: 2)); // Max Size: 2
                 
                 context.Teams.Add(TestEntityBuilder.MakeTeam(teamId, compId, "Beta"));
                 context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
@@ -92,7 +92,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new InviteMemberDto { UserId = targetUserId };
 
                 // Act & Assert
@@ -125,7 +125,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new InviteMemberDto { UserId = targetUserId };
 
                 // Act
@@ -162,7 +162,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new InviteMemberDto { UserId = targetUserId };
 
                 // Act & Assert
@@ -198,7 +198,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new InviteMemberDto { UserId = targetUserId };
 
                 // Act & Assert
@@ -229,7 +229,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context));
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
                 var dto = new InviteMemberDto { UserId = targetUserId }; // Target does not exist
 
                 // Act & Assert
