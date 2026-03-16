@@ -2,6 +2,9 @@
 {
     public class ScoreRequestDto
     {
-        public List<CriterionScoreDto> Scores { get; set; } = new();
+        public Guid CompetitionId { get; set; }
+
+        public Guid ScoredVersionId { get; set; }
+        public List<ScoringCriterionDto> Scores { get; set; } = new();
     }
 }

@@ -1,5 +1,6 @@
 ﻿using licos_be.Interfaces.IRepositories;
 using licos_be.Models;
+using Microsoft.EntityFrameworkCore;
 using System;
 
 namespace licos_be.Repositories
@@ -23,6 +24,19 @@ namespace licos_be.Repositories
         {
             await _context.JudgeScoreItems.AddRangeAsync(items);
             await _context.SaveChangesAsync();
+        }
+
+        public async Task UpdateScoreSheet(JudgeScoreSheet sheet)
+        {
+            _context.JudgeScoreSheets.Update(sheet);
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task<List<ScoringCriterion>> GetCriteriaByCompetition(Guid competitionId)
+        {
+            return await _context.ScoringCriteria
+                .Where(x => x.CompetitionId == competitionId && x.IsActive)
+                .ToListAsync();
         }
     }
 }

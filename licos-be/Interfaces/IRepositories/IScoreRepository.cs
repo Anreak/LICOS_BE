@@ -7,5 +7,9 @@ namespace licos_be.Interfaces.IRepositories
         Task SaveScoreSheet(JudgeScoreSheet sheet);
 
         Task SaveScoreItems(List<JudgeScoreItem> items);
+
+        Task UpdateScoreSheet(JudgeScoreSheet sheet);
+
+        Task<List<ScoringCriterion>> GetCriteriaByCompetition(Guid competitionId);
     }
 }
