@@ -27,13 +27,15 @@ public class TeamService : ITeamService
     private readonly INotificationRepository _notificationRepo;
     private readonly IUserRepository _userRepo;
     private readonly IParticipantService _participantService;
+    private readonly IParticipantRepository _participantRepo;
 
-    public TeamService(ITeamRepository teamRepo, INotificationRepository notificationRepo, IUserRepository userRepo, IParticipantService participantService)
+    public TeamService(ITeamRepository teamRepo, INotificationRepository notificationRepo, IUserRepository userRepo, IParticipantService participantService, IParticipantRepository participantRepo)
     {
         _teamRepo = teamRepo;
         _notificationRepo = notificationRepo;
         _userRepo = userRepo;
         _participantService = participantService;
+        _participantRepo = participantRepo;
     }
 
     public async Task<TeamDto?> GetTeamAsync(Guid viewerId, Guid teamId)
@@ -47,6 +49,13 @@ public class TeamService : ITeamService
         if (!isMember && !hasPendingInvite)
         {
             throw new UnauthorizedAccessException("You are not authorized to view this team.");
+        }
+
+        // Rule Enforcement: Check for disqualification
+        var participant = await _participantRepo.GetParticipantAsync(team.CompetitionId, viewerId);
+        if (participant != null && participant.RegistrationStatusCode == "DISQUALIFIED")
+        {
+            throw new UnauthorizedAccessException("You have been disqualified from this competition and cannot access team features.");
         }
 
         var dto = MapToDto(team);
@@ -108,6 +117,14 @@ public class TeamService : ITeamService
         await _teamRepo.AddTeamMemberAsync(leaderMember);
 
         await _participantService.EnrollTeamMemberAsync(dto.CompetitionId, leaderId);
+
+        // Auto-Cleanup: Void other pending invites for same competition
+        var pendingInvites = await _teamRepo.GetPendingInvitesForUserAsync(leaderId);
+        foreach (var existingInvite in pendingInvites.Where(i => i.Team.CompetitionId == dto.CompetitionId))
+        {
+            existingInvite.State = (byte)InviteState.Voided; // Voided
+            await _teamRepo.UpdateTeamInviteAsync(existingInvite);
+        }
 
         // Promotion check (in case MinTeamMembers is 1)
         if (competition.MinTeamMembers.HasValue && 1 >= competition.MinTeamMembers.Value)
@@ -202,6 +219,13 @@ public class TeamService : ITeamService
 
         if (DateTime.Now > competition.RegistrationCloseAt)
             throw new InvalidOperationException("Registration deadline has passed.");
+
+        // Rule Enforcement: Check if target user is disqualified
+        var targetParticipant = await _participantRepo.GetParticipantAsync(team.CompetitionId, dto.UserId);
+        if (targetParticipant != null && targetParticipant.RegistrationStatusCode == "DISQUALIFIED")
+        {
+            throw new InvalidOperationException("Target user is disqualified from this competition and cannot be invited.");
+        }
 
         // Strict Slot rule: Pending and Accepted count
         int currentSlots = team.TeamMembers.Count + team.TeamInvites.Count(ti => ti.State == (byte)InviteState.Pending);
@@ -325,6 +349,13 @@ public class TeamService : ITeamService
             if (DateTime.Now > team.Competition?.RegistrationCloseAt)
                 throw new InvalidOperationException("Registration deadline has passed.");
 
+            // Rule Enforcement: Check if user is disqualified
+            var participant = await _participantRepo.GetParticipantAsync(team.CompetitionId, userId);
+            if (participant != null && participant.RegistrationStatusCode == "DISQUALIFIED")
+            {
+                throw new InvalidOperationException("You have been disqualified from this competition and cannot join any team.");
+            }
+
             // Uniqueness check
             if (team.CompetitionId == null) throw new InvalidOperationException("Team is not associated with a competition.");
             var otherParticipating = await _teamRepo.GetTeamMembersByCompetitionAsync(userId, team.CompetitionId);
@@ -423,6 +454,8 @@ public class TeamService : ITeamService
         var users = await _userRepo.SearchUsersAsync(query, 20);
 
         var teamMembersInCompetition = await _teamRepo.GetTeamMembersInCompetitionAsync(competitionId);
+        var participantsInCompetition = await _participantRepo.GetParticipantsByCompetitionAsync(competitionId);
+
         // Assuming we need all invites for these users in this competition to check status
         // More efficient would be a specialized repo method, but we'll filter in memory for now
         var allInvites = new List<TeamInvite>();
@@ -437,9 +470,14 @@ public class TeamService : ITeamService
         {
             var memberRecord = teamMembersInCompetition.FirstOrDefault(tm => tm.UserId == user.UserId);
             var inviteRecord = allInvites.FirstOrDefault(ti => ti.ReceiverId == user.UserId);
+            var participantRecord = participantsInCompetition.FirstOrDefault(pc => pc.UserId == user.UserId);
             
             string status = "Available";
-            if (memberRecord != null)
+            if (participantRecord != null && participantRecord.RegistrationStatusCode == "DISQUALIFIED")
+            {
+                status = "Disqualified";
+            }
+            else if (memberRecord != null)
             {
                 status = "Joined";
             }

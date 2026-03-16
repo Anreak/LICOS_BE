@@ -55,24 +55,24 @@ public static class DatabaseSeeder
             await context.SaveChangesAsync();
         }
 
-        // Assign "Organizer" role to wibuneverdia
-        var alreadyAssigned = await context.UserSystemRoles
-            .AnyAsync(r => r.UserId == explicitUserId && r.RoleId == organizerRole.RoleId);
+        //// Assign "Organizer" role to wibuneverdia
+        //var alreadyAssigned = await context.UserSystemRoles
+        //    .AnyAsync(r => r.UserId == explicitUserId && r.RoleId == organizerRole.RoleId);
         
-        if (!alreadyAssigned)
-        {
-            var userSystemRole = new UserSystemRole
-            {
-                UserSystemRoleId = Guid.NewGuid(),
-                UserId = explicitUserId,
-                RoleId = organizerRole.RoleId,
-                GrantedAt = DateTime.UtcNow,
-                GrantedByUserId = null,
-                IsActive = true
-            };
-            await context.UserSystemRoles.AddAsync(userSystemRole);
-            await context.SaveChangesAsync();
-        }
+        //if (!alreadyAssigned)
+        //{
+        //    var userSystemRole = new UserSystemRole
+        //    {
+        //        UserSystemRoleId = Guid.NewGuid(),
+        //        UserId = explicitUserId,
+        //        RoleId = organizerRole.RoleId,
+        //        GrantedAt = DateTime.UtcNow,
+        //        GrantedByUserId = null,
+        //        IsActive = true
+        //    };
+        //    await context.UserSystemRoles.AddAsync(userSystemRole);
+        //    await context.SaveChangesAsync();
+        //}
 
         // 2. Generate Competitions
         // Note: CompetitionCode and Slug are required; use a faker-generated value

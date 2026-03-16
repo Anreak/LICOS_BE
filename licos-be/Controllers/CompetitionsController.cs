@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using licos_be.Constants;
 
 namespace licos_be.Controllers;
 
@@ -339,6 +340,46 @@ public sealed class CompetitionsController(
         competition.Gallery = mediaItems;
         competition.IsResultsPublished = isResultsPublished;
         competition.Results = ranking;
+
+        if (TryGetCurrentUserId(out var currentUserId))
+        {
+            var participant = await _dbContext.CompetitionParticipants
+                .AsNoTracking()
+                .SingleOrDefaultAsync(x => x.CompetitionId == competitionId && x.UserId == currentUserId, cancellationToken);
+
+            if (participant != null)
+            {
+                competition.IsUserRegistered = true;
+                competition.UserRegistrationStatus = participant.RegistrationStatusCode;
+            }
+
+            var teamInfo = await _dbContext.TeamMembers
+                .AsNoTracking()
+                .Where(x => x.UserId == currentUserId && x.Team.CompetitionId == competitionId && x.Team.Status != TeamStatusCode.Deleted)
+                .Select(x => new { x.TeamId, x.Team.TeamName, x.Team.Status })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (teamInfo != null)
+            {
+                competition.UserTeamId = teamInfo.TeamId;
+                competition.UserTeamName = teamInfo.TeamName;
+                competition.UserTeamStatus = teamInfo.Status;
+            }
+
+            var pendingInvites = await _dbContext.TeamInvites
+                .AsNoTracking()
+                .Where(x => x.ReceiverId == currentUserId && x.Team.CompetitionId == competitionId && x.State == 0) // 0: Pending
+                .Select(x => new UserPendingInviteResponse
+                {
+                    InviteId = x.InviteId,
+                    TeamId = x.TeamId,
+                    TeamName = x.Team.TeamName,
+                    InvitedAt = x.InvitedAt
+                })
+                .ToListAsync(cancellationToken);
+
+            competition.UserPendingInvites = pendingInvites;
+        }
 
         return Ok(competition);
     }
@@ -1627,6 +1668,21 @@ public sealed class AuthCompetitionDetailResponse
     public IReadOnlyCollection<CompetitionMediaResponse> Gallery { get; set; } = [];
 
     public IReadOnlyCollection<CompetitionResultItemResponse> Results { get; set; } = [];
+
+    public bool IsUserRegistered { get; set; }
+    public string? UserRegistrationStatus { get; set; }
+    public Guid? UserTeamId { get; set; }
+    public string? UserTeamName { get; set; }
+    public byte? UserTeamStatus { get; set; }
+    public IReadOnlyCollection<UserPendingInviteResponse> UserPendingInvites { get; set; } = [];
+}
+
+public sealed class UserPendingInviteResponse
+{
+    public Guid InviteId { get; init; }
+    public Guid TeamId { get; init; }
+    public string TeamName { get; init; } = string.Empty;
+    public DateTime InvitedAt { get; init; }
 }
 
 public sealed class CompetitionPrizeResponse
