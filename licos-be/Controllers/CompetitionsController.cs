@@ -22,6 +22,9 @@ public sealed class CompetitionsController(
     private const string StatusDraft = "DRAFT";
     private const string StatusPendingMentorReview = "PENDING_MENTOR_REVIEW";
     private const string StatusRegistrationOpen = "REGISTRATION_OPEN";
+    private const string StatusResultsPublished = "RESULTS_PUBLISHED";
+    private const string StatusAppealOpen = "APPEAL_OPEN";
+    private const string StatusAwarding = "AWARDING";
     private const string StatusClosed = "CLOSED";
     private const string StatusCancelled = "CANCELLED";
 
@@ -132,6 +135,210 @@ public sealed class CompetitionsController(
         {
             return NotFound();
         }
+
+        return Ok(competition);
+    }
+
+    [HttpGet("auth/list")]
+    public async Task<ActionResult<AuthCompetitionGroupedListResponse>> GetAuthCompetitionListAsync(
+        [FromQuery] string? status,
+        CancellationToken cancellationToken)
+    {
+        var normalizedStatus = NullIfWhiteSpace(status)?.ToUpperInvariant();
+        var nowUtc = DateTime.UtcNow;
+
+        var query = _dbContext.Competitions
+            .AsNoTracking()
+            .Where(x => x.StatusCode != StatusDraft && x.StatusCode != StatusPendingMentorReview);
+
+        if (!string.IsNullOrWhiteSpace(normalizedStatus))
+        {
+            query = query.Where(x => x.StatusCode == normalizedStatus);
+        }
+
+        var competitions = await query
+            .Select(x => new AuthCompetitionSummaryResponse
+            {
+                CompetitionId = x.CompetitionId,
+                CompetitionCode = x.CompetitionCode,
+                Title = x.Title,
+                Slug = x.Slug,
+                Summary = x.Summary,
+                StatusCode = x.StatusCode,
+                ParticipationModeCode = x.ParticipationModeCode,
+                EvaluationModeCode = x.EvaluationModeCode,
+                RegistrationOpenAt = x.RegistrationOpenAt,
+                RegistrationCloseAt = x.RegistrationCloseAt,
+                SubmissionOpenAt = x.SubmissionOpenAt,
+                SubmissionCloseAt = x.SubmissionCloseAt,
+                ResultsPublishedAt = x.ResultsPublishedAt,
+                ClosedAt = x.ClosedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        var upcoming = new List<AuthCompetitionSummaryResponse>();
+        var ongoing = new List<AuthCompetitionSummaryResponse>();
+        var ended = new List<AuthCompetitionSummaryResponse>();
+
+        foreach (var competition in competitions)
+        {
+            if (!HasValidTimelineForAuthList(competition))
+            {
+                _logger.LogWarning(
+                    "Competition {CompetitionId} excluded from auth list because timeline data is invalid.",
+                    competition.CompetitionId);
+                continue;
+            }
+
+            if (IsEndedCompetition(competition.StatusCode, competition.ClosedAt, nowUtc))
+            {
+                ended.Add(competition);
+                continue;
+            }
+
+            if (nowUtc < competition.RegistrationOpenAt)
+            {
+                upcoming.Add(competition);
+            }
+            else
+            {
+                ongoing.Add(competition);
+            }
+        }
+
+        upcoming = upcoming
+            .OrderBy(x => x.RegistrationOpenAt)
+            .ThenBy(x => x.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        ongoing = ongoing
+            .OrderBy(x => x.RegistrationOpenAt)
+            .ThenBy(x => x.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        ended = ended
+            .OrderByDescending(x => x.ClosedAt ?? x.SubmissionCloseAt)
+            .ThenBy(x => x.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return Ok(new AuthCompetitionGroupedListResponse
+        {
+            GeneratedAtUtc = nowUtc,
+            Upcoming = upcoming,
+            Ongoing = ongoing,
+            Ended = ended
+        });
+    }
+
+    [HttpGet("{competitionId:guid}/auth/detail")]
+    public async Task<ActionResult<AuthCompetitionDetailResponse>> GetAuthCompetitionDetailAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        var competition = await _dbContext.Competitions
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId)
+            .Select(x => new AuthCompetitionDetailResponse
+            {
+                CompetitionId = x.CompetitionId,
+                CompetitionCode = x.CompetitionCode,
+                Title = x.Title,
+                Slug = x.Slug,
+                Summary = x.Summary,
+                Description = x.Description,
+                RulesText = x.RulesText,
+                StatusCode = x.StatusCode,
+                ParticipationModeCode = x.ParticipationModeCode,
+                EvaluationModeCode = x.EvaluationModeCode,
+                OrganizerWeightPct = x.OrganizerWeightPct,
+                LikeWeightPct = x.LikeWeightPct,
+                MinTeamMembers = x.MinTeamMembers,
+                MaxTeamMembers = x.MaxTeamMembers,
+                RegistrationOpenAt = x.RegistrationOpenAt,
+                RegistrationCloseAt = x.RegistrationCloseAt,
+                SubmissionOpenAt = x.SubmissionOpenAt,
+                SubmissionCloseAt = x.SubmissionCloseAt,
+                VotingOpenAt = x.VotingOpenAt,
+                VotingCloseAt = x.VotingCloseAt,
+                ResultsPublishedAt = x.ResultsPublishedAt,
+                AppealCloseAt = x.AppealCloseAt,
+                ClosedAt = x.ClosedAt,
+                BannerUrl = x.Banner != null ? x.Banner.Url : null
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (competition is null)
+        {
+            return NotFound();
+        }
+
+        if (!IsVisibleToAuthUser(competition.StatusCode))
+        {
+            return Forbid();
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        var isResultsPublished = IsResultsVisibleForAuthUser(competition.StatusCode, competition.ResultsPublishedAt, nowUtc);
+
+        var prizes = await _dbContext.Prizes
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId)
+            .OrderBy(x => x.RankFrom ?? int.MaxValue)
+            .ThenBy(x => x.PrizeCode)
+            .Select(x => new CompetitionPrizeResponse
+            {
+                PrizeId = x.PrizeId,
+                PrizeCode = x.PrizeCode,
+                PrizeName = x.PrizeName,
+                PrizeDescription = x.PrizeDescription,
+                PrizeTargetTypeCode = x.PrizeTargetTypeCode,
+                RankFrom = x.RankFrom,
+                RankTo = x.RankTo,
+                Quantity = x.Quantity,
+                MonetaryValue = x.MonetaryValue
+            })
+            .ToListAsync(cancellationToken);
+
+        var mediaItems = await _dbContext.Media
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId)
+            .OrderByDescending(x => x.UploadedAt)
+            .Select(x => new CompetitionMediaResponse
+            {
+                MediaId = x.MediaId,
+                Type = x.Type,
+                Url = x.Url,
+                UploadedAt = x.UploadedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        var ranking = new List<CompetitionResultItemResponse>();
+        if (isResultsPublished)
+        {
+            ranking = await _dbContext.VwSubmissionRankings
+                .AsNoTracking()
+                .Where(x => x.CompetitionId == competitionId)
+                .OrderBy(x => x.CalculatedRank ?? long.MaxValue)
+                .ThenByDescending(x => x.CalculatedFinalScore ?? x.StoredFinalScore)
+                .ThenBy(x => x.SubmissionId)
+                .Select(x => new CompetitionResultItemResponse
+                {
+                    SubmissionId = x.SubmissionId,
+                    Rank = x.CalculatedRank,
+                    OwnerDisplayName = x.OwnerDisplayName,
+                    OwnerTypeCode = x.OwnerTypeCode,
+                    FinalScore = x.CalculatedFinalScore ?? x.StoredFinalScore,
+                    OrganizerNormalizedScore = x.StoredOrganizerNormalizedScore,
+                    LikeCount = x.ActiveLikeCount ?? x.StoredLikeCount,
+                    LatestSubmittedAt = x.LatestSubmittedAt
+                })
+                .ToListAsync(cancellationToken);
+        }
+
+        competition.Prizes = prizes;
+        competition.Gallery = mediaItems;
+        competition.IsResultsPublished = isResultsPublished;
+        competition.Results = ranking;
 
         return Ok(competition);
     }
@@ -1068,6 +1275,47 @@ public sealed class CompetitionsController(
         return !string.Equals(evaluationModeCode, EvaluationLikeOnly, StringComparison.OrdinalIgnoreCase);
     }
 
+    private static bool IsVisibleToAuthUser(string? statusCode)
+    {
+        return !string.Equals(statusCode, StatusDraft, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(statusCode, StatusPendingMentorReview, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsResultsVisibleForAuthUser(string? statusCode, DateTime? resultsPublishedAt, DateTime nowUtc)
+    {
+        if (resultsPublishedAt.HasValue && resultsPublishedAt.Value <= nowUtc)
+        {
+            return true;
+        }
+
+        return string.Equals(statusCode, StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusAwarding, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusClosed, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsEndedCompetition(string? statusCode, DateTime? closedAt, DateTime nowUtc)
+    {
+        return string.Equals(statusCode, StatusClosed, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusCancelled, StringComparison.OrdinalIgnoreCase)
+            || (closedAt.HasValue && closedAt.Value <= nowUtc);
+    }
+
+    private static bool HasValidTimelineForAuthList(AuthCompetitionSummaryResponse competition)
+    {
+        if (competition.RegistrationOpenAt >= competition.RegistrationCloseAt)
+        {
+            return false;
+        }
+
+        if (competition.SubmissionOpenAt >= competition.SubmissionCloseAt)
+        {
+            return false;
+        }
+
+        return competition.SubmissionOpenAt >= competition.RegistrationOpenAt;
+    }
+
     private bool TryGetCurrentUserId(out Guid userId)
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -1278,4 +1526,156 @@ public sealed class ScoringCriterionResponse
     public bool IsActive { get; init; }
 
     public DateTime CreatedAt { get; init; }
+}
+
+public sealed class AuthCompetitionGroupedListResponse
+{
+    public DateTime GeneratedAtUtc { get; init; }
+
+    public IReadOnlyCollection<AuthCompetitionSummaryResponse> Upcoming { get; init; } = [];
+
+    public IReadOnlyCollection<AuthCompetitionSummaryResponse> Ongoing { get; init; } = [];
+
+    public IReadOnlyCollection<AuthCompetitionSummaryResponse> Ended { get; init; } = [];
+}
+
+public sealed class AuthCompetitionSummaryResponse
+{
+    public Guid CompetitionId { get; init; }
+
+    public required string CompetitionCode { get; init; }
+
+    public required string Title { get; init; }
+
+    public required string Slug { get; init; }
+
+    public string? Summary { get; init; }
+
+    public required string StatusCode { get; init; }
+
+    public required string ParticipationModeCode { get; init; }
+
+    public required string EvaluationModeCode { get; init; }
+
+    public DateTime RegistrationOpenAt { get; init; }
+
+    public DateTime RegistrationCloseAt { get; init; }
+
+    public DateTime SubmissionOpenAt { get; init; }
+
+    public DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? ClosedAt { get; init; }
+}
+
+public sealed class AuthCompetitionDetailResponse
+{
+    public Guid CompetitionId { get; init; }
+
+    public required string CompetitionCode { get; init; }
+
+    public required string Title { get; init; }
+
+    public required string Slug { get; init; }
+
+    public string? Summary { get; init; }
+
+    public string? Description { get; init; }
+
+    public string? RulesText { get; init; }
+
+    public required string StatusCode { get; init; }
+
+    public required string ParticipationModeCode { get; init; }
+
+    public required string EvaluationModeCode { get; init; }
+
+    public decimal OrganizerWeightPct { get; init; }
+
+    public decimal LikeWeightPct { get; init; }
+
+    public byte? MinTeamMembers { get; init; }
+
+    public byte? MaxTeamMembers { get; init; }
+
+    public DateTime RegistrationOpenAt { get; init; }
+
+    public DateTime RegistrationCloseAt { get; init; }
+
+    public DateTime SubmissionOpenAt { get; init; }
+
+    public DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime? VotingOpenAt { get; init; }
+
+    public DateTime? VotingCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? AppealCloseAt { get; init; }
+
+    public DateTime? ClosedAt { get; init; }
+
+    public string? BannerUrl { get; init; }
+
+    public bool IsResultsPublished { get; set; }
+
+    public IReadOnlyCollection<CompetitionPrizeResponse> Prizes { get; set; } = [];
+
+    public IReadOnlyCollection<CompetitionMediaResponse> Gallery { get; set; } = [];
+
+    public IReadOnlyCollection<CompetitionResultItemResponse> Results { get; set; } = [];
+}
+
+public sealed class CompetitionPrizeResponse
+{
+    public Guid PrizeId { get; init; }
+
+    public required string PrizeCode { get; init; }
+
+    public required string PrizeName { get; init; }
+
+    public string? PrizeDescription { get; init; }
+
+    public required string PrizeTargetTypeCode { get; init; }
+
+    public int? RankFrom { get; init; }
+
+    public int? RankTo { get; init; }
+
+    public int? Quantity { get; init; }
+
+    public decimal? MonetaryValue { get; init; }
+}
+
+public sealed class CompetitionMediaResponse
+{
+    public Guid MediaId { get; init; }
+
+    public required string Type { get; init; }
+
+    public required string Url { get; init; }
+
+    public DateTime? UploadedAt { get; init; }
+}
+
+public sealed class CompetitionResultItemResponse
+{
+    public Guid SubmissionId { get; init; }
+
+    public long? Rank { get; init; }
+
+    public string? OwnerDisplayName { get; init; }
+
+    public required string OwnerTypeCode { get; init; }
+
+    public decimal? FinalScore { get; init; }
+
+    public decimal? OrganizerNormalizedScore { get; init; }
+
+    public long? LikeCount { get; init; }
+
+    public DateTime? LatestSubmittedAt { get; init; }
 }
