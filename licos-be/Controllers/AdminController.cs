@@ -14,9 +14,9 @@ namespace licos_be.Controllers;
 [Authorize(Roles = "ADMIN")]
 public class AdminController : ControllerBase
 {
-    private readonly LicosDblCContext _db;
+    private readonly LicosDbContext _db;
 
-    public AdminController(LicosDblCContext db)
+    public AdminController(LicosDbContext db)
     {
         _db = db;
     }

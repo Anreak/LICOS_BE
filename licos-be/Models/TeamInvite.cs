@@ -16,8 +16,6 @@ public partial class TeamInvite
     
     public DateTime InvitedAt { get; set; }
     
-    public virtual User Receiver { get; set; } = null!;
-
     public virtual Team Team { get; set; } = null!;
     public virtual User Receiver { get; set; } = null!;
 }

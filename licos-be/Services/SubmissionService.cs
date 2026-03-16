@@ -7,9 +7,9 @@ namespace licos_be.Services;
 
 public class SubmissionService : ISubmissionService
 {
-    private readonly LicosDblCContext _db;
+    private readonly LicosDbContext _db;
 
-    public SubmissionService(LicosDblCContext db)
+    public SubmissionService(LicosDbContext db)
     {
         _db = db;
     }

@@ -15,7 +15,7 @@ public partial class Notification
 
     public string Message { get; set; } = null!;
 
-    public bool IsRead { get; set; }
+    public string? Type { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

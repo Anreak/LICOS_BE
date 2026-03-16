@@ -9,13 +9,13 @@ namespace licos_be.Services;
 
 public class AuthService : IAuthService
 {
-    private readonly LicosDblCContext _db;
+    private readonly LicosDbContext _db;
     private readonly IGoogleTokenVerifier _googleVerifier;
     private readonly ITokenService _tokenService;
     private readonly IConfiguration _config;
 
     public AuthService(
-        LicosDblCContext db,
+        LicosDbContext db,
         IGoogleTokenVerifier googleVerifier,
         ITokenService tokenService,
         IConfiguration config)
