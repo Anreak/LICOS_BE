@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -16,7 +16,6 @@ public partial class TeamInvite
     
     public DateTime InvitedAt { get; set; }
     
-
     public virtual Team Team { get; set; } = null!;
     public virtual User Receiver { get; set; } = null!;
 }

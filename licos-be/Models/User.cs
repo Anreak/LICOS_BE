@@ -32,6 +32,8 @@ public partial class User
 
     public virtual ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
 
+    public virtual Media? AvatarMedia { get; set; }
+
     public virtual ICollection<CertificateTemplate> CertificateTemplates { get; set; } = new List<CertificateTemplate>();
 
     public virtual ICollection<Competition> CompetitionApprovedByUsers { get; set; } = new List<Competition>();
@@ -94,6 +96,5 @@ public partial class User
 
     public virtual ICollection<UserSystemRole> UserSystemRoleUsers { get; set; } = new List<UserSystemRole>();
 
-    public virtual Media? AvatarMedia { get; set; }
 
 }

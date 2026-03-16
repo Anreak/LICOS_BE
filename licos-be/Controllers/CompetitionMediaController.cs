@@ -24,11 +24,11 @@ public class CompetitionMediaController : ControllerBase
         _mediaService = mediaService;
     }
 
-    private Guid CurrentUserId 
+    private Guid CurrentUserId
     {
-        get 
+        get
         {
-            var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value 
+            var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                                ?? User.FindFirst("id")?.Value;
 
             if (Guid.TryParse(userIdString, out Guid userId))

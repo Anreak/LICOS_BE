@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace licos_be.Models;
@@ -33,9 +33,9 @@ public partial class PublicPost
 
     public byte[] RowVersion { get; set; } = null!;
 
-    public virtual User CreatedByUser { get; set; } = null!;
-
     public virtual Media? CoverMedia { get; set; }
+
+    public virtual User CreatedByUser { get; set; } = null!;
 
     public virtual User? UpdatedByUser { get; set; }
 }

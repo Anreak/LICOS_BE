@@ -1,17 +1,17 @@
-using System.Net.Mail;
-using System.Text;
 using ClosedXML.Excel;
 using licos_be.DTOs.Admin;
 using licos_be.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Net.Mail;
+using System.Text;
 
 namespace licos_be.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = "ADMIN")]
 public class AdminController : ControllerBase
 {
     private readonly LicosDbContext _db;
@@ -44,6 +44,9 @@ public class AdminController : ControllerBase
 
         var existingSet = existing.Select(u => u.Email.Trim().ToLowerInvariant()).ToHashSet();
 
+        // Ensure MEMBER role exists
+        var memberRole = await GetOrCreateMemberRoleAsync();
+
         var now = DateTime.UtcNow;
         var created = new List<string>();
         var existed = new List<object>();
@@ -57,15 +60,26 @@ public class AdminController : ControllerBase
                 continue;
             }
 
+            var userId = Guid.NewGuid();
+
             _db.Users.Add(new User
             {
-                UserId = Guid.NewGuid(),
+                UserId = userId,
                 Email = email,
                 FullName = email,
                 AvatarUrl = null,
-                Status = "Active",
+                Status = "ACTIVE",
                 CreatedAt = now,
-                GoogleSub = null
+                GoogleSub = null,
+            });
+
+            _db.UserSystemRoles.Add(new UserSystemRole
+            {
+                UserSystemRoleId = Guid.NewGuid(),
+                UserId = userId,
+                RoleId = memberRole.RoleId,
+                GrantedAt = now,
+                IsActive = true,
             });
 
             created.Add(email);
@@ -88,7 +102,7 @@ public class AdminController : ControllerBase
     public async Task<IActionResult> PendingUsers()
     {
         var users = await _db.Users
-            .Where(u => u.Status == "Pending")
+            .Where(u => u.Status == "PENDING")
             .OrderByDescending(u => u.CreatedAt)
             .Select(u => new
             {
@@ -110,10 +124,10 @@ public class AdminController : ControllerBase
         var user = await _db.Users.FirstOrDefaultAsync(u => u.UserId == id);
         if (user == null) return NotFound(new { message = "User not found." });
 
-        user.Status = "Active";
+        user.Status = "ACTIVE";
         await _db.SaveChangesAsync();
 
-        return Ok(new { message = "Approved (Active)." });
+        return Ok(new { message = "Approved (ACTIVE)." });
     }
 
     // POST /api/admin/users/{id}/reject
@@ -123,7 +137,7 @@ public class AdminController : ControllerBase
         var user = await _db.Users.FirstOrDefaultAsync(u => u.UserId == id);
         if (user == null) return NotFound(new { message = "User not found." });
 
-        user.Status = "Rejected";
+        user.Status = "REJECTED";
         await _db.SaveChangesAsync();
 
         return Ok(new { message = "Rejected." });
@@ -139,7 +153,7 @@ public class AdminController : ControllerBase
 
         var defaultRole = NormalizeRole(req.DefaultRole);
 
-        List<(string Email, string Role)> rows;
+        List<(string email, string role)> rows;
 
         var ext = Path.GetExtension(req.File.FileName).ToLowerInvariant();
         if (ext == ".csv")
@@ -158,9 +172,9 @@ public class AdminController : ControllerBase
         }
 
         if (rows.Count == 0)
-            return BadRequest(new { message = "No valid rows found. Required columns: Email, Role (Role optional)." });
+            return BadRequest(new { message = "No valid rows found. Required columns: Email, Role (role optional)." });
 
-        var emails = rows.Select(r => r.Email).Distinct().ToList();
+        var emails = rows.Select(r => r.email).Distinct().ToList();
 
         var existing = await _db.Users
             .Where(u => emails.Contains(u.Email.ToLower()))
@@ -171,6 +185,10 @@ public class AdminController : ControllerBase
             u => u
         );
 
+        // Pre-load all referenced role codes
+        var roleCodes = rows.Select(r => r.role).Distinct().ToList();
+        var roleMap = await GetOrCreateRolesAsync(roleCodes);
+
         var now = DateTime.UtcNow;
         int created = 0, updated = 0;
 
@@ -178,23 +196,54 @@ public class AdminController : ControllerBase
         {
             if (existingMap.TryGetValue(email, out var u))
             {
-                // u.Role = role; // TODO: Assign UserSystemRole
-                u.Status = "Active";
-                if (u.CreatedAt == null) u.CreatedAt = now;
+                // Update existing user: set status to ACTIVE, update role
+                u.Status = "ACTIVE";
+
+                // Ensure user has this role
+                var hasRole = await _db.UserSystemRoles
+                    .AnyAsync(ur => ur.UserId == u.UserId && ur.RoleId == roleMap[role].RoleId && ur.IsActive);
+
+                if (!hasRole && roleMap.ContainsKey(role))
+                {
+                    _db.UserSystemRoles.Add(new UserSystemRole
+                    {
+                        UserSystemRoleId = Guid.NewGuid(),
+                        UserId = u.UserId,
+                        RoleId = roleMap[role].RoleId,
+                        GrantedAt = now,
+                        IsActive = true,
+                    });
+                }
+
                 updated++;
             }
             else
             {
+                var userId = Guid.NewGuid();
+
                 _db.Users.Add(new User
                 {
-                    UserId = Guid.NewGuid(),
+                    UserId = userId,
                     Email = email,
                     FullName = email,
                     AvatarUrl = null,
-                    Status = "Active",
+                    Status = "ACTIVE",
                     CreatedAt = now,
-                    GoogleSub = null
+                    GoogleSub = null,
                 });
+
+                if (roleMap.ContainsKey(role))
+                {
+                    _db.UserSystemRoles.Add(new UserSystemRole
+                    {
+                        UserSystemRoleId = Guid.NewGuid(),
+                        UserId = userId,
+                        RoleId = roleMap[role].RoleId,
+                        GrantedAt = now,
+                        IsActive = true,
+                    });
+                }
+
                 created++;
             }
         }
@@ -204,13 +253,13 @@ public class AdminController : ControllerBase
         return Ok(new { totalRows = rows.Count, created, updated });
     }
 
+    // ───────── Helpers ─────────
+
     private static bool IsValidEmail(string email)
     {
         try { _ = new MailAddress(email); return true; }
         catch { return false; }
     }
-
-    // ---------------- Helpers for Import ----------------
 
     private static string NormalizeEmail(string email)
         => email.Trim().ToLowerInvariant();
@@ -218,21 +267,66 @@ public class AdminController : ControllerBase
     private static string NormalizeRole(string? role)
     {
         role = (role ?? "").Trim();
-        if (string.IsNullOrWhiteSpace(role)) return "Member";
+        if (string.IsNullOrWhiteSpace(role)) return "MEMBER";
 
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["Member"] = "Member",
-            ["TeamLeader"] = "TeamLeader",
-            ["Organizer"] = "Organizer",
-            ["Mentor"] = "Mentor",
-            ["Admin"] = "Admin"
+            ["member"] = "MEMBER",
+            ["teamleader"] = "TEAMLEADER",
+            ["organizer"] = "ORGANIZER",
+            ["mentor"] = "MENTOR",
+            ["admin"] = "ADMIN"
         };
 
-        return map.TryGetValue(role, out var normalized) ? normalized : "Member";
+        return map.TryGetValue(role, out var normalized) ? normalized : "MEMBER";
     }
 
-    private static List<(string Email, string Role)> ReadUsersFromCsv(Stream stream, string defaultRole)
+    private async Task<SystemRole> GetOrCreateMemberRoleAsync()
+    {
+        var role = await _db.SystemRoles.FirstOrDefaultAsync(r => r.RoleCode == "MEMBER");
+        if (role != null) return role;
+
+        role = new SystemRole
+        {
+            RoleId = Guid.NewGuid(),
+            RoleCode = "MEMBER",
+            RoleName = "Member",
+            IsAssignable = true,
+            CreatedAt = DateTime.UtcNow,
+        };
+        _db.SystemRoles.Add(role);
+        return role;
+    }
+
+    private async Task<Dictionary<string, SystemRole>> GetOrCreateRolesAsync(List<string> roleCodes)
+    {
+        var existingRoles = await _db.SystemRoles
+            .Where(r => roleCodes.Contains(r.RoleCode))
+            .ToDictionaryAsync(r => r.RoleCode, r => r);
+
+        foreach (var code in roleCodes)
+        {
+            if (!existingRoles.ContainsKey(code))
+            {
+                var newRole = new SystemRole
+                {
+                    RoleId = Guid.NewGuid(),
+                    RoleCode = code,
+                    RoleName = code.Substring(0, 1).ToUpper() + code.Substring(1).ToLower(),
+                    IsAssignable = true,
+                    CreatedAt = DateTime.UtcNow,
+                };
+                _db.SystemRoles.Add(newRole);
+                existingRoles[code] = newRole;
+            }
+        }
+
+        return existingRoles;
+    }
+
+    // ───────── CSV / XLSX Readers ─────────
+
+    private static List<(string email, string role)> ReadUsersFromCsv(Stream stream, string defaultRole)
     {
         using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
         var lines = new List<string>();
@@ -249,7 +343,7 @@ public class AdminController : ControllerBase
 
         if (emailIdx < 0) return new();
 
-        var result = new List<(string Email, string Role)>();
+        var result = new List<(string email, string role)>();
         for (int i = 1; i < lines.Count; i++)
         {
             var cols = SplitCsvLine(lines[i], delim);
@@ -264,10 +358,10 @@ public class AdminController : ControllerBase
             result.Add((NormalizeEmail(email), NormalizeRole(finalRole)));
         }
 
-        return result.DistinctBy(x => x.Email).ToList();
+        return result.DistinctBy(x => x.email).ToList();
     }
 
-    private static List<(string Email, string Role)> ReadUsersFromXlsx(Stream stream, string defaultRole)
+    private static List<(string email, string role)> ReadUsersFromXlsx(Stream stream, string defaultRole)
     {
         using var wb = new XLWorkbook(stream);
         var ws = wb.Worksheets.First();
@@ -275,12 +369,12 @@ public class AdminController : ControllerBase
         var headerRow = ws.Row(1);
         var headers = headerRow.CellsUsed().Select(c => (c.GetString() ?? "").Trim()).ToList();
 
-        int emailCol = IndexOfHeader(headers, "email") + 1; 
+        int emailCol = IndexOfHeader(headers, "email") + 1;
         int roleCol = IndexOfHeader(headers, "role") + 1;
 
         if (emailCol <= 0) return new();
 
-        var result = new List<(string Email, string Role)>();
+        var result = new List<(string email, string role)>();
         var lastRow = ws.LastRowUsed()?.RowNumber() ?? 1;
 
         for (int r = 2; r <= lastRow; r++)
@@ -295,7 +389,7 @@ public class AdminController : ControllerBase
             result.Add((NormalizeEmail(email), NormalizeRole(finalRole)));
         }
 
-        return result.DistinctBy(x => x.Email).ToList();
+        return result.DistinctBy(x => x.email).ToList();
     }
 
     private static int IndexOfHeader(List<string> headers, string name)

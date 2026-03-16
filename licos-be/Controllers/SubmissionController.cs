@@ -1,34 +1,116 @@
-﻿using licos_be.Interfaces.IRepositories;
-using Microsoft.AspNetCore.Http;
+using licos_be.DTOs.Submission;
+using licos_be.Interfaces.IServices;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
-namespace licos_be.Controllers
-{
-    [Route("api/[controller]")]
+namespace licos_be.Controllers;
+
     [ApiController]
+[Route("api/[controller]")]
+[Authorize]
     public class SubmissionController : ControllerBase
     {
-        private readonly ISubmissionRepository _submissionRepository;
+    private readonly ISubmissionService _submissionService;
 
-        public SubmissionController(ISubmissionRepository submissionRepository)
+    public SubmissionController(ISubmissionService submissionService)
+    {
+        _submissionService = submissionService;
+    }
+
+    /// <summary>
+    /// Create a new submission (first time submitting for a competition)
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateSubmissionDto dto)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+
+        try
         {
-            _submissionRepository = submissionRepository;
+            var result = await _submissionService.CreateSubmissionAsync(userId.Value, dto);
+            return CreatedAtAction(nameof(GetMySubmission),
+                new { competitionId = result.CompetitionId }, result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Update submission / submit a new version
+    /// </summary>
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateSubmissionDto dto)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+
+        try
+        {
+            var result = await _submissionService.UpdateSubmissionAsync(userId.Value, id, dto);
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
         }
 
-        [HttpGet("competition/{competitionId}")]
-        public async Task<IActionResult> GetSubmissionList(Guid competitionId)
+    /// <summary>
+    /// Get my submission for a specific competition
+    /// </summary>
+    [HttpGet("my")]
+    public async Task<IActionResult> GetMySubmission([FromQuery] Guid competitionId)
         {
-            var result = await _submissionRepository.GetSubmissionList(competitionId);
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+
+        var result = await _submissionService.GetMySubmissionAsync(userId.Value, competitionId);
+        if (result == null)
+            return NotFound(new { message = "You have not submitted for this competition yet." });
 
             return Ok(result);
         }
 
-        [HttpGet("{submissionId}")]
-        public async Task<IActionResult> GetSubmissionDetail(Guid submissionId)
+    /// <summary>
+    /// Get all versions of a submission
+    /// </summary>
+    [HttpGet("{id}/versions")]
+    public async Task<IActionResult> GetVersions(Guid id)
         {
-            var result = await _submissionRepository.GetSubmissionDetail(submissionId);
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized(new { message = "Invalid token." });
 
+        try
+        {
+            var result = await _submissionService.GetSubmissionVersionsAsync(userId.Value, id);
             return Ok(result);
         }
+        catch (InvalidOperationException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
+    }
+
+    // ───────── Helper ─────────
+    private Guid? GetUserId()
+    {
+        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return Guid.TryParse(claim, out var id) ? id : null;
     }
 }
