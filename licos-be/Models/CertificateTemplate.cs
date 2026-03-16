@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace licos_be.Models;
@@ -25,11 +25,12 @@ public partial class CertificateTemplate
 
     public DateTime UpdatedAt { get; set; }
 
-    public virtual Medium? BackgroundMedia { get; set; }
-
-    public virtual ICollection<CertTemplateField> CertTemplateFields { get; set; } = new List<CertTemplateField>();
 
     public virtual User CreatedByUser { get; set; } = null!;
 
+    public virtual Media? BackgroundMedia { get; set; }
+
     public virtual ICollection<IssuedCertificate> IssuedCertificates { get; set; } = new List<IssuedCertificate>();
+
+    public virtual ICollection<CertTemplateField> CertTemplateFields { get; set; } = new List<CertTemplateField>();
 }

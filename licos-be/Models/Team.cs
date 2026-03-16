@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace licos_be.Models;
@@ -31,5 +31,6 @@ public partial class Team
 
     public virtual ICollection<TeamInvite> TeamInvites { get; set; } = new List<TeamInvite>();
 
-    public virtual TeamMember? TeamMember { get; set; }
+    public virtual ICollection<TeamMember> TeamMembers { get; set; } = new List<TeamMember>();
+
 }

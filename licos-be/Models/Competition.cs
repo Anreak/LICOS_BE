@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace licos_be.Models;
@@ -68,6 +68,7 @@ public partial class Competition
     public Guid? PausedByUserId { get; set; }
 
     public Guid? BannerId { get; set; }
+    public virtual Media? Banner { get; set; }
 
     public string? PauseReason { get; set; }
 
@@ -81,8 +82,6 @@ public partial class Competition
 
     public virtual ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
 
-    public virtual Medium? Banner { get; set; }
-
     public virtual ICollection<CompetitionComment> CompetitionComments { get; set; } = new List<CompetitionComment>();
 
     public virtual ICollection<CompetitionParticipant> CompetitionParticipants { get; set; } = new List<CompetitionParticipant>();
@@ -92,8 +91,6 @@ public partial class Competition
     public virtual User CreatedByUser { get; set; } = null!;
 
     public virtual ICollection<IssuedCertificate> IssuedCertificates { get; set; } = new List<IssuedCertificate>();
-
-    public virtual ICollection<Medium> Media { get; set; } = new List<Medium>();
 
     public virtual User? PausedByUser { get; set; }
 
@@ -105,7 +102,10 @@ public partial class Competition
 
     public virtual ICollection<Submission> Submissions { get; set; } = new List<Submission>();
 
+    public virtual ICollection<Media> Media { get; set; } = new List<Media>();
+
     public virtual ICollection<Team> Teams { get; set; } = new List<Team>();
 
     public virtual User? UpdatedByUser { get; set; }
+
 }

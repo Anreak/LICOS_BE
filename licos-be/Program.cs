@@ -1,5 +1,11 @@
+using licos_be.Configuration;
+using licos_be.Hubs;
+using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Repositories;
+using licos_be.Interfaces.Services;
 using licos_be.Models;
+using licos_be.Repositories;
 using licos_be.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -9,9 +15,19 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.WithOrigins("https://localhost:7223", "http://localhost:5223")
+              .AllowAnyMethod()
+              .AllowAnyHeader()
+              .AllowCredentials(); 
+    });
+});
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-
 
 builder.Services.AddSwaggerGen(c =>
 {
@@ -45,8 +61,10 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 
-builder.Services.AddDbContext<LicosDblCContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("MyCnn")));
+builder.Services.AddDbContext<LicosDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+//SignR
+builder.Services.AddSignalR();
 
 // JWT
 var jwtSection = builder.Configuration.GetSection("Jwt");
@@ -76,10 +94,42 @@ builder.Services.AddScoped<IGoogleTokenVerifier, GoogleTokenVerifier>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ISubmissionService, SubmissionService>();
 
+builder.Services.AddScoped<ITeamRepository, TeamRepository>();
+builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<ITeamService, TeamService>();
+
+builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
+builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
+
+// ??ng ký các service liên quan ??n notification
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+//builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
+builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddScoped<INotificationTemplateService, NotificationTemplateService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+
+// Media
+builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
+builder.Services.AddScoped<IMediaService, MediaService>();
+
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<LicosDbContext>();
+        db.Database.EnsureDeleted();
+        db.Database.EnsureCreated();
+
+        // Seed bogus data
+        Console.WriteLine("--> Commencing Database Seeding...");
+        licos_be.Data.DatabaseSeeder.SeedAsync(db).Wait();
+        Console.WriteLine("--> Database Seeding Completed Successfully.");
+    }
+
     app.UseSwagger();
     app.UseSwaggerUI(c =>
     {
@@ -89,8 +139,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.MapHub<NotificationHub>("/notificationHub");
 
-// IMPORTANT ORDER
+app.UseCors();
+
 app.UseAuthentication();
 app.UseAuthorization();
 

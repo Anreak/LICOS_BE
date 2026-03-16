@@ -6,11 +6,11 @@ using System.Security.Claims;
 
 namespace licos_be.Controllers;
 
-[ApiController]
+    [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class SubmissionController : ControllerBase
-{
+    public class SubmissionController : ControllerBase
+    {
     private readonly ISubmissionService _submissionService;
 
     public SubmissionController(ISubmissionService submissionService)
@@ -65,14 +65,14 @@ public class SubmissionController : ControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
         }
-    }
+        }
 
     /// <summary>
     /// Get my submission for a specific competition
     /// </summary>
     [HttpGet("my")]
     public async Task<IActionResult> GetMySubmission([FromQuery] Guid competitionId)
-    {
+        {
         var userId = GetUserId();
         if (userId == null) return Unauthorized(new { message = "Invalid token." });
 
@@ -80,15 +80,15 @@ public class SubmissionController : ControllerBase
         if (result == null)
             return NotFound(new { message = "You have not submitted for this competition yet." });
 
-        return Ok(result);
-    }
+            return Ok(result);
+        }
 
     /// <summary>
     /// Get all versions of a submission
     /// </summary>
     [HttpGet("{id}/versions")]
     public async Task<IActionResult> GetVersions(Guid id)
-    {
+        {
         var userId = GetUserId();
         if (userId == null) return Unauthorized(new { message = "Invalid token." });
 

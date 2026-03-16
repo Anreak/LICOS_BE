@@ -37,5 +37,7 @@ public partial class PublicPost
 
     public virtual User CreatedByUser { get; set; } = null!;
 
+    public virtual Media? CoverMedia { get; set; }
+
     public virtual User? UpdatedByUser { get; set; }
 }

@@ -38,7 +38,10 @@ public class AuthService : IAuthService
         var emailNorm = g.Email.Trim().ToLowerInvariant();
 
         // 1) Find by Email
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == emailNorm);
+        var user = await _db.Users
+            .Include(u => u.UserSystemRoleUsers.Where(role => role.IsActive))
+            .ThenInclude(userRole => userRole.Role)
+            .FirstOrDefaultAsync(u => u.Email.ToLower() == emailNorm);
 
         // 2) Not in DB => create PENDING user + assign MEMBER role, then reject
         if (user == null)

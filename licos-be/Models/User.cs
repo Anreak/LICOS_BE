@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace licos_be.Models;
@@ -83,6 +83,14 @@ public partial class User
 
     public virtual ICollection<SubmissionLike> SubmissionLikes { get; set; } = new List<SubmissionLike>();
 
+    public virtual ICollection<PublicPost> PublicPostUpdatedByUsers { get; set; } = new List<PublicPost>();
+
+    public virtual ICollection<Session> Sessions { get; set; } = new List<Session>();
+
+    public virtual ICollection<Submission> SubmissionCreatedByUsers { get; set; } = new List<Submission>();
+
+    public virtual ICollection<SubmissionLike> SubmissionLikes { get; set; } = new List<SubmissionLike>();
+
     public virtual ICollection<Submission> SubmissionUpdatedByUsers { get; set; } = new List<Submission>();
 
     public virtual ICollection<SubmissionVersion> SubmissionVersions { get; set; } = new List<SubmissionVersion>();
@@ -94,4 +102,7 @@ public partial class User
     public virtual ICollection<UserSystemRole> UserSystemRoleGrantedByUsers { get; set; } = new List<UserSystemRole>();
 
     public virtual ICollection<UserSystemRole> UserSystemRoleUsers { get; set; } = new List<UserSystemRole>();
+
+    public virtual Media? AvatarMedia { get; set; }
+
 }

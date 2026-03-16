@@ -1,0 +1,386 @@
+using CloudinaryDotNet;
+using CloudinaryDotNet.Actions;
+using licos_be.Configuration;
+using licos_be.DTOs;
+using licos_be.Interfaces.Services;
+using licos_be.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
+
+namespace licos_be.Services;
+
+public class MediaService : IMediaService
+{
+    private readonly Cloudinary _cloudinary;
+    private readonly LicosDbContext _dbContext;
+
+    public MediaService(IOptions<CloudinarySettings> cloudinaryConfig, LicosDbContext dbContext)
+    {
+        var acc = new Account(
+            cloudinaryConfig.Value.CloudName,
+            cloudinaryConfig.Value.ApiKey,
+            cloudinaryConfig.Value.ApiSecret
+        );
+        _cloudinary = new Cloudinary(acc);
+        _dbContext = dbContext;
+    }
+
+    public async Task<CloudinaryUploadResultDto> UploadImageAsync(IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            throw new ArgumentException("File is empty.");
+        }
+
+        if (file.Length > 2 * 1024 * 1024)
+        {
+            throw new ArgumentException("File size exceeds the 2MB limit.");
+        }
+
+        if (!file.ContentType.StartsWith("image/"))
+        {
+            throw new ArgumentException("Invalid file type. Only images are allowed.");
+        }
+
+        var uploadResult = new ImageUploadResult();
+
+        using (var stream = file.OpenReadStream())
+        {
+            var uploadParams = new ImageUploadParams
+            {
+                File = new FileDescription(file.FileName, stream)
+                // Removed Incoming Transformation: Frontend already compresses to 1920px bounding box
+                // This eliminates the synchronous block on Cloudinary's side parsing large formats.
+            };
+
+            uploadResult = await _cloudinary.UploadAsync(uploadParams);
+        }
+
+        if (uploadResult.Error != null)
+        {
+            throw new Exception($"Cloudinary upload failed: {uploadResult.Error.Message}");
+        }
+
+        return new CloudinaryUploadResultDto
+        {
+            Url = uploadResult.SecureUrl.AbsoluteUri,
+            PublicId = uploadResult.PublicId
+        };
+    }
+
+    public async Task<CompetitionMediaUploadResultDto> UploadCompetitionMediaAsync(Guid competitionId, IFormFile file)
+    {
+        // Verify competition exists
+        var competition = await _dbContext.Competitions.FindAsync(competitionId);
+        if (competition == null)
+        {
+            throw new KeyNotFoundException("Competition not found.");
+        }
+
+        // Upload to Cloudinary
+        var cloudinaryResult = await UploadImageAsync(file);
+
+        // Create new Media entry
+        var media = new Media
+        {
+            CompetitionId = competitionId,
+            Url = cloudinaryResult.Url,
+            Type = "image",
+            CloudinaryPublicId = cloudinaryResult.PublicId,
+            UploadedAt = DateTime.Now
+        };
+
+        await _dbContext.Media.AddAsync(media);
+        await _dbContext.SaveChangesAsync();
+
+        return new CompetitionMediaUploadResultDto
+        {
+            MediaId = media.MediaId,
+            Url = media.Url,
+            ThumbnailUrl = GenerateThumbnailUrl(media.Url, media.Type),
+            Type = media.Type,
+            UploadedAt = media.UploadedAt ?? DateTime.Now
+        };
+    }
+
+    public async Task<IEnumerable<CompetitionMediaUploadResultDto>> UploadCompetitionMediaBatchAsync(Guid competitionId, IEnumerable<IFormFile> files)
+    {
+        if (files == null)
+        {
+            return Enumerable.Empty<CompetitionMediaUploadResultDto>();
+        }
+
+        var fileList = files.ToList();
+        
+        if (fileList.Count == 0)
+        {
+            return Enumerable.Empty<CompetitionMediaUploadResultDto>();
+        }
+
+        if (fileList.Count > 10)
+        {
+            throw new ArgumentException("Maximum of 10 files allowed per request.");
+        }
+
+        // Verify competition exists once
+        var competition = await _dbContext.Competitions.FindAsync(competitionId);
+        if (competition == null)
+        {
+            throw new KeyNotFoundException("Competition not found.");
+        }
+
+        var uploadedMedia = new ConcurrentBag<Media>();
+
+        await Parallel.ForEachAsync(fileList, new ParallelOptions { MaxDegreeOfParallelism = 5 }, async (file, ct) =>
+        {
+            try
+            {
+                var cloudinaryResult = await UploadImageAsync(file);
+                
+                uploadedMedia.Add(new Media
+                {
+                    CompetitionId = competitionId,
+                    Url = cloudinaryResult.Url,
+                    Type = "image",
+                    CloudinaryPublicId = cloudinaryResult.PublicId,
+                    UploadedAt = DateTime.Now
+                });
+            }
+            catch (Exception ex)
+            {
+                // Log the individual upload failure but DO NOT block the rest of the batch
+                Console.WriteLine($"Image batch upload failed for {file.FileName}: {ex.Message}");
+            }
+        });
+
+        if (uploadedMedia.Any())
+        {
+            // Save all records to database at once
+            await _dbContext.Media.AddRangeAsync(uploadedMedia);
+            await _dbContext.SaveChangesAsync();
+        }
+
+        // Return the DTOs
+        return uploadedMedia.Select(m => new CompetitionMediaUploadResultDto
+        {
+            MediaId = m.MediaId,
+            Url = m.Url,
+            ThumbnailUrl = GenerateThumbnailUrl(m.Url, m.Type),
+            Type = m.Type,
+            UploadedAt = m.UploadedAt ?? DateTime.Now
+        });
+    }
+
+    public async Task<CompetitionMediaUploadResultDto> UploadCompetitionVideoLinkAsync(Guid competitionId, string youtubeUrl)
+    {
+        // Verify competition exists
+        var competition = await _dbContext.Competitions.FindAsync(competitionId);
+        if (competition == null)
+        {
+            throw new KeyNotFoundException("Competition not found.");
+        }
+
+        // Validate basic youtube link structure
+        if (!youtubeUrl.Contains("youtube.com") && !youtubeUrl.Contains("youtu.be"))
+        {
+            throw new ArgumentException("Only YouTube video links are supported.");
+        }
+
+        // Create new Media entry for video
+        var media = new Media
+        {
+            CompetitionId = competitionId,
+            Url = youtubeUrl,
+            Type = "video", // video marker
+            UploadedAt = DateTime.Now
+        };
+
+        await _dbContext.Media.AddAsync(media);
+        await _dbContext.SaveChangesAsync();
+
+        return new CompetitionMediaUploadResultDto
+        {
+            MediaId = media.MediaId,
+            Url = media.Url,
+            ThumbnailUrl = GenerateThumbnailUrl(media.Url, media.Type),
+            Type = media.Type,
+            UploadedAt = media.UploadedAt ?? DateTime.Now
+        };
+    }
+
+    public async Task<IEnumerable<CompetitionMediaUploadResultDto>> UploadCompetitionVideoLinkBatchAsync(Guid competitionId, IEnumerable<string> youtubeUrls)
+    {
+        if (youtubeUrls == null || !youtubeUrls.Any())
+        {
+            return Enumerable.Empty<CompetitionMediaUploadResultDto>();
+        }
+
+        // Verify competition exists
+        var competition = await _dbContext.Competitions.FindAsync(competitionId);
+        if (competition == null)
+        {
+            throw new KeyNotFoundException("Competition not found.");
+        }
+
+        var newMediaItems = new List<Media>();
+
+        foreach (var url in youtubeUrls)
+        {
+            // Validate basic youtube link structure
+            if (!url.Contains("youtube.com") && !url.Contains("youtu.be"))
+            {
+                // Skip invalid links silently, or could throw, but for batch skipping is safer
+                continue;
+            }
+
+            newMediaItems.Add(new Media
+            {
+                CompetitionId = competitionId,
+                Url = url,
+                Type = "video", // video marker
+                UploadedAt = DateTime.Now
+            });
+        }
+
+        if (newMediaItems.Any())
+        {
+            await _dbContext.Media.AddRangeAsync(newMediaItems);
+            await _dbContext.SaveChangesAsync();
+        }
+
+        return newMediaItems.Select(m => new CompetitionMediaUploadResultDto
+        {
+            MediaId = m.MediaId,
+            Url = m.Url,
+            ThumbnailUrl = GenerateThumbnailUrl(m.Url, m.Type),
+            Type = m.Type,
+            UploadedAt = m.UploadedAt ?? DateTime.Now
+        });
+    }
+
+    public async Task<IEnumerable<CompetitionMediaUploadResultDto>> GetCompetitionMediaAsync(Guid competitionId)
+    {
+        var mediaList = await _dbContext.Media
+            .Where(m => m.CompetitionId == competitionId)
+            .OrderByDescending(m => m.UploadedAt)
+            .ToListAsync();
+
+        return mediaList.Select(m => new CompetitionMediaUploadResultDto
+        {
+            MediaId = m.MediaId,
+            Url = m.Url,
+            ThumbnailUrl = GenerateThumbnailUrl(m.Url, m.Type),
+            Type = m.Type,
+            UploadedAt = m.UploadedAt ?? DateTime.Now
+        });
+    }
+
+    public async Task DeleteCompetitionMediaAsync(Guid mediaId)
+    {
+        var media = await _dbContext.Media.FindAsync(mediaId);
+        
+        if (media == null)
+        {
+            throw new KeyNotFoundException("Media not found.");
+        }
+
+        // If it's an image and has Cloudinary ID, delete from Cloudinary
+        if (media.Type == "image" && !string.IsNullOrEmpty(media.CloudinaryPublicId))
+        {
+            var deletionParams = new DeletionParams(media.CloudinaryPublicId);
+            var deletionResult = await _cloudinary.DestroyAsync(deletionParams);
+            
+            // Note: you might check deletionResult.Result, e.g., "ok" or "not found"
+            if (deletionResult.Result != "ok" && deletionResult.Result != "not found")
+            {
+                throw new Exception($"Failed to delete image from Cloudinary: {deletionResult.Result}");
+            }
+        }
+
+        _dbContext.Media.Remove(media);
+        await _dbContext.SaveChangesAsync();
+    }
+
+    public async Task DeleteCompetitionMediaBatchAsync(IEnumerable<Guid> mediaIds)
+    {
+        if (mediaIds == null || !mediaIds.Any())
+        {
+            return;
+        }
+
+        var mediaList = await _dbContext.Media
+            .Where(m => mediaIds.Contains(m.MediaId))
+            .ToListAsync();
+
+        if (!mediaList.Any())
+        {
+            return;
+        }
+
+        // Parallel Cloudinary Deletion for Images
+        var cloudinaryDeletionTasks = new List<Task>();
+        foreach (var media in mediaList)
+        {
+            if (media.Type == "image" && !string.IsNullOrEmpty(media.CloudinaryPublicId))
+            {
+                cloudinaryDeletionTasks.Add(Task.Run(async () =>
+                {
+                    var deletionParams = new DeletionParams(media.CloudinaryPublicId);
+                    var deletionResult = await _cloudinary.DestroyAsync(deletionParams);
+                    if (deletionResult.Result != "ok" && deletionResult.Result != "not found")
+                    {
+                        Console.WriteLine($"Warning: Failed to delete image {media.CloudinaryPublicId} from Cloudinary: {deletionResult.Result}");
+                    }
+                }));
+            }
+        }
+
+        if (cloudinaryDeletionTasks.Any())
+        {
+            await Task.WhenAll(cloudinaryDeletionTasks);
+        }
+
+        // DB Deletion (Single transaction)
+        _dbContext.Media.RemoveRange(mediaList);
+        await _dbContext.SaveChangesAsync();
+    }
+
+    private string GenerateThumbnailUrl(string url, string type)
+    {
+        if (string.IsNullOrEmpty(url)) return string.Empty;
+
+        if (type == "image")
+        {
+            // Inject Cloudinary transformation parameters (e.g., `c_thumb,w_400,h_400`) into the existing `Url`.
+            // Example Url: https://res.cloudinary.com/cloud_name/image/upload/v123456789/public_id.jpg
+            // Transforming to: https://res.cloudinary.com/cloud_name/image/upload/c_thumb,w_400,h_400/v123456789/public_id.jpg
+            
+            int uploadIndex = url.IndexOf("/upload/");
+            if (uploadIndex > 0)
+            {
+                return url.Insert(uploadIndex + 8, "c_thumb,w_400,h_400/");
+            }
+            return url;
+        }
+        else if (type == "video")
+        {
+            // Extract the YouTube video ID from the `Url`
+            string videoId = string.Empty;
+            
+            // Handle various youtube formats
+            var match = Regex.Match(url, @"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})");
+            if (match.Success)
+            {
+                videoId = match.Groups[1].Value;
+                return $"https://img.youtube.com/vi/{videoId}/hqdefault.jpg";
+            }
+        }
+        
+        return url; // fallback
+    }
+}
+
+
+
