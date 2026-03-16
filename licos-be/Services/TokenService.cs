@@ -1,9 +1,9 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using licos_be.Interfaces.IServices;
 using licos_be.Models;
-using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 
 namespace licos_be.Services;
@@ -17,7 +17,7 @@ public class TokenService : ITokenService
         _config = config;
     }
 
-    public (string token, DateTime expiresAt) CreateAccessToken(User user)
+    public (string token, DateTime expiresAt) CreateAccessToken(User user, List<string> roleCodes)
     {
         var jwt = _config.GetSection("Jwt");
         var key = jwt["Key"];
@@ -40,9 +40,14 @@ public class TokenService : ITokenService
             new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
             new Claim(ClaimTypes.Email, user.Email),
             new Claim(ClaimTypes.Name, string.IsNullOrWhiteSpace(user.FullName) ? user.Email : user.FullName),
-            // Claim value cannot be null.
             new Claim("google_sub", user.GoogleSub ?? string.Empty),
-           new Claim(ClaimTypes.Role, string.IsNullOrWhiteSpace(user.Role) ? "Member" : user.Role)        };
+        };
+
+        // Add one Role claim per role code
+        foreach (var role in roleCodes)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, role));
+        }
 
         var expiresAt = DateTime.UtcNow.AddMinutes(minutes);
 
@@ -55,5 +60,13 @@ public class TokenService : ITokenService
         );
 
         return (new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
+    }
+
+    public string GenerateRefreshToken()
+    {
+        var bytes = new byte[64];
+        using var rng = RandomNumberGenerator.Create();
+        rng.GetBytes(bytes);
+        return Convert.ToBase64String(bytes);
     }
 }

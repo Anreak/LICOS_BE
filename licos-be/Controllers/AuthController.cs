@@ -1,4 +1,4 @@
-﻿using licos_be.DTOs.Auth;
+using licos_be.DTOs.Auth;
 using licos_be.Interfaces.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,22 +23,59 @@ public class AuthController : ControllerBase
     {
         try
         {
-            var result = await _authService.LoginWithGoogleAsync(dto.IdToken);
+            var clientIp = HttpContext.Connection.RemoteIpAddress?.ToString();
+            var userAgent = Request.Headers.UserAgent.ToString();
+
+            var result = await _authService.LoginWithGoogleAsync(dto.IdToken, clientIp, userAgent);
             return Ok(result);
         }
         catch (UnauthorizedAccessException ex)
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            // Expose the real DB error (InnerException) for debugging
-            var msg = ex.InnerException?.Message ?? ex.Message;
-            return BadRequest(new { message = msg });
+            // Do NOT expose inner exceptions to the client
+            return BadRequest(new { message = "Login failed. Please try again later." });
         }
     }
 
-    // GET /api/auth/me  (requires Bearer token in Swagger Authorize)
+    // POST /api/auth/refresh
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh([FromBody] RefreshRequestDto dto)
+    {
+        try
+        {
+            var clientIp = HttpContext.Connection.RemoteIpAddress?.ToString();
+            var userAgent = Request.Headers.UserAgent.ToString();
+
+            var result = await _authService.RefreshAsync(dto.RefreshToken, clientIp, userAgent);
+            return Ok(result);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Unauthorized(new { message = ex.Message });
+        }
+        catch (Exception)
+        {
+            return BadRequest(new { message = "Token refresh failed." });
+        }
+    }
+
+    // POST /api/auth/logout
+    [HttpPost("logout")]
+    [Authorize]
+    public async Task<IActionResult> Logout([FromBody] LogoutRequestDto dto)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdClaim, out var userId))
+            return Unauthorized(new { message = "Invalid token." });
+
+        await _authService.LogoutAsync(userId, dto.RefreshToken);
+        return Ok(new { message = "Logged out successfully." });
+    }
+
+    // GET /api/auth/me  (requires Bearer token)
     [HttpGet("me")]
     [Authorize]
     public IActionResult Me()
@@ -47,7 +84,7 @@ public class AuthController : ControllerBase
         {
             userId = User.FindFirstValue(ClaimTypes.NameIdentifier),
             email = User.FindFirstValue(ClaimTypes.Email),
-            role = User.FindFirstValue(ClaimTypes.Role),
+            roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList(),
             googleSub = User.FindFirst("google_sub")?.Value
         });
     }

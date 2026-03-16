@@ -9,38 +9,89 @@ public partial class User
 
     public string Email { get; set; } = null!;
 
-    public string FullName { get; set; } = null!;
+    public string? FullName { get; set; }
 
     public string? AvatarUrl { get; set; }
 
-    public string? PhoneNumber { get; set; }
+    public Guid? AvatarMediaId { get; set; }
 
-    public string? Status { get; set; }
+    public string Status { get; set; } = null!;
 
-    public DateTime? CreatedAt { get; set; }
-    public string? GoogleSub { get; set; } 
+    public string? GoogleSub { get; set; }
 
-    public string Role { get; set; } = null!;
+    public DateTime CreatedAt { get; set; }
 
-    public virtual ICollection<CompetitionStaff> CompetitionStaffs { get; set; } = new List<CompetitionStaff>();
+    public byte[] RowVersion { get; set; } = null!;
 
-    public virtual ICollection<Competition> Competitions { get; set; } = new List<Competition>();
+    public virtual ICollection<AppealCase> AppealCaseAssignedOrganizerUsers { get; set; } = new List<AppealCase>();
 
-    public virtual ICollection<DisputeMessage> DisputeMessages { get; set; } = new List<DisputeMessage>();
+    public virtual ICollection<AppealCase> AppealCaseRequesterUsers { get; set; } = new List<AppealCase>();
 
-    public virtual ICollection<IssuedCertificate> IssuedCertificates { get; set; } = new List<IssuedCertificate>();
+    public virtual ICollection<AppealEvent> AppealEvents { get; set; } = new List<AppealEvent>();
+
+    public virtual ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
+
+    public virtual Medium? AvatarMedia { get; set; }
+
+    public virtual ICollection<CertificateTemplate> CertificateTemplates { get; set; } = new List<CertificateTemplate>();
+
+    public virtual ICollection<Competition> CompetitionApprovedByUsers { get; set; } = new List<Competition>();
+
+    public virtual ICollection<CompetitionComment> CompetitionComments { get; set; } = new List<CompetitionComment>();
+
+    public virtual ICollection<Competition> CompetitionCreatedByUsers { get; set; } = new List<Competition>();
+
+    public virtual ICollection<CompetitionParticipant> CompetitionParticipants { get; set; } = new List<CompetitionParticipant>();
+
+    public virtual ICollection<Competition> CompetitionPausedByUsers { get; set; } = new List<Competition>();
+
+    public virtual ICollection<Competition> CompetitionUpdatedByUsers { get; set; } = new List<Competition>();
+
+    public virtual ICollection<Conversation> ConversationCreatedByUsers { get; set; } = new List<Conversation>();
+
+    public virtual ICollection<Conversation> ConversationInitiatorUsers { get; set; } = new List<Conversation>();
+
+    public virtual ICollection<ConversationParticipant> ConversationParticipants { get; set; } = new List<ConversationParticipant>();
+
+    public virtual ICollection<IssuedCertificate> IssuedCertificateIssuedByUsers { get; set; } = new List<IssuedCertificate>();
+
+    public virtual ICollection<IssuedCertificate> IssuedCertificateUsers { get; set; } = new List<IssuedCertificate>();
+
+    public virtual ICollection<JudgeScoreSheet> JudgeScoreSheets { get; set; } = new List<JudgeScoreSheet>();
+
+    public virtual ICollection<MessageRead> MessageReads { get; set; } = new List<MessageRead>();
+
+    public virtual ICollection<Message> Messages { get; set; } = new List<Message>();
 
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 
-    public virtual ICollection<ResultReport> ResultReportReporters { get; set; } = new List<ResultReport>();
+    public virtual ICollection<OfficialScore> OfficialScoreFinalizedByUsers { get; set; } = new List<OfficialScore>();
 
-    public virtual ICollection<ResultReport> ResultReportResolvers { get; set; } = new List<ResultReport>();
+    public virtual ICollection<OfficialScore> OfficialScoreUpdatedByUsers { get; set; } = new List<OfficialScore>();
 
-    public virtual ICollection<RoundResult> RoundResults { get; set; } = new List<RoundResult>();
+    public virtual ICollection<PrizeAward> PrizeAwardAwardedByUsers { get; set; } = new List<PrizeAward>();
 
-    public virtual ICollection<SystemConfig> SystemConfigs { get; set; } = new List<SystemConfig>();
+    public virtual ICollection<PrizeAward> PrizeAwardUsers { get; set; } = new List<PrizeAward>();
+
+    public virtual ICollection<PublicPost> PublicPostCreatedByUsers { get; set; } = new List<PublicPost>();
+
+    public virtual ICollection<PublicPost> PublicPostUpdatedByUsers { get; set; } = new List<PublicPost>();
+
+    public virtual ICollection<Session> Sessions { get; set; } = new List<Session>();
+
+    public virtual ICollection<Submission> SubmissionCreatedByUsers { get; set; } = new List<Submission>();
+
+    public virtual ICollection<SubmissionLike> SubmissionLikes { get; set; } = new List<SubmissionLike>();
+
+    public virtual ICollection<Submission> SubmissionUpdatedByUsers { get; set; } = new List<Submission>();
+
+    public virtual ICollection<SubmissionVersion> SubmissionVersions { get; set; } = new List<SubmissionVersion>();
+
+    public virtual ICollection<TeamInvite> TeamInvites { get; set; } = new List<TeamInvite>();
 
     public virtual ICollection<TeamMember> TeamMembers { get; set; } = new List<TeamMember>();
 
-    public virtual ICollection<UserSystemRole> UserSystemRoles { get; set; } = new List<UserSystemRole>();
+    public virtual ICollection<UserSystemRole> UserSystemRoleGrantedByUsers { get; set; } = new List<UserSystemRole>();
+
+    public virtual ICollection<UserSystemRole> UserSystemRoleUsers { get; set; } = new List<UserSystemRole>();
 }
