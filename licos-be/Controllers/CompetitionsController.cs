@@ -16,13 +16,14 @@ public sealed class CompetitionsController(
     LicosDbContext dbContext,
     ILogger<CompetitionsController> logger) : ControllerBase
 {
-    private const string RoleAdmin = "Admin";
     private const string RoleOrganizer = "Organizer";
     private const string RoleMentor = "Mentor";
 
     private const string StatusDraft = "DRAFT";
     private const string StatusPendingMentorReview = "PENDING_MENTOR_REVIEW";
     private const string StatusRegistrationOpen = "REGISTRATION_OPEN";
+    private const string StatusClosed = "CLOSED";
+    private const string StatusCancelled = "CANCELLED";
 
     private const string ParticipationIndividual = "INDIVIDUAL";
     private const string ParticipationTeam = "TEAM";
@@ -81,7 +82,7 @@ public sealed class CompetitionsController(
         };
 
     [HttpGet]
-    [Authorize(Roles = RoleAdmin + "," + RoleOrganizer + "," + RoleMentor)]
+    [Authorize(Roles = RoleOrganizer + "," + RoleMentor)]
     public async Task<ActionResult<IReadOnlyCollection<CompetitionResponse>>> ListAsync(
         [FromQuery] string? status,
         [FromQuery] bool mine = false,
@@ -116,7 +117,7 @@ public sealed class CompetitionsController(
     }
 
     [HttpGet("{competitionId:guid}")]
-    [Authorize(Roles = RoleAdmin + "," + RoleOrganizer + "," + RoleMentor)]
+    [Authorize(Roles = RoleOrganizer + "," + RoleMentor)]
     public async Task<ActionResult<CompetitionResponse>> GetByIdAsync(
         Guid competitionId,
         CancellationToken cancellationToken)
@@ -136,7 +137,7 @@ public sealed class CompetitionsController(
     }
 
     [HttpGet("{competitionId:guid}/scoring-criteria")]
-    [Authorize(Roles = RoleAdmin + "," + RoleOrganizer + "," + RoleMentor)]
+    [Authorize(Roles = RoleOrganizer + "," + RoleMentor)]
     public async Task<ActionResult<IReadOnlyCollection<ScoringCriterionResponse>>> GetScoringCriteriaAsync(
         Guid competitionId,
         CancellationToken cancellationToken)
@@ -161,7 +162,7 @@ public sealed class CompetitionsController(
     }
 
     [HttpPut("{competitionId:guid}/scoring-criteria")]
-    [Authorize(Roles = RoleAdmin + "," + RoleOrganizer)]
+    [Authorize(Roles = RoleOrganizer)]
     public async Task<ActionResult<IReadOnlyCollection<ScoringCriterionResponse>>> ReplaceScoringCriteriaAsync(
         Guid competitionId,
         [FromBody] ScoringCriteriaReplaceRequest request,
@@ -179,9 +180,9 @@ public sealed class CompetitionsController(
             return NotFound();
         }
 
-        if (!string.Equals(competition.StatusCode, StatusDraft, StringComparison.OrdinalIgnoreCase))
+        if (IsTerminalStatus(competition.StatusCode))
         {
-            return Conflict("Scoring criteria can only be edited when competition status is DRAFT.");
+            return Conflict("Scoring criteria cannot be edited for CLOSED or CANCELLED competitions.");
         }
 
         if (!TryNormalizeScoringCriteria(
@@ -273,7 +274,7 @@ public sealed class CompetitionsController(
     }
 
     [HttpPost]
-    [Authorize(Roles = RoleAdmin + "," + RoleOrganizer)]
+    [Authorize(Roles = RoleOrganizer)]
     public async Task<ActionResult<CompetitionResponse>> CreateDraftAsync(
         [FromBody] CompetitionUpsertRequest request,
         CancellationToken cancellationToken)
@@ -356,8 +357,8 @@ public sealed class CompetitionsController(
     }
 
     [HttpPut("{competitionId:guid}")]
-    [Authorize(Roles = RoleAdmin + "," + RoleOrganizer)]
-    public async Task<ActionResult<CompetitionResponse>> UpdateDraftAsync(
+    [Authorize(Roles = RoleOrganizer)]
+    public async Task<ActionResult<CompetitionResponse>> UpdateCompetitionSettingsAsync(
         Guid competitionId,
         [FromBody] CompetitionUpsertRequest request,
         CancellationToken cancellationToken)
@@ -379,9 +380,9 @@ public sealed class CompetitionsController(
             return NotFound();
         }
 
-        if (!string.Equals(competition.StatusCode, StatusDraft, StringComparison.OrdinalIgnoreCase))
+        if (IsTerminalStatus(competition.StatusCode))
         {
-            return Conflict("Only competitions in DRAFT status can be updated.");
+            return Conflict("Closed or cancelled competitions cannot be updated.");
         }
 
         competition.CompetitionCode = normalized.CompetitionCode;
@@ -407,7 +408,7 @@ public sealed class CompetitionsController(
 
         _dbContext.AuditLogs.Add(BuildAuditLog(
             actorUserId: currentUserId,
-            actionCode: "COMPETITION_DRAFT_UPDATED",
+            actionCode: "COMPETITION_SETTINGS_UPDATED",
             entityId: competition.CompetitionId,
             competitionId: competition.CompetitionId,
             details: new
@@ -423,15 +424,15 @@ public sealed class CompetitionsController(
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to update competition draft.");
+            return HandleDbUpdateException(ex, "Unable to update competition settings.");
         }
 
         return Ok(MapCompetition(competition));
     }
 
     [HttpDelete("{competitionId:guid}")]
-    [Authorize(Roles = RoleAdmin + "," + RoleOrganizer)]
-    public async Task<IActionResult> DeleteDraftAsync(
+    [Authorize(Roles = RoleOrganizer)]
+    public async Task<IActionResult> DeleteOrCancelAsync(
         Guid competitionId,
         CancellationToken cancellationToken)
     {
@@ -447,19 +448,54 @@ public sealed class CompetitionsController(
             return NotFound();
         }
 
-        if (!string.Equals(competition.StatusCode, StatusDraft, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(competition.StatusCode, StatusDraft, StringComparison.OrdinalIgnoreCase))
         {
-            return Conflict("Only competitions in DRAFT status can be deleted.");
+            _dbContext.AuditLogs.Add(BuildAuditLog(
+                actorUserId: currentUserId,
+                actionCode: "COMPETITION_DRAFT_DELETED",
+                entityId: competition.CompetitionId,
+                competitionId: null,
+                details: new { competition.StatusCode }));
+
+            _dbContext.Competitions.Remove(competition);
+
+            try
+            {
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex)
+            {
+                return HandleDbUpdateException(ex, "Unable to delete competition draft.");
+            }
+
+            return NoContent();
         }
+
+        if (IsTerminalStatus(competition.StatusCode))
+        {
+            return Conflict("Closed or cancelled competitions cannot be cancelled.");
+        }
+
+        var previousStatus = competition.StatusCode;
+        var now = DateTime.UtcNow;
+        competition.StatusCode = StatusCancelled;
+        competition.PreviousStatusCode = null;
+        competition.PausedAt = null;
+        competition.PausedByUserId = null;
+        competition.PauseReason = null;
+        competition.UpdatedByUserId = currentUserId;
+        competition.UpdatedAt = now;
 
         _dbContext.AuditLogs.Add(BuildAuditLog(
             actorUserId: currentUserId,
-            actionCode: "COMPETITION_DRAFT_DELETED",
+            actionCode: "COMPETITION_CANCELLED",
             entityId: competition.CompetitionId,
-            competitionId: null,
-            details: new { competition.StatusCode }));
-
-        _dbContext.Competitions.Remove(competition);
+            competitionId: competition.CompetitionId,
+            details: new
+            {
+                PreviousStatus = previousStatus,
+                NewStatus = competition.StatusCode
+            }));
 
         try
         {
@@ -467,14 +503,14 @@ public sealed class CompetitionsController(
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to delete competition draft.");
+            return HandleDbUpdateException(ex, "Unable to cancel competition.");
         }
 
-        return NoContent();
+        return Ok(MapCompetition(competition));
     }
 
     [HttpPost("{competitionId:guid}/submit-mentor-review")]
-    [Authorize(Roles = RoleAdmin + "," + RoleOrganizer)]
+    [Authorize(Roles = RoleOrganizer)]
     public async Task<ActionResult<CompetitionResponse>> SubmitMentorReviewAsync(
         Guid competitionId,
         [FromBody] CompetitionWorkflowActionRequest? request,
@@ -495,6 +531,26 @@ public sealed class CompetitionsController(
         if (!string.Equals(competition.StatusCode, StatusDraft, StringComparison.OrdinalIgnoreCase))
         {
             return Conflict("Only DRAFT competitions can be submitted for mentor review.");
+        }
+
+        if (RequiresOrganizerScoringCriteria(competition.EvaluationModeCode))
+        {
+            var activeCriteria = await _dbContext.ScoringCriteria
+                .AsNoTracking()
+                .Where(x => x.CompetitionId == competitionId && x.IsActive)
+                .Select(x => x.WeightPct)
+                .ToListAsync(cancellationToken);
+
+            if (activeCriteria.Count == 0)
+            {
+                return BadRequest("At least one active scoring criterion is required before requesting mentor review.");
+            }
+
+            var activeWeightTotal = activeCriteria.Sum();
+            if (Math.Abs(activeWeightTotal - 100m) > 0.001m)
+            {
+                return BadRequest("Active scoring criteria weights must sum to exactly 100 before requesting mentor review.");
+            }
         }
 
         competition.StatusCode = StatusPendingMentorReview;
@@ -522,7 +578,7 @@ public sealed class CompetitionsController(
     }
 
     [HttpPost("{competitionId:guid}/mentor-approve")]
-    [Authorize(Roles = RoleAdmin + "," + RoleMentor)]
+    [Authorize(Roles = RoleMentor)]
     public async Task<ActionResult<CompetitionResponse>> MentorApproveAsync(
         Guid competitionId,
         [FromBody] CompetitionWorkflowActionRequest? request,
@@ -580,7 +636,7 @@ public sealed class CompetitionsController(
     }
 
     [HttpPost("{competitionId:guid}/mentor-reject")]
-    [Authorize(Roles = RoleAdmin + "," + RoleMentor)]
+    [Authorize(Roles = RoleMentor)]
     public async Task<ActionResult<CompetitionResponse>> MentorRejectAsync(
         Guid competitionId,
         [FromBody] CompetitionMentorRejectRequest request,
@@ -999,6 +1055,17 @@ public sealed class CompetitionsController(
         return string.IsNullOrWhiteSpace(value)
             ? null
             : value.Trim();
+    }
+
+    private static bool IsTerminalStatus(string? statusCode)
+    {
+        return string.Equals(statusCode, StatusClosed, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusCancelled, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool RequiresOrganizerScoringCriteria(string? evaluationModeCode)
+    {
+        return !string.Equals(evaluationModeCode, EvaluationLikeOnly, StringComparison.OrdinalIgnoreCase);
     }
 
     private bool TryGetCurrentUserId(out Guid userId)
