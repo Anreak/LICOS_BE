@@ -21,6 +21,8 @@ public partial class Media
 
     public virtual ICollection<CertificateTemplate> CertificateTemplates { get; set; } = new List<CertificateTemplate>();
 
+    public virtual ICollection<PrizeReward> PrizeRewards { get; set; } = new List<PrizeReward>();
+
     public virtual ICollection<PublicPost> PublicPosts { get; set; } = new List<PublicPost>();
 
     public virtual ICollection<User> Users { get; set; } = new List<User>();

@@ -35,7 +35,9 @@ public class PrizeService : IPrizeService
                 RewardTypeCode = r.RewardTypeCode,
                 RewardName = r.RewardName,
                 Description = r.Description,
-                MonetaryValue = r.MonetaryValue
+                MonetaryValue = r.MonetaryValue,
+                ImageId = r.ImageId,
+                ImageUrl = r.Image?.Url
             }).ToList()
         });
     }
@@ -67,7 +69,8 @@ public class PrizeService : IPrizeService
                 RewardTypeCode = r.RewardTypeCode,
                 RewardName = r.RewardName,
                 Description = r.Description,
-                MonetaryValue = r.MonetaryValue
+                MonetaryValue = r.MonetaryValue,
+                ImageId = r.ImageId
             }).ToList()
         };
 
@@ -108,7 +111,8 @@ public class PrizeService : IPrizeService
                 RewardTypeCode = r.RewardTypeCode,
                 RewardName = r.RewardName,
                 Description = r.Description,
-                MonetaryValue = r.MonetaryValue
+                MonetaryValue = r.MonetaryValue,
+                ImageId = r.ImageId
             });
         }
 

@@ -7,6 +7,8 @@ public class PrizeRewardDto
     public string RewardName { get; set; } = null!;
     public string? Description { get; set; }
     public decimal? MonetaryValue { get; set; }
+    public Guid? ImageId { get; set; }
+    public string? ImageUrl { get; set; }
 }
 
 public class PrizeDto
@@ -30,6 +32,7 @@ public class CreatePrizeRewardDto
     public string RewardName { get; set; } = null!;
     public string? Description { get; set; }
     public decimal? MonetaryValue { get; set; }
+    public Guid? ImageId { get; set; }
 }
 
 public class CreatePrizeDto

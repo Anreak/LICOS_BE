@@ -752,6 +752,11 @@ public partial class LicosDbContext : DbContext
                 .HasForeignKey(d => d.PrizeId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FK_PrizeRewards_Prize");
+
+            entity.HasOne(d => d.Image).WithMany(p => p.PrizeRewards)
+                .HasForeignKey(d => d.ImageId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FK_PrizeRewards_ImageMedia");
         });
 
         modelBuilder.Entity<PrizeAward>(entity =>
