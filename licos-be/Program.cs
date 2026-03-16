@@ -1,12 +1,12 @@
-﻿using licos_be.Hubs;
+﻿using licos_be.Configuration;
+using licos_be.Hubs;
+using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
 using licos_be.Repositories;
 using licos_be.Services;
-using licos_be.Configuration;
-
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -97,6 +97,9 @@ builder.Services.AddScoped<ITeamRepository, TeamRepository>();
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ITeamService, TeamService>();
+
+builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
+builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
 
 // Đăng ký các service liên quan đến notification
 builder.Services.AddScoped<IUserRepository, UserRepository>();

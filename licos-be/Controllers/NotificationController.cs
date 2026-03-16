@@ -41,7 +41,16 @@ namespace licos_be.Controllers
         [HttpGet("unread-count")]
         public async Task<IActionResult> GetUnreadCount()
         {
-            var userId = Guid.Parse(User.FindFirst("id").Value);
+            var userIdClaim =
+                User.FindFirst("id") ??
+                User.FindFirst(ClaimTypes.NameIdentifier);
+
+            if (userIdClaim == null)
+            {
+                return Unauthorized("User ID not found in token");
+            }
+
+            var userId = Guid.Parse(userIdClaim.Value);
 
             var count = await _notificationRepository.GetUnreadCountAsync(userId);
 
