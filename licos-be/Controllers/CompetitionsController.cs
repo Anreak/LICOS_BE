@@ -13,12 +13,12 @@ namespace licos_be.Controllers;
 [Route("api/competitions")]
 [Authorize]
 public sealed class CompetitionsController(
-    LicosContext dbContext,
+    LicosDbContext dbContext,
     ILogger<CompetitionsController> logger) : ControllerBase
 {
-    private const string RoleAdmin = "ADMIN";
-    private const string RoleOrganizer = "ORGANIZER";
-    private const string RoleMentor = "MENTOR";
+    private const string RoleAdmin = "Admin";
+    private const string RoleOrganizer = "Organizer";
+    private const string RoleMentor = "Mentor";
 
     private const string StatusDraft = "DRAFT";
     private const string StatusPendingMentorReview = "PENDING_MENTOR_REVIEW";
@@ -31,7 +31,7 @@ public sealed class CompetitionsController(
     private const string EvaluationLikeOnly = "LIKE_ONLY";
     private const string EvaluationWeighted = "WEIGHTED";
 
-    private readonly LicosContext _dbContext = dbContext;
+    private readonly LicosDbContext _dbContext = dbContext;
     private readonly ILogger<CompetitionsController> _logger = logger;
     private static readonly Expression<Func<Competition, CompetitionResponse>> CompetitionResponseProjection = competition =>
         new CompetitionResponse
