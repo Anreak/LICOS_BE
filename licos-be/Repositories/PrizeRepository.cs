@@ -1,0 +1,52 @@
+using licos_be.Interfaces.Repositories;
+using licos_be.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace licos_be.Repositories;
+
+public class PrizeRepository : IPrizeRepository
+{
+    private readonly LicosDbContext _context;
+
+    public PrizeRepository(LicosDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<IEnumerable<Prize>> GetPrizesByCompetitionIdAsync(Guid competitionId)
+    {
+        return await _context.Prizes
+            .Include(p => p.Rewards)
+            .Where(p => p.CompetitionId == competitionId)
+            .ToListAsync();
+    }
+
+    public async Task<Prize?> GetPrizeByIdAsync(Guid prizeId)
+    {
+        return await _context.Prizes
+            .Include(p => p.Rewards)
+            .FirstOrDefaultAsync(p => p.PrizeId == prizeId);
+    }
+
+    public async Task AddPrizeAsync(Prize prize)
+    {
+        await _context.Prizes.AddAsync(prize);
+    }
+
+    public async Task UpdatePrizeAsync(Prize prize)
+    {
+        _context.Prizes.Update(prize);
+        await Task.CompletedTask;
+    }
+
+    public async Task RemovePrizeAsync(Prize prize)
+    {
+        _context.Prizes.Remove(prize);
+        await Task.CompletedTask;
+    }
+
+    public async Task SaveChangesAsync()
+    {
+        await _context.SaveChangesAsync();
+    }
+}

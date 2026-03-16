@@ -30,4 +30,6 @@ public partial class Prize
     public virtual Competition Competition { get; set; } = null!;
 
     public virtual ICollection<PrizeAward> PrizeAwards { get; set; } = new List<PrizeAward>();
+
+    public virtual ICollection<PrizeReward> Rewards { get; set; } = new List<PrizeReward>();
 }

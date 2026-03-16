@@ -1,0 +1,20 @@
+using System;
+
+namespace licos_be.Models;
+
+public partial class PrizeReward
+{
+    public Guid PrizeRewardId { get; set; }
+
+    public Guid PrizeId { get; set; }
+
+    public string RewardTypeCode { get; set; } = null!; 
+
+    public string RewardName { get; set; } = null!;
+
+    public string? Description { get; set; }
+
+    public decimal? MonetaryValue { get; set; }
+
+    public virtual Prize Prize { get; set; } = null!;
+}

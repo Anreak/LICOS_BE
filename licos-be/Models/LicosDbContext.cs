@@ -56,6 +56,8 @@ public partial class LicosDbContext : DbContext
 
     public virtual DbSet<PrizeAward> PrizeAwards { get; set; }
 
+    public virtual DbSet<PrizeReward> PrizeRewards { get; set; }
+
 
     public virtual DbSet<PublicPost> PublicPosts { get; set; }
 
@@ -735,6 +737,21 @@ public partial class LicosDbContext : DbContext
                 .HasForeignKey(d => d.CompetitionId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Prizes_Competition");
+        });
+
+        modelBuilder.Entity<PrizeReward>(entity =>
+        {
+            entity.ToTable("PrizeRewards", "competition");
+            entity.Property(e => e.PrizeRewardId).HasDefaultValueSql("(newsequentialid())");
+            entity.Property(e => e.RewardTypeCode).HasMaxLength(40).IsUnicode(false);
+            entity.Property(e => e.RewardName).HasMaxLength(200);
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.MonetaryValue).HasColumnType("decimal(18, 2)");
+
+            entity.HasOne(d => d.Prize).WithMany(p => p.Rewards)
+                .HasForeignKey(d => d.PrizeId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_PrizeRewards_Prize");
         });
 
         modelBuilder.Entity<PrizeAward>(entity =>
