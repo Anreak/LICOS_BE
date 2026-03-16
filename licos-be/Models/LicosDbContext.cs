@@ -308,17 +308,17 @@ public partial class LicosDbContext : DbContext
 
         modelBuilder.Entity<Media>(entity =>
         {
+            entity.ToTable("Media", "content");
+
             entity.HasKey(e => e.MediaId);
+
             entity.Property(e => e.MediaId)
-                .HasDefaultValueSql("(newid())")
-                .HasColumnName("MediaID");
-            entity.Property(e => e.CompetitionId).HasColumnName("CompetitionID");
-            entity.Property(e => e.Type).HasMaxLength(20);
+                .HasDefaultValueSql("(newsequentialid())");
+
+            entity.Property(e => e.Type).HasMaxLength(50);
             entity.Property(e => e.CloudinaryPublicId).HasMaxLength(200);
-            entity.Property(e => e.UploadedAt).HasDefaultValueSql("(getdate())");
-            entity.Property(e => e.Url)
-                .HasMaxLength(500)
-                .HasColumnName("URL");
+            entity.Property(e => e.UploadedAt).HasPrecision(0);
+            entity.Property(e => e.Url).HasMaxLength(1000);
 
             entity.HasOne(d => d.Competition).WithMany(p => p.Media)
                 .HasForeignKey(d => d.CompetitionId)
