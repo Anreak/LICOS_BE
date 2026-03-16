@@ -102,6 +102,8 @@ public partial class Competition
 
     public virtual ICollection<Submission> Submissions { get; set; } = new List<Submission>();
 
+    public virtual ICollection<Media> Media { get; set; } = new List<Media>();
+
     public virtual ICollection<Team> Teams { get; set; } = new List<Team>();
 
     public virtual User? UpdatedByUser { get; set; }

@@ -1,10 +1,12 @@
-using licos_be.Interfaces.Repositories;
+﻿using licos_be.Configuration;
+using licos_be.Hubs;
+using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Repositories;
+using licos_be.Interfaces.Services;
 using licos_be.Models;
 using licos_be.Repositories;
 using licos_be.Services;
-using licos_be.Interfaces.Services;
-using licos_be.Configuration;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -61,6 +63,8 @@ builder.Services.AddSwaggerGen(c =>
 
 builder.Services.AddDbContext<LicosDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+//SignR
+builder.Services.AddSignalR();
 
 // JWT
 var jwtSection = builder.Configuration.GetSection("Jwt");
@@ -92,15 +96,25 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITeamRepository, TeamRepository>();
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<ITeamService, TeamService>();
 builder.Services.AddScoped<IParticipantRepository, ParticipantRepository>();
 builder.Services.AddScoped<IPrizeRepository, PrizeRepository>();
-builder.Services.AddScoped<ITeamService, TeamService>();
 builder.Services.AddScoped<IParticipantService, ParticipantService>();
 builder.Services.AddScoped<IPrizeService, PrizeService>();
+builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
+builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
+
+// Đăng ký các service liên quan đến notification
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+//builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
+builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddScoped<INotificationTemplateService, NotificationTemplateService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 
 // Media
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
 builder.Services.AddScoped<IMediaService, MediaService>();
+
 
 var app = builder.Build();
 
@@ -127,6 +141,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.MapHub<NotificationHub>("/notificationHub");
 
 app.UseCors();
 

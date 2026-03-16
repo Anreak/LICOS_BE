@@ -56,8 +56,6 @@ public partial class LicosDbContext : DbContext
 
     public virtual DbSet<PrizeAward> PrizeAwards { get; set; }
 
-    public virtual DbSet<PrizeReward> PrizeRewards { get; set; }
-
 
     public virtual DbSet<PublicPost> PublicPosts { get; set; }
 
@@ -302,27 +300,27 @@ public partial class LicosDbContext : DbContext
             entity.HasOne(d => d.UpdatedByUser).WithMany(p => p.CompetitionUpdatedByUsers)
                 .HasForeignKey(d => d.UpdatedByUserId)
                 .HasConstraintName("FK_Competitions_UpdatedByUser");
-                
+
             entity.HasOne(d => d.Banner).WithMany()
                 .HasForeignKey(d => d.BannerId)
-                .HasConstraintName("FK_Competitions_BannerMedia");
+                .HasConstraintName("FK_Competitions_Banner");
         });
 
         modelBuilder.Entity<Media>(entity =>
         {
-            entity.HasKey(e => e.MediaId);
-            entity.Property(e => e.MediaId)
-                .HasDefaultValueSql("(newid())")
-                .HasColumnName("MediaID");
-            entity.Property(e => e.CompetitionId).HasColumnName("CompetitionID");
-            entity.Property(e => e.Type).HasMaxLength(20);
-            entity.Property(e => e.CloudinaryPublicId).HasMaxLength(200);
-            entity.Property(e => e.UploadedAt).HasDefaultValueSql("(getdate())");
-            entity.Property(e => e.Url)
-                .HasMaxLength(500)
-                .HasColumnName("URL");
+            entity.ToTable("Media", "content");
 
-            entity.HasOne(d => d.Competition).WithMany()
+            entity.HasKey(e => e.MediaId);
+
+            entity.Property(e => e.MediaId)
+                .HasDefaultValueSql("(newsequentialid())");
+
+            entity.Property(e => e.Type).HasMaxLength(50);
+            entity.Property(e => e.CloudinaryPublicId).HasMaxLength(200);
+            entity.Property(e => e.UploadedAt).HasPrecision(0);
+            entity.Property(e => e.Url).HasMaxLength(1000);
+
+            entity.HasOne(d => d.Competition).WithMany(p => p.Media)
                 .HasForeignKey(d => d.CompetitionId)
                 .HasConstraintName("FK_Media_Competition");
         });
@@ -737,26 +735,6 @@ public partial class LicosDbContext : DbContext
                 .HasForeignKey(d => d.CompetitionId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Prizes_Competition");
-        });
-
-        modelBuilder.Entity<PrizeReward>(entity =>
-        {
-            entity.ToTable("PrizeRewards", "competition");
-            entity.Property(e => e.PrizeRewardId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.RewardTypeCode).HasMaxLength(40).IsUnicode(false);
-            entity.Property(e => e.RewardName).HasMaxLength(200);
-            entity.Property(e => e.Description).HasMaxLength(1000);
-            entity.Property(e => e.MonetaryValue).HasColumnType("decimal(18, 2)");
-
-            entity.HasOne(d => d.Prize).WithMany(p => p.Rewards)
-                .HasForeignKey(d => d.PrizeId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("FK_PrizeRewards_Prize");
-
-            entity.HasOne(d => d.Image).WithMany(p => p.PrizeRewards)
-                .HasForeignKey(d => d.ImageId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("FK_PrizeRewards_ImageMedia");
         });
 
         modelBuilder.Entity<PrizeAward>(entity =>
