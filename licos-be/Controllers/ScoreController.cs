@@ -3,6 +3,7 @@ using licos_be.DTOs.Score;
 using licos_be.Interfaces.IServices;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace licos_be.Controllers
 {
@@ -23,7 +24,7 @@ namespace licos_be.Controllers
         Guid submissionId,
         [FromBody] ScoreRequestDto request)
         {
-            var judgeId = Guid.Parse(User.FindFirst("UserId")!.Value);
+            var judgeId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
             await _scoreService.GradeSubmission(submissionId, judgeId, request);
 

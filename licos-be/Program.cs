@@ -100,6 +100,9 @@ builder.Services.AddScoped<ITeamService, TeamService>();
 
 builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
 builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
+builder.Services.AddScoped<IScoreService, ScoreService>();
+builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
+builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
 
 // Đăng ký các service liên quan đến notification
 builder.Services.AddScoped<IUserRepository, UserRepository>();
