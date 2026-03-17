@@ -23,21 +23,21 @@ public class PrizeService : IPrizeService
             CompetitionId = p.CompetitionId,
             PrizeCode = p.PrizeCode,
             PrizeName = p.PrizeName,
+            PrizeTypeCode = p.PrizeTypeCode,
             PrizeDescription = p.PrizeDescription,
-            PrizeTargetTypeCode = p.PrizeTargetTypeCode,
             RankFrom = p.RankFrom,
             RankTo = p.RankTo,
-            Quantity = p.Quantity,
-            MonetaryValue = p.MonetaryValue,
             Rewards = p.Rewards.Select(r => new PrizeRewardDto
             {
                 PrizeRewardId = r.PrizeRewardId,
                 RewardTypeCode = r.RewardTypeCode,
                 RewardName = r.RewardName,
                 Description = r.Description,
+                Quantity = r.Quantity,
                 MonetaryValue = r.MonetaryValue,
                 ImageId = r.ImageId,
-                ImageUrl = r.Image?.Url
+                ImageUrl = r.Image?.Url,
+                CertificateTemplateId = r.CertificateTemplateId
             }).ToList()
         });
     }
@@ -58,8 +58,8 @@ public class PrizeService : IPrizeService
             CompetitionId = dto.CompetitionId,
             PrizeCode = dto.PrizeCode,
             PrizeName = dto.PrizeName,
+            PrizeTypeCode = dto.PrizeTypeCode,
             PrizeDescription = dto.PrizeDescription,
-            PrizeTargetTypeCode = dto.PrizeTargetTypeCode,
             RankFrom = dto.RankFrom,
             RankTo = dto.RankTo,
             CreatedAt = DateTime.UtcNow,
@@ -69,8 +69,10 @@ public class PrizeService : IPrizeService
                 RewardTypeCode = r.RewardTypeCode,
                 RewardName = r.RewardName,
                 Description = r.Description,
+                Quantity = r.Quantity,
                 MonetaryValue = r.MonetaryValue,
-                ImageId = r.ImageId
+                ImageId = r.ImageId,
+                CertificateTemplateId = r.CertificateTemplateId
             }).ToList()
         };
 
@@ -96,8 +98,8 @@ public class PrizeService : IPrizeService
 
         prize.PrizeCode = dto.PrizeCode;
         prize.PrizeName = dto.PrizeName;
+        prize.PrizeTypeCode = dto.PrizeTypeCode;
         prize.PrizeDescription = dto.PrizeDescription;
-        prize.PrizeTargetTypeCode = dto.PrizeTargetTypeCode;
         prize.RankFrom = dto.RankFrom;
         prize.RankTo = dto.RankTo;
 
@@ -111,8 +113,10 @@ public class PrizeService : IPrizeService
                 RewardTypeCode = r.RewardTypeCode,
                 RewardName = r.RewardName,
                 Description = r.Description,
+                Quantity = r.Quantity,
                 MonetaryValue = r.MonetaryValue,
-                ImageId = r.ImageId
+                ImageId = r.ImageId,
+                CertificateTemplateId = r.CertificateTemplateId
             });
         }
 

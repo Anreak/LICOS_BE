@@ -291,12 +291,22 @@ public sealed class CompetitionsController(
                 PrizeId = x.PrizeId,
                 PrizeCode = x.PrizeCode,
                 PrizeName = x.PrizeName,
+                PrizeTypeCode = x.PrizeTypeCode,
                 PrizeDescription = x.PrizeDescription,
-                PrizeTargetTypeCode = x.PrizeTargetTypeCode,
                 RankFrom = x.RankFrom,
                 RankTo = x.RankTo,
-                Quantity = x.Quantity,
-                MonetaryValue = x.MonetaryValue
+                Rewards = x.Rewards.Select(r => new CompetitionPrizeRewardResponse
+                {
+                    PrizeRewardId = r.PrizeRewardId,
+                    RewardTypeCode = r.RewardTypeCode,
+                    RewardName = r.RewardName,
+                    Description = r.Description,
+                    Quantity = r.Quantity,
+                    MonetaryValue = r.MonetaryValue,
+                    ImageId = r.ImageId,
+                    ImageUrl = r.Image != null ? r.Image.Url : null,
+                    CertificateTemplateId = r.CertificateTemplateId
+                }).ToList()
             })
             .ToListAsync(cancellationToken);
 
@@ -1693,17 +1703,36 @@ public sealed class CompetitionPrizeResponse
 
     public required string PrizeName { get; init; }
 
-    public string? PrizeDescription { get; init; }
+    public required string PrizeTypeCode { get; init; }
 
-    public required string PrizeTargetTypeCode { get; init; }
+    public string? PrizeDescription { get; init; }
 
     public int? RankFrom { get; init; }
 
     public int? RankTo { get; init; }
 
-    public int? Quantity { get; init; }
+    public IReadOnlyCollection<CompetitionPrizeRewardResponse> Rewards { get; init; } = [];
+}
+
+public sealed class CompetitionPrizeRewardResponse
+{
+    public Guid PrizeRewardId { get; init; }
+
+    public required string RewardTypeCode { get; init; }
+
+    public required string RewardName { get; init; }
+
+    public string? Description { get; init; }
+
+    public int Quantity { get; init; }
 
     public decimal? MonetaryValue { get; init; }
+
+    public Guid? ImageId { get; init; }
+
+    public string? ImageUrl { get; init; }
+
+    public Guid? CertificateTemplateId { get; init; }
 }
 
 public sealed class CompetitionMediaResponse

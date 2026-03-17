@@ -13,17 +13,13 @@ public partial class Prize
 
     public string PrizeName { get; set; } = null!;
 
-    public string? PrizeDescription { get; set; }
+    public string PrizeTypeCode { get; set; } = null!;
 
-    public string PrizeTargetTypeCode { get; set; } = null!;
+    public string? PrizeDescription { get; set; }
 
     public int? RankFrom { get; set; }
 
     public int? RankTo { get; set; }
-
-    public int? Quantity { get; set; }
-
-    public decimal? MonetaryValue { get; set; }
 
     public DateTime CreatedAt { get; set; }
 
