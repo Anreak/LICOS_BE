@@ -32,7 +32,7 @@ public partial class CertificateTemplate
 
     public virtual ICollection<IssuedCertificate> IssuedCertificates { get; set; } = new List<IssuedCertificate>();
 
-    public virtual ICollection<PrizeReward> PrizeRewards { get; set; } = new List<PrizeReward>();
+    public virtual ICollection<Prize> Prizes { get; set; } = new List<Prize>();
 
     public virtual ICollection<CertTemplateField> CertTemplateFields { get; set; } = new List<CertTemplateField>();
 }

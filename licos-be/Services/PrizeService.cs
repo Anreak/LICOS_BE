@@ -21,23 +21,20 @@ public class PrizeService : IPrizeService
         {
             PrizeId = p.PrizeId,
             CompetitionId = p.CompetitionId,
-            PrizeCode = p.PrizeCode,
             PrizeName = p.PrizeName,
-            PrizeTypeCode = p.PrizeTypeCode,
             PrizeDescription = p.PrizeDescription,
+            MonetaryValue = p.MonetaryValue,
+            CertificateTemplateId = p.CertificateTemplateId,
             RankFrom = p.RankFrom,
             RankTo = p.RankTo,
             Rewards = p.Rewards.Select(r => new PrizeRewardDto
             {
                 PrizeRewardId = r.PrizeRewardId,
-                RewardTypeCode = r.RewardTypeCode,
                 RewardName = r.RewardName,
                 Description = r.Description,
                 Quantity = r.Quantity,
-                MonetaryValue = r.MonetaryValue,
                 ImageId = r.ImageId,
-                ImageUrl = r.Image?.Url,
-                CertificateTemplateId = r.CertificateTemplateId
+                ImageUrl = r.Image?.Url
             }).ToList()
         });
     }
@@ -46,7 +43,6 @@ public class PrizeService : IPrizeService
     {
         // Validation: BR-PR-01 & A3
         if (string.IsNullOrWhiteSpace(dto.PrizeName) || 
-            string.IsNullOrWhiteSpace(dto.PrizeCode) || 
             (string.IsNullOrWhiteSpace(dto.PrizeDescription) && dto.RankFrom == null))
         {
             return new BaseResponse<PrizeDto> { Success = false, Message = "Vui l?ng ?i?n ??y ?? t?n ph?n th??ng v? ?i?u ki?n ??t gi?i." };
@@ -56,23 +52,20 @@ public class PrizeService : IPrizeService
         {
             PrizeId = Guid.NewGuid(),
             CompetitionId = dto.CompetitionId,
-            PrizeCode = dto.PrizeCode,
             PrizeName = dto.PrizeName,
-            PrizeTypeCode = dto.PrizeTypeCode,
             PrizeDescription = dto.PrizeDescription,
+            MonetaryValue = dto.MonetaryValue,
+            CertificateTemplateId = dto.CertificateTemplateId,
             RankFrom = dto.RankFrom,
             RankTo = dto.RankTo,
             CreatedAt = DateTime.UtcNow,
             Rewards = dto.Rewards.Select(r => new PrizeReward
             {
                 PrizeRewardId = Guid.NewGuid(),
-                RewardTypeCode = r.RewardTypeCode,
                 RewardName = r.RewardName,
                 Description = r.Description,
                 Quantity = r.Quantity,
-                MonetaryValue = r.MonetaryValue,
-                ImageId = r.ImageId,
-                CertificateTemplateId = r.CertificateTemplateId
+                ImageId = r.ImageId
             }).ToList()
         };
 
@@ -90,16 +83,15 @@ public class PrizeService : IPrizeService
 
         // Validation: BR-PR-01 & A3
         if (string.IsNullOrWhiteSpace(dto.PrizeName) || 
-            string.IsNullOrWhiteSpace(dto.PrizeCode) || 
             (string.IsNullOrWhiteSpace(dto.PrizeDescription) && dto.RankFrom == null))
         {
             return new BaseResponse<PrizeDto> { Success = false, Message = "Vui l?ng ?i?n ??y ?? t?n ph?n th??ng v? ?i?u ki?n ??t gi?i." };
         }
 
-        prize.PrizeCode = dto.PrizeCode;
         prize.PrizeName = dto.PrizeName;
-        prize.PrizeTypeCode = dto.PrizeTypeCode;
         prize.PrizeDescription = dto.PrizeDescription;
+        prize.MonetaryValue = dto.MonetaryValue;
+        prize.CertificateTemplateId = dto.CertificateTemplateId;
         prize.RankFrom = dto.RankFrom;
         prize.RankTo = dto.RankTo;
 
@@ -110,13 +102,10 @@ public class PrizeService : IPrizeService
             {
                 PrizeRewardId = Guid.NewGuid(),
                 PrizeId = prize.PrizeId,
-                RewardTypeCode = r.RewardTypeCode,
                 RewardName = r.RewardName,
                 Description = r.Description,
                 Quantity = r.Quantity,
-                MonetaryValue = r.MonetaryValue,
-                ImageId = r.ImageId,
-                CertificateTemplateId = r.CertificateTemplateId
+                ImageId = r.ImageId
             });
         }
 

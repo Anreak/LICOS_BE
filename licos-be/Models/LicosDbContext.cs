@@ -717,25 +717,23 @@ public partial class LicosDbContext : DbContext
         {
             entity.ToTable("Prizes", "competition");
 
-            entity.HasIndex(e => new { e.CompetitionId, e.PrizeCode }, "UQ_Prizes_CompetitionCode").IsUnique();
-
             entity.Property(e => e.PrizeId).HasDefaultValueSql("(newsequentialid())");
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.PrizeCode)
-                .HasMaxLength(40)
-                .IsUnicode(false);
             entity.Property(e => e.PrizeDescription).HasMaxLength(1000);
             entity.Property(e => e.PrizeName).HasMaxLength(200);
-            entity.Property(e => e.PrizeTypeCode)
-                .HasMaxLength(20)
-                .IsUnicode(false);
+            entity.Property(e => e.MonetaryValue).HasColumnType("decimal(18, 2)");
 
             entity.HasOne(d => d.Competition).WithMany(p => p.Prizes)
                 .HasForeignKey(d => d.CompetitionId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Prizes_Competition");
+
+            entity.HasOne(d => d.CertificateTemplate).WithMany(p => p.Prizes)
+                .HasForeignKey(d => d.CertificateTemplateId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FK_Prizes_CertificateTemplate");
         });
 
         modelBuilder.Entity<PrizeReward>(entity =>
@@ -743,13 +741,9 @@ public partial class LicosDbContext : DbContext
             entity.ToTable("PrizeRewards", "competition");
 
             entity.Property(e => e.PrizeRewardId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.RewardTypeCode)
-                .HasMaxLength(20)
-                .IsUnicode(false);
             entity.Property(e => e.RewardName).HasMaxLength(200);
             entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.Quantity).HasDefaultValue(1);
-            entity.Property(e => e.MonetaryValue).HasColumnType("decimal(18, 2)");
 
             entity.HasOne(d => d.Prize).WithMany(p => p.Rewards)
                 .HasForeignKey(d => d.PrizeId)
@@ -760,11 +754,6 @@ public partial class LicosDbContext : DbContext
                 .HasForeignKey(d => d.ImageId)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("FK_PrizeRewards_Image");
-
-            entity.HasOne(d => d.CertificateTemplate).WithMany(p => p.PrizeRewards)
-                .HasForeignKey(d => d.CertificateTemplateId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("FK_PrizeRewards_CertificateTemplate");
         });
 
         modelBuilder.Entity<PrizeAward>(entity =>
