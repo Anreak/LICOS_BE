@@ -108,8 +108,9 @@ namespace licos_be.Services
             sheet.FinalizedAt = DateTime.UtcNow;
 
             await _scoreRepository.SaveScoreItems(items);
-
             await _scoreRepository.UpdateScoreSheet(sheet);
+
+            await _submissionRepository.UpdateSubmissionStatus(submissionId, "GRADED");
 
             return "Score saved successfully.";
         }

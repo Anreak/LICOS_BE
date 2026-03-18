@@ -1,4 +1,5 @@
 ﻿using licos_be.DTOs.Score;
+using licos_be.Models;
 
 namespace licos_be.Interfaces.IRepositories
 {
@@ -10,5 +11,6 @@ namespace licos_be.Interfaces.IRepositories
 
         Task UpdateSubmissionStatus(Guid submissionId, string status);
 
+        Task<List<Submission>> GetByCompetitionIdAsync(Guid competitionId);
     }
 }
