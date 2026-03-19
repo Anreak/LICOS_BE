@@ -58,7 +58,7 @@ public static class DatabaseSeeder
         //// Assign "Organizer" role to wibuneverdia
         //var alreadyAssigned = await context.UserSystemRoles
         //    .AnyAsync(r => r.UserId == explicitUserId && r.RoleId == organizerRole.RoleId);
-        
+
         //if (!alreadyAssigned)
         //{
         //    var userSystemRole = new UserSystemRole
@@ -97,11 +97,54 @@ public static class DatabaseSeeder
             .RuleFor(c => c.CreatedAt, f => f.Date.Past(1))
             .RuleFor(c => c.UpdatedAt, f => DateTime.UtcNow);
 
-        var competitions = compFaker.Generate(5);
+        var competitions = compFaker.Generate(15);
+        
+        var now = DateTime.UtcNow;
+
+        // 1. Upcoming (2)
+        for (int i = 0; i < 2; i++)
+        {
+            competitions[i].StatusCode = CompetitionStatusCode.Open;
+            competitions[i].RegistrationOpenAt = now.AddDays(2);
+            competitions[i].RegistrationCloseAt = now.AddDays(10);
+            competitions[i].SubmissionOpenAt = now.AddDays(5);
+            competitions[i].SubmissionCloseAt = now.AddDays(20);
+        }
+
+        // 2. Ongoing (2)
+        for (int i = 2; i < 4; i++)
+        {
+            competitions[i].StatusCode = CompetitionStatusCode.Open;
+            competitions[i].RegistrationOpenAt = now.AddDays(-5);
+            competitions[i].RegistrationCloseAt = now.AddDays(5);
+            competitions[i].SubmissionOpenAt = now.AddDays(-2);
+            competitions[i].SubmissionCloseAt = now.AddDays(15);
+        }
+
+        // 3. Ended (2)
+        for (int i = 4; i < 6; i++)
+        {
+            competitions[i].StatusCode = CompetitionStatusCode.Closed;
+            competitions[i].RegistrationOpenAt = now.AddDays(-30);
+            competitions[i].RegistrationCloseAt = now.AddDays(-20);
+            competitions[i].SubmissionOpenAt = now.AddDays(-25);
+            competitions[i].SubmissionCloseAt = now.AddDays(-5);
+        }
+
+        // 4. Always open for registration (2)
+        for (int i = 6; i < 8; i++)
+        {
+            competitions[i].StatusCode = CompetitionStatusCode.Open;
+            competitions[i].RegistrationOpenAt = now.AddDays(-100);
+            competitions[i].RegistrationCloseAt = now.AddDays(365);
+            competitions[i].SubmissionOpenAt = now.AddDays(-90);
+            competitions[i].SubmissionCloseAt = now.AddDays(400);
+        }
+
         // Ensure at least one is TeamOnly and Open
-        competitions[0].CompetitionId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        competitions[0].ParticipationModeCode = ParticipationMode.Team;
-        competitions[0].StatusCode = CompetitionStatusCode.Open;
+        competitions[2].CompetitionId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        competitions[2].ParticipationModeCode = ParticipationMode.Team;
+        competitions[2].StatusCode = CompetitionStatusCode.Open;
 
         await context.Competitions.AddRangeAsync(competitions);
         await context.SaveChangesAsync();

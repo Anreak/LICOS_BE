@@ -1,11 +1,20 @@
-﻿IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
+USE [master];
+GO
+
+-- 1. Close connections and drop database if it exists
+IF EXISTS (SELECT name FROM sys.databases WHERE name = N'LICOS_DB')
 BEGIN
-    CREATE TABLE [__EFMigrationsHistory] (
-        [MigrationId] nvarchar(150) NOT NULL,
-        [ProductVersion] nvarchar(32) NOT NULL,
-        CONSTRAINT [PK___EFMigrationsHistory] PRIMARY KEY ([MigrationId])
-    );
-END;
+    ALTER DATABASE [LICOS_DB] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+    DROP DATABASE [LICOS_DB];
+END
+GO
+
+-- 2. Create the database
+CREATE DATABASE [LICOS_DB];
+GO
+
+-- 3. Select the new database
+USE [LICOS_DB];
 GO
 
 BEGIN TRANSACTION;
@@ -799,9 +808,5 @@ ALTER TABLE [competition].[Competitions] ADD CONSTRAINT [FK_Competitions_Updated
 
 ALTER TABLE [competition].[Competitions] ADD CONSTRAINT [FK_Competitions_Banner] FOREIGN KEY ([BannerId]) REFERENCES [content].[Media] ([MediaId]);
 
-INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
-VALUES (N'20260318134356_InitialCreate', N'9.0.1');
-
 COMMIT;
 GO
-
