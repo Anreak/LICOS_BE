@@ -48,7 +48,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
 
                 // Act
                 await service.DeleteTeamAsync(leaderId, teamId);
@@ -92,7 +92,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
 
                 // Act & Assert
                 Func<Task> act = async () => await service.DeleteTeamAsync(memberId, teamId);
@@ -125,7 +125,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
 
                 // Act & Assert
                 Func<Task> act = async () => await service.DeleteTeamAsync(leaderId, teamId);
@@ -157,7 +157,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
+                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
 
                 // Act & Assert
                 Func<Task> act = async () => await service.DeleteTeamAsync(leaderId, teamId);

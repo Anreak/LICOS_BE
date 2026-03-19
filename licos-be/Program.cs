@@ -118,7 +118,8 @@ builder.Services.AddScoped<INotificationService, NotificationService>();
 // Media
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
 builder.Services.AddScoped<IMediaService, MediaService>();
-
+builder.Services.AddScoped<ICertificateRepository, CertificateRepository>();
+builder.Services.AddScoped<ICertificateService, CertificateService>();
 
 var app = builder.Build();
 

@@ -32,7 +32,6 @@ public class PrizeService : IPrizeService
                 PrizeRewardId = r.PrizeRewardId,
                 RewardName = r.RewardName,
                 Description = r.Description,
-                Quantity = r.Quantity,
                 ImageId = r.ImageId,
                 ImageUrl = r.Image?.Url
             }).ToList()
@@ -45,7 +44,22 @@ public class PrizeService : IPrizeService
         if (string.IsNullOrWhiteSpace(dto.PrizeName) || 
             (string.IsNullOrWhiteSpace(dto.PrizeDescription) && dto.RankFrom == null))
         {
-            return new BaseResponse<PrizeDto> { Success = false, Message = "Vui l?ng ?i?n ??y ?? t?n ph?n th??ng v? ?i?u ki?n ??t gi?i." };
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Vui lòng điền đầy đủ tên phần thưởng và điều kiện đạt giải." };
+        }
+
+        if (dto.Rewards != null && dto.Rewards.Count > 5)
+        {
+            return new BaseResponse<PrizeDto> { Success = false, Message = "A prize cannot have more than 5 physical items." };
+        }
+
+        if (dto.RankFrom != null)
+        {
+            var existingPrizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(dto.CompetitionId);
+            var winnerPrizeCount = existingPrizes.Count(p => p.RankFrom != null);
+            if (winnerPrizeCount >= 10)
+            {
+                return new BaseResponse<PrizeDto> { Success = false, Message = "A competition cannot have more than 10 winner prizes." };
+            }
         }
 
         var prize = new Prize
@@ -64,7 +78,7 @@ public class PrizeService : IPrizeService
                 PrizeRewardId = Guid.NewGuid(),
                 RewardName = r.RewardName,
                 Description = r.Description,
-                Quantity = r.Quantity,
+                Quantity = 1,
                 ImageId = r.ImageId
             }).ToList()
         };
@@ -85,7 +99,12 @@ public class PrizeService : IPrizeService
         if (string.IsNullOrWhiteSpace(dto.PrizeName) || 
             (string.IsNullOrWhiteSpace(dto.PrizeDescription) && dto.RankFrom == null))
         {
-            return new BaseResponse<PrizeDto> { Success = false, Message = "Vui l?ng ?i?n ??y ?? t?n ph?n th??ng v? ?i?u ki?n ??t gi?i." };
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Vui lòng điền đầy đủ tên phần thưởng và điều kiện đạt giải." };
+        }
+
+        if (dto.Rewards != null && dto.Rewards.Count > 5)
+        {
+            return new BaseResponse<PrizeDto> { Success = false, Message = "A prize cannot have more than 5 physical items." };
         }
 
         prize.PrizeName = dto.PrizeName;
@@ -104,7 +123,7 @@ public class PrizeService : IPrizeService
                 PrizeId = prize.PrizeId,
                 RewardName = r.RewardName,
                 Description = r.Description,
-                Quantity = r.Quantity,
+                Quantity = 1,
                 ImageId = r.ImageId
             });
         }

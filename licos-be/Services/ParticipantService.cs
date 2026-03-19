@@ -9,11 +9,13 @@ public class ParticipantService : IParticipantService
 {
     private readonly IParticipantRepository _participantRepo;
     private readonly ITeamRepository _teamRepo;
+    private readonly IUserRepository _userRepo;
 
-    public ParticipantService(IParticipantRepository participantRepo, ITeamRepository teamRepo)
+    public ParticipantService(IParticipantRepository participantRepo, ITeamRepository teamRepo, IUserRepository userRepo)
     {
         _participantRepo = participantRepo;
         _teamRepo = teamRepo;
+        _userRepo = userRepo;
     }
 
     public async Task RegisterIndividualAsync(Guid competitionId, Guid userId)
@@ -24,6 +26,10 @@ public class ParticipantService : IParticipantService
             throw new InvalidOperationException("This competition is for teams only.");
         if (DateTime.Now > comp.RegistrationCloseAt)
             throw new InvalidOperationException("Registration closed.");
+
+        var user = await _userRepo.GetUserByIdAsync(userId);
+        if (user != null && user.Status == UserStatus.Prohibited)
+            throw new InvalidOperationException("You are prohibited from participating in any competition.");
 
         var existing = await _participantRepo.GetParticipantAsync(competitionId, userId);
         if (existing != null)
@@ -37,7 +43,7 @@ public class ParticipantService : IParticipantService
         {
             CompetitionId = competitionId,
             UserId = userId,
-            RegistrationStatusCode = "REGISTERED",
+            RegistrationStatusCode = "APPROVED",
             RegisteredAt = DateTime.Now
         };
         await _participantRepo.AddParticipantAsync(participant);
@@ -119,6 +125,18 @@ public class ParticipantService : IParticipantService
                 int acceptedCount = team.TeamMembers.Count(m => m.UserId != userId); // Count excluding the kicked user
                 if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value)
                 {
+                    if (team.Status == TeamStatusCode.Participating)
+                    {
+                        foreach (var returningMember in team.TeamMembers.Where(m => m.UserId != userId))
+                        {
+                            var mp = await _participantRepo.GetParticipantAsync(team.CompetitionId, returningMember.UserId);
+                            if (mp != null)
+                            {
+                                mp.RegistrationStatusCode = "REGISTERED";
+                                await _participantRepo.UpdateParticipantAsync(mp);
+                            }
+                        }
+                    }
                     team.Status = TeamStatusCode.Draft; // Draft
                     await _teamRepo.UpdateTeamAsync(team);
                 }

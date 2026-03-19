@@ -5,7 +5,6 @@ public class PrizeRewardDto
     public Guid PrizeRewardId { get; set; }
     public string RewardName { get; set; } = null!;
     public string? Description { get; set; }
-    public int Quantity { get; set; }
     public Guid? ImageId { get; set; }
     public string? ImageUrl { get; set; }
 }
@@ -27,7 +26,6 @@ public class CreatePrizeRewardDto
 {
     public string RewardName { get; set; } = null!;
     public string? Description { get; set; }
-    public int Quantity { get; set; } = 1;
     public Guid? ImageId { get; set; }
 }
 

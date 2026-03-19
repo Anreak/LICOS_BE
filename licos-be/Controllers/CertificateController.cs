@@ -1,0 +1,157 @@
+using licos_be.DTOs;
+using licos_be.Interfaces.Services;
+using licos_be.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+
+namespace licos_be.Controllers;
+
+[ApiController]
+[Route("api/v1/certificates")]
+public class CertificateController : ControllerBase
+{
+    private readonly ICertificateService _certificateService;
+
+    public CertificateController(ICertificateService certificateService)
+    {
+        _certificateService = certificateService;
+    }
+
+    // ───────── Templates (CRUD) ─────────
+
+    [HttpPost("templates")]
+    [Authorize]
+    public async Task<IActionResult> CreateTemplate([FromForm] CertificateTemplateCreateDto dto, IFormFile? background)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var template = new CertificateTemplate
+        {
+            TemplateName = dto.TemplateName,
+            Description = dto.Description,
+            CreatedByUserId = userId.Value,
+            TemplateCode = Guid.NewGuid().ToString("N").Substring(0, 8).ToUpper(), // Short unique code
+            HtmlTemplate = "", // Not used in this ImageSharp implementation but required by model
+            IsActive = true
+        };
+
+        var fields = dto.Fields.Select(f => new CertTemplateField
+        {
+            FieldName = f.FieldName,
+            PosX = (int)f.X,
+            PosY = (int)f.Y,
+            Style = f.Style
+        });
+
+        try
+        {
+            var id = await _certificateService.CreateTemplateAsync(template, fields, background);
+            return CreatedAtAction(nameof(GetTemplate), new { id }, new { id });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpGet("templates/{id}")]
+    [Authorize]
+    public async Task<IActionResult> GetTemplate(Guid id)
+    {
+        var template = await _certificateService.GetTemplateAsync(id);
+        if (template == null) return NotFound();
+        return Ok(template);
+    }
+
+    [HttpPut("templates/{id}")]
+    [Authorize]
+    public async Task<IActionResult> UpdateTemplate(Guid id, [FromForm] CertificateTemplateCreateDto dto, IFormFile? background)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var template = new CertificateTemplate
+        {
+            TemplateName = dto.TemplateName,
+            Description = dto.Description,
+            IsActive = true
+        };
+
+        var fields = dto.Fields.Select(f => new CertTemplateField
+        {
+            FieldName = f.FieldName,
+            PosX = (int)f.X,
+            PosY = (int)f.Y,
+            Style = f.Style
+        });
+
+        try
+        {
+            await _certificateService.UpdateTemplateAsync(id, template, fields, background);
+            return Ok();
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpDelete("templates/{id}")]
+    [Authorize]
+    public async Task<IActionResult> DeleteTemplate(Guid id)
+    {
+        try
+        {
+            await _certificateService.DeleteTemplateAsync(id);
+            return NoContent();
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    // ───────── Preview ─────────
+
+    [HttpPost("templates/preview")]
+    public async Task<IActionResult> Preview([FromBody] CertificatePreviewRequestDto dto)
+    {
+        var fields = dto.Fields.Select(f => new CertTemplateField
+        {
+            FieldName = f.FieldName,
+            PosX = (int)f.X,
+            PosY = (int)f.Y,
+            Style = f.Style
+        });
+
+        try
+        {
+            var bytes = await _certificateService.GeneratePreviewAsync(null, dto.BackgroundBase64, fields);
+            return File(bytes, "image/jpeg");
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    // ───────── Verification ─────────
+
+    [HttpGet("verify/{code}")]
+    public async Task<IActionResult> Verify(string code)
+    {
+        var result = await _certificateService.VerifyCertificateAsync(code);
+        if (result == null) return NotFound(new { message = "Certificate not found or invalid." });
+        return Ok(result);
+    }
+
+    // ───────── Helpers ─────────
+
+    private Guid? GetUserId()
+    {
+        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return Guid.TryParse(claim, out var id) ? id : null;
+    }
+}
