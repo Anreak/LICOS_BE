@@ -1,4 +1,5 @@
 using licos_be.DTOs.Submission;
+using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,11 +12,28 @@ namespace licos_be.Controllers;
 [Authorize]
     public class SubmissionController : ControllerBase
     {
+
+    private readonly ISubmissionRepository _submissionRepository;
     private readonly ISubmissionService _submissionService;
 
-    public SubmissionController(ISubmissionService submissionService)
+    public SubmissionController(ISubmissionService submissionService, ISubmissionRepository submissionRepository)
     {
         _submissionService = submissionService;
+        _submissionRepository = submissionRepository;
+    }
+
+    [HttpGet("competition/{competitionId}")]
+    public async Task<IActionResult> GetSubmissionList(Guid competitionId)
+    {
+        var result = await _submissionRepository.GetSubmissionList(competitionId);
+        return Ok(result);
+    }
+
+    [HttpGet("{submissionId}")]
+    public async Task<IActionResult> GetSubmissionDetail(Guid submissionId)
+    {
+        var result = await _submissionRepository.GetSubmissionDetail(submissionId);
+        return Ok(result);
     }
 
     /// <summary>

@@ -1,0 +1,30 @@
+﻿using licos_be.Interfaces.IRepositories;
+using licos_be.Models;
+using Microsoft.EntityFrameworkCore;
+
+
+namespace licos_be.Repositories
+{
+    public class OfficialScoreRepository : IOfficialScoreRepository
+    {
+        private readonly LicosDbContext _context;
+
+        public OfficialScoreRepository(LicosDbContext context)
+        {
+            _context = context;
+        }
+
+        public async Task<List<OfficialScore>> GetByCompetitionIdAsync(Guid competitionId)
+        {
+            return await _context.OfficialScores
+                .Where(x => x.CompetitionId == competitionId)
+                .ToListAsync();
+        }
+
+        public async Task UpdateRangeAsync(List<OfficialScore> scores)
+        {
+            _context.OfficialScores.UpdateRange(scores);
+            await _context.SaveChangesAsync();
+        }
+    }
+}

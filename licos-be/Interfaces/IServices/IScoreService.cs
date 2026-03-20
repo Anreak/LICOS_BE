@@ -5,6 +5,7 @@ namespace licos_be.Interfaces.IServices
 {
     public interface IScoreService
     {
+        Task<List<CriterionScoreDto>> GetScoreSheet(Guid submissionId, Guid judgeId);
         Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request);
     }
 }

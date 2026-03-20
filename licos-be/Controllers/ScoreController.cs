@@ -18,6 +18,16 @@ namespace licos_be.Controllers
             _scoreService = scoreService;
         }
 
+        [HttpGet("{submissionId}")]
+        public async Task<IActionResult> GetScore(Guid submissionId)
+        {
+            var judgeId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+            var result = await _scoreService.GetScoreSheet(submissionId, judgeId);
+
+            return Ok(result);
+        }
+
 
         [HttpPost("{submissionId}")]
         public async Task<IActionResult> GradeSubmission(
