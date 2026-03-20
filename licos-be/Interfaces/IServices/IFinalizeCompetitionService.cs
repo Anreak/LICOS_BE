@@ -7,6 +7,7 @@
 
         Task<List<object>> GetLeaderboardPreview(Guid competitionId);
 
-
+        Task PublishResultsAsync(Guid competitionId, Guid userId);
+        Task<List<object>> GetPublicLeaderboardAsync(Guid competitionId);
     }
 }

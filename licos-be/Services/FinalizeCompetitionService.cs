@@ -303,7 +303,6 @@ namespace licos_be.Services
             }
         }
 
-
         public async Task<List<object>> GetLeaderboardPreview(Guid competitionId)
         {
             var leaderboard = await _context.OfficialScores
@@ -311,12 +310,138 @@ namespace licos_be.Services
                 .OrderBy(x => x.RankNumber)
                 .Select(x => new
                 {
-                    x.SubmissionId,
-                    x.FinalScore,
                     x.RankNumber,
+                    x.SubmissionId,
+
+                    Name = x.Submission.TeamId != null
+                        ? x.Submission.Team.TeamName
+                        : x.Submission.CreatedByUser.FullName,
+         
+                    //JudgeAvg = x.Submission.JudgeScoreSheets
+                    //    .Where(js => js.IsFinalized)
+                    //    .Select(js => (decimal?)js.NormalizedScore)
+                    //    .Average() ?? 0,
+
+                    x.FinalScore,
                     x.OrganizerNormalizedScore,
                     x.LikeNormalizedScore,
                     x.IsPublished
+                })
+                .ToListAsync();
+
+            return leaderboard.Cast<object>().ToList();
+        }
+
+        public async Task PublishResultsAsync(Guid competitionId, Guid userId)
+        {
+            using var transaction = await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                // 1. GET COMPETITION
+                var competition = await _competitionRepo.GetByIdAsync(competitionId);
+
+                if (competition == null)
+                    throw new Exception("Competition not found");
+
+                if (competition.StatusCode == "RESULTS_PUBLISHED")
+                {
+                    _logger.LogInformation("Competition already published");
+                    return;
+                }
+
+                // 2. CHECK AUTH
+                if (competition.CreatedByUserId != userId)
+                    throw new UnauthorizedAccessException("Access denied");
+
+                // 3. CHECK STATUS (PHẢI FINALIZED)
+                if (competition.StatusCode != CompetitionStatus.Finalized)
+                    throw new Exception("Competition must be finalized before publishing");
+
+                // 4. GET OFFICIAL SCORES
+                var scores = await _context.OfficialScores
+                    .Where(x => x.CompetitionId == competitionId)
+                    .ToListAsync();
+
+                // A2 – NO PARTICIPANTS
+                if (!scores.Any())
+                    throw new Exception("No participants available for ranking");
+
+                // 5. VALIDATE RANKING (safety)
+                if (scores.Any(x => x.RankNumber == null))
+                    throw new Exception("Ranking not calculated");
+
+                // 6. PUBLISH RESULTS
+                foreach (var score in scores)
+                {
+                    score.IsPublished = true;
+                    score.PublishedAt = DateTime.UtcNow;
+                    score.UpdatedAt = DateTime.UtcNow;
+                    score.UpdatedByUserId = userId;
+                }
+
+                // 7. UPDATE COMPETITION
+                competition.PreviousStatusCode = competition.StatusCode;
+                competition.StatusCode = "RESULTS_PUBLISHED";
+
+                competition.ResultsPublishedAt = DateTime.UtcNow;
+                competition.UpdatedAt = DateTime.UtcNow;
+
+                _context.Competitions.Update(competition);
+
+                // 8. SAVE
+                await _context.SaveChangesAsync();
+
+                // 9. SEND NOTIFICATION
+                //await SendResultNotifications(competitionId);
+
+                // 10. COMMIT
+                await transaction.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+
+                _logger.LogError(ex,
+                    "Error while publishing results for competition {CompetitionId}",
+                    competitionId);
+
+                throw;
+            }
+        }
+
+        public async Task<List<object>> GetPublicLeaderboardAsync(Guid competitionId)
+        {
+            var competition = await _context.Competitions
+                .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
+
+            if (competition == null)
+                throw new Exception("Competition not found");
+
+            if (competition.ResultsPublishedAt == null)
+                throw new Exception("Results are not published yet");
+
+            var leaderboard = await _context.OfficialScores
+                .Where(x => x.CompetitionId == competitionId && x.IsPublished)
+                .OrderBy(x => x.RankNumber)
+                .Select(x => new
+                {
+                    x.RankNumber,
+                    x.SubmissionId,
+
+                    Name = x.Submission.TeamId != null
+                        ? x.Submission.Team.TeamName
+                        : x.Submission.CreatedByUser.FullName,
+                 
+                    //JudgeAvg = x.Submission.JudgeScoreSheets
+                    //    .Where(js => js.IsFinalized)
+                    //    .Select(js => (decimal?)js.NormalizedScore)
+                    //    .Average() ?? 0,
+
+                    x.FinalScore,
+                    x.OrganizerNormalizedScore,
+                    x.LikeNormalizedScore,
+                    x.LikeCount
                 })
                 .ToListAsync();
 

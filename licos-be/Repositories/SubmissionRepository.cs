@@ -97,5 +97,11 @@ namespace licos_be.Repositories
                 .Where(x => x.CompetitionId == competitionId)
                 .ToListAsync();
         }
+
+        public async Task<Submission?> GetById(Guid submissionId)
+        {
+            return await _context.Submissions
+                .FirstOrDefaultAsync(s => s.SubmissionId == submissionId);
+        }
     }
 }

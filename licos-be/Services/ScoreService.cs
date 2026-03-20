@@ -18,35 +18,38 @@ namespace licos_be.Services
             _submissionRepository = submissionRepository;
         }
 
-        //public async Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request)
-        //{
-        //    var sheet = new JudgeScoreSheet
-        //    {
-        //        JudgeScoreSheetId = Guid.NewGuid(),
-        //        SubmissionId = submissionId,
-        //        JudgeUserId = judgeId,
-        //        CreatedAt = DateTime.UtcNow,
-        //        UpdatedAt = DateTime.UtcNow
-        //    };
+        public async Task<List<CriterionScoreDto>> GetScoreSheet(Guid submissionId, Guid judgeId)
+        {
+            var submission = await _submissionRepository.GetById(submissionId);
 
-        //    await _scoreRepository.SaveScoreSheet(sheet);
+            if (submission == null)
+                throw new Exception("Submission not found");
 
-        //    var items = request.Scores.Select(s => new JudgeScoreItem
-        //    {
-        //        JudgeScoreItemId = Guid.NewGuid(),
-        //        JudgeScoreSheetId = sheet.JudgeScoreSheetId,
-        //        CriterionId = s.CriterionId,
-        //        RawScore = s.RawScore,
-        //        Comment = s.Comment,
-        //        CreatedAt = DateTime.UtcNow
-        //    }).ToList();
+            var competitionId = submission.CompetitionId;
 
-        //    await _scoreRepository.SaveScoreItems(items);
+            var criteria = await _scoreRepository.GetCriteriaByCompetition(competitionId);
 
-        //    await _submissionRepository.UpdateSubmissionStatus(submissionId, "GRADED");
+            var sheet = await _scoreRepository.GetScoreSheet(submissionId, judgeId);
 
-        //    return "Score saved successfully.";
-        //}
+            var items = sheet != null
+                ? await _scoreRepository.GetScoreItems(sheet.JudgeScoreSheetId)
+                : new List<JudgeScoreItem>();
+
+            return criteria.Select(c =>
+            {
+                var item = items.FirstOrDefault(i => i.CriterionId == c.CriterionId);
+
+                return new CriterionScoreDto
+                {
+                    CriterionId = c.CriterionId,
+                    CriterionName = c.CriterionName,
+                    Description = c.Description,
+                    MaxScore = c.MaxScore,
+                    RawScore = item?.RawScore,
+                    Comment = item?.Comment
+                };
+            }).ToList();
+        }
 
         public async Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request)
         {
