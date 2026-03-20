@@ -24,5 +24,7 @@ public interface ICertificateRepository
     // Prize Awards
     Task<IEnumerable<PrizeAward>> GetPrizeAwardsByCompetitionIdAsync(Guid competitionId);
     
+    Task<bool> TemplateNameExistsAsync(Guid userId, string name, Guid? excludeTemplateId = null);
+
     Task SaveChangesAsync();
 }

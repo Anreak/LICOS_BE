@@ -104,6 +104,14 @@ public class CertificateRepository : ICertificateRepository
             .ToListAsync();
     }
 
+    public async Task<bool> TemplateNameExistsAsync(Guid userId, string name, Guid? excludeTemplateId = null)
+    {
+        return await _context.CertificateTemplates
+            .AnyAsync(t => t.CreatedByUserId == userId && 
+                           t.TemplateName.ToLower() == name.ToLower() && 
+                           (!excludeTemplateId.HasValue || t.CertificateTemplateId != excludeTemplateId.Value));
+    }
+
     public async Task SaveChangesAsync()
     {
         await _context.SaveChangesAsync();

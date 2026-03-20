@@ -44,6 +44,11 @@ public class CertificateService : ICertificateService
             template.BackgroundMediaId = uploadResult.MediaId;
         }
 
+        if (await _repo.TemplateNameExistsAsync(template.CreatedByUserId, template.TemplateName))
+        {
+            throw new Exception($"A template with the name '{template.TemplateName}' already exists.");
+        }
+
         await _repo.AddTemplateAsync(template);
         await _repo.SaveChangesAsync(); // Save to get ID
 
@@ -61,6 +66,11 @@ public class CertificateService : ICertificateService
     {
         var existing = await _repo.GetTemplateByIdAsync(templateId) ?? throw new Exception("Template not found");
         
+        if (await _repo.TemplateNameExistsAsync(existing.CreatedByUserId, template.TemplateName, templateId))
+        {
+            throw new Exception($"A template with the name '{template.TemplateName}' already exists.");
+        }
+
         existing.TemplateName = template.TemplateName;
         existing.Description = template.Description;
         existing.IsActive = template.IsActive;
