@@ -17,22 +17,42 @@ namespace licos_be.Repositories
 
         public async Task<List<SubmissionListDto>> GetSubmissionList(Guid competitionId)
         {
-            return await _context.Submissions
+            var submissions = await _context.Submissions
                 .Where(s => s.CompetitionId == competitionId)
                 .Select(s => new SubmissionListDto
                 {
                     SubmissionId = s.SubmissionId,
-                    Title = s.Title,
-                    OwnerType = s.OwnerTypeCode,
 
-                    OwnerName = s.OwnerTypeCode == "TEAM"
-                        ? s.Team!.TeamName
+                    ParticipationMode = s.Competition.ParticipationModeCode,
+
+                    OwnerName = s.Competition.ParticipationModeCode == "TEAM"
+                        ? s.Team.TeamName
                         : s.CompetitionParticipant!.User.FullName,
 
                     LatestSubmittedAt = s.LatestSubmittedAt,
-                    StatusCode = s.StatusCode
+
+                    StatusCode = s.StatusCode,
+
+                    //Latest Version
+                    LatestVersion = s.SubmissionVersions
+                        .OrderByDescending(v => v.CreatedAt)
+                        .Select(v => v.VersionLabel)
+                        .FirstOrDefault(),
+
+                    // Current Score 
+                    //CurrentScore = s.OfficialScores
+                    //    .Where(x => x.IsPublished)
+                    //    .OrderByDescending(x => x.FinalizedAt)
+                    //    .Select(x => x.FinalScore)
+                    //    .FirstOrDefault()
+                    CurrentScore = s.JudgeScoreSheets
+                        .OrderByDescending(x => x.UpdatedAt)
+                        .Select(x => (decimal?)x.NormalizedScore)
+                        .FirstOrDefault()
                 })
                 .ToListAsync();
+
+            return submissions;
         }
 
         public async Task<SubmissionDetailDto?> GetSubmissionDetail(Guid submissionId)
@@ -69,6 +89,19 @@ namespace licos_be.Repositories
                 submission.StatusCode = status;
                 await _context.SaveChangesAsync();
             }
+        }
+
+        public async Task<List<Submission>> GetByCompetitionIdAsync(Guid competitionId)
+        {
+            return await _context.Submissions
+                .Where(x => x.CompetitionId == competitionId)
+                .ToListAsync();
+        }
+
+        public async Task<Submission?> GetById(Guid submissionId)
+        {
+            return await _context.Submissions
+                .FirstOrDefaultAsync(s => s.SubmissionId == submissionId);
         }
     }
 }

@@ -38,5 +38,18 @@ namespace licos_be.Repositories
                 .Where(x => x.CompetitionId == competitionId && x.IsActive)
                 .ToListAsync();
         }
+
+        public async Task<JudgeScoreSheet?> GetScoreSheet(Guid submissionId, Guid judgeId)
+        {
+            return await _context.JudgeScoreSheets
+                .FirstOrDefaultAsync(x => x.SubmissionId == submissionId && x.JudgeUserId == judgeId);
+        }
+
+        public async Task<List<JudgeScoreItem>> GetScoreItems(Guid sheetId)
+        {
+            return await _context.JudgeScoreItems
+                .Where(x => x.JudgeScoreSheetId == sheetId)
+                .ToListAsync();
+        }
     }
 }

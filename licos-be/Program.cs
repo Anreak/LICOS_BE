@@ -102,18 +102,30 @@ builder.Services.AddScoped<IParticipantRepository, ParticipantRepository>();
 builder.Services.AddScoped<IPrizeRepository, PrizeRepository>();
 builder.Services.AddScoped<IParticipantService, ParticipantService>();
 builder.Services.AddScoped<IPrizeService, PrizeService>();
+
+// Score & Submission
 builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
 builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
-builder.Services.AddScoped<IScoreService, ScoreService>();
 builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
 builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
 
-// ??ng ký các service liên quan ??n notification
+//Finalize
+builder.Services.AddScoped<ICompetitionRepository, CompetitionRepository>();
+builder.Services.AddScoped<IOfficialScoreRepository, OfficialScoreRepository>();
+builder.Services.AddScoped<ISubmissionLikeRepository, SubmissionLikeRepository>();
+
+// Notification
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 //builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<INotificationTemplateService, NotificationTemplateService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+
+// Finalize
+builder.Services.AddScoped<IFinalizeCompetitionService, FinalizeCompetitionService>();
+
+// Score
+builder.Services.AddScoped<IScoreService, ScoreService>();
 
 // Media
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
