@@ -1,4 +1,4 @@
-using licos_be.Configuration;
+ï»¿using licos_be.Configuration;
 using licos_be.Hubs;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
@@ -93,6 +93,7 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IGoogleTokenVerifier, GoogleTokenVerifier>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ISubmissionService, SubmissionService>();
+builder.Services.AddScoped<IAppealCaseService, licos_be.Services.AppealCaseService>();
 
 builder.Services.AddScoped<ITeamRepository, TeamRepository>();
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
@@ -108,7 +109,7 @@ builder.Services.AddScoped<IScoreService, ScoreService>();
 builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
 builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
 
-// ??ng ký các service liên quan ??n notification
+// ??ng kï¿½ cï¿½c service liï¿½n quan ??n notification
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 //builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IEmailService, EmailService>();

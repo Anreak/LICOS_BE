@@ -143,6 +143,77 @@ public class AdminController : ControllerBase
         return Ok(new { message = "Rejected." });
     }
 
+    // GET /api/admin/all-users?page=1&pageSize=10
+    [HttpGet("all-users")]
+    public async Task<IActionResult> AllUsers([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+    {
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+
+        var query = _db.Users.OrderByDescending(u => u.CreatedAt);
+
+        var totalCount = await query.CountAsync();
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        var users = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(u => new
+            {
+                u.UserId,
+                u.Email,
+                u.FullName,
+                u.Status,
+                u.CreatedAt,
+                Roles = u.UserSystemRoleUsers
+                    .Where(ur => ur.IsActive)
+                    .Select(ur => ur.Role.RoleCode)
+                    .ToList()
+            })
+            .ToListAsync();
+
+        return Ok(new { items = users, totalCount, totalPages, currentPage = page, pageSize });
+    }
+
+    // POST /api/admin/users/{id}/set-status
+    [HttpPost("users/{id:guid}/set-status")]
+    public async Task<IActionResult> SetStatus(Guid id, [FromBody] SetStatusDto dto)
+    {
+        var allowed = new[] { "REJECTED", "PROHIBITED", "ACTIVE" };
+        if (dto == null || !allowed.Contains(dto.Status?.ToUpperInvariant()))
+            return BadRequest(new { message = "Status must be 'REJECTED', 'PROHIBITED', or 'ACTIVE'." });
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.UserId == id);
+        if (user == null) return NotFound(new { message = "User not found." });
+
+        var newStatus = dto.Status!.ToUpperInvariant();
+
+        // If target user is ADMIN and new status is not ACTIVE,
+        // ensure at least 1 other ACTIVE admin remains in the system
+        if (newStatus != "ACTIVE")
+        {
+            var isAdmin = await _db.UserSystemRoles
+                .AnyAsync(ur => ur.UserId == id && ur.IsActive && ur.Role.RoleCode == "ADMIN");
+
+            if (isAdmin)
+            {
+                var activeAdminCount = await _db.UserSystemRoles
+                    .CountAsync(ur => ur.IsActive
+                        && ur.Role.RoleCode == "ADMIN"
+                        && ur.User.Status == "ACTIVE");
+
+                if (activeAdminCount <= 1)
+                    return StatusCode(403, new { message = "Cannot change status. At least one ADMIN must remain ACTIVE in the system." });
+            }
+        }
+
+        user.Status = newStatus;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { message = $"Status changed to {user.Status}." });
+    }
+
     // POST /api/admin/import-users  (multipart/form-data)
     [HttpPost("import-users")]
     [Consumes("multipart/form-data")]
