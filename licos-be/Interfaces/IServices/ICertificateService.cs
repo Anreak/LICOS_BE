@@ -10,6 +10,7 @@ public interface ICertificateService
     Task<Guid> CreateTemplateAsync(CertificateTemplate template, IEnumerable<CertTemplateField> fields, IFormFile? backgroundFile);
     Task UpdateTemplateAsync(Guid templateId, CertificateTemplate template, IEnumerable<CertTemplateField> fields, IFormFile? backgroundFile);
     Task DeleteTemplateAsync(Guid templateId);
+    Task<IEnumerable<CertificateTemplate>> GetTemplatesByCreatedUserAsync(Guid userId);
     
     // Preview
     Task<byte[]> GeneratePreviewAsync(Guid? templateId, string? backgroundBase64, IEnumerable<CertTemplateField> fields);

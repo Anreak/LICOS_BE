@@ -309,7 +309,11 @@ public sealed class CompetitionsController(
 
         var mediaItems = await _dbContext.Media
             .AsNoTracking()
-            .Where(x => x.CompetitionId == competitionId)
+            .Where(x => x.CompetitionId == competitionId && (
+                x.Type == MediaTypes.GalleryImage || 
+                x.Type == MediaTypes.GalleryVideo || 
+                x.Type == "image" || 
+                x.Type == "video")) // Include old types for backward compatibility
             .OrderByDescending(x => x.UploadedAt)
             .Select(x => new CompetitionMediaResponse
             {
@@ -1421,6 +1425,145 @@ public sealed class CompetitionsController(
         decimal WeightPct,
         int SortOrder,
         bool IsActive);
+
+    [HttpPost("{competitionId:guid}/test/advance-phase")]
+    [AllowAnonymous]
+    public async Task<ActionResult<CompetitionResponse>> AdvanceToNextPhaseAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        var competition = await _dbContext.Competitions
+            .SingleOrDefaultAsync(x => x.CompetitionId == competitionId, cancellationToken);
+        if (competition is null)
+        {
+            return NotFound();
+        }
+
+        var now = DateTime.UtcNow;
+        var currentPhase = GetCurrentPhase(competition, now);
+        var nextPhase = GetNextPhase(currentPhase);
+
+        if (string.Equals(nextPhase, currentPhase, StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { message = $"Competition is already in the final phase: {currentPhase}" });
+        }
+
+        ApplyCumulativePhaseTransition(competition, nextPhase, now);
+
+        competition.UpdatedAt = now;
+        _dbContext.AuditLogs.Add(BuildAuditLog(
+            actorUserId: competition.CreatedByUserId,
+            actionCode: "TEST_COMPETITION_PHASE_ADVANCED",
+            entityId: competition.CompetitionId,
+            competitionId: competition.CompetitionId,
+            details: new { FromPhase = currentPhase, ToPhase = nextPhase }));
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to advance competition phase.");
+        }
+
+        return Ok(MapCompetition(competition));
+    }
+
+    private static string GetCurrentPhase(Competition c, DateTime now)
+    {
+        if (string.Equals(c.StatusCode, StatusDraft, StringComparison.OrdinalIgnoreCase)) return "DRAFT";
+        if (string.Equals(c.StatusCode, StatusPendingMentorReview, StringComparison.OrdinalIgnoreCase)) return "PENDING_REVIEW";
+        if (string.Equals(c.StatusCode, StatusClosed, StringComparison.OrdinalIgnoreCase)) return "CLOSED";
+        if (string.Equals(c.StatusCode, StatusCancelled, StringComparison.OrdinalIgnoreCase)) return "CANCELLED";
+        if (string.Equals(c.StatusCode, StatusAwarding, StringComparison.OrdinalIgnoreCase)) return "AWARDING";
+        if (string.Equals(c.StatusCode, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)) return "APPEAL_OPEN";
+        if (string.Equals(c.StatusCode, StatusResultsPublished, StringComparison.OrdinalIgnoreCase)) return "RESULTS";
+
+        if (now < c.RegistrationOpenAt) return "UPCOMING";
+        if (now < c.RegistrationCloseAt) return "REG_OPEN";
+        if (now < c.SubmissionCloseAt) return "SUB_OPEN";
+        if (c.VotingCloseAt.HasValue && now < c.VotingCloseAt.Value) return "VOTING_OPEN";
+
+        return "VOTING_OPEN";
+    }
+
+    private static string GetNextPhase(string current) => current switch
+    {
+        "DRAFT" => "PENDING_REVIEW",
+        "PENDING_REVIEW" => "UPCOMING",
+        "UPCOMING" => "REG_OPEN",
+        "REG_OPEN" => "SUB_OPEN",
+        "SUB_OPEN" => "VOTING_OPEN",
+        "VOTING_OPEN" => "RESULTS",
+        "RESULTS" => "APPEAL_OPEN",
+        "APPEAL_OPEN" => "AWARDING",
+        "AWARDING" => "CLOSED",
+        _ => current
+    };
+
+    private static void ApplyCumulativePhaseTransition(Competition c, string target, DateTime now)
+    {
+        switch (target)
+        {
+            case "PENDING_REVIEW":
+                c.StatusCode = StatusPendingMentorReview;
+                break;
+            case "UPCOMING":
+                c.StatusCode = CompetitionStatusCode.Open;
+                c.RegistrationOpenAt = now.AddDays(1);
+                c.RegistrationCloseAt = now.AddDays(2);
+                c.SubmissionOpenAt = now.AddDays(2);
+                c.SubmissionCloseAt = now.AddDays(4);
+                break;
+            case "REG_OPEN":
+                c.StatusCode = CompetitionStatusCode.Open;
+                c.RegistrationOpenAt = now.AddHours(-1);
+                c.RegistrationCloseAt = now.AddDays(1);
+                c.SubmissionOpenAt = now.AddDays(1);
+                c.SubmissionCloseAt = now.AddDays(3);
+                break;
+            case "SUB_OPEN":
+                c.StatusCode = CompetitionStatusCode.Open;
+                c.RegistrationOpenAt = now.AddDays(-2);
+                c.RegistrationCloseAt = now.AddMinutes(-5);
+                c.SubmissionOpenAt = now.AddMinutes(-5);
+                c.SubmissionCloseAt = now.AddDays(1);
+                break;
+            case "VOTING_OPEN":
+                c.StatusCode = CompetitionStatusCode.Open;
+                c.RegistrationOpenAt = now.AddDays(-3);
+                c.RegistrationCloseAt = now.AddDays(-2);
+                c.SubmissionOpenAt = now.AddDays(-2);
+                c.SubmissionCloseAt = now.AddMinutes(-5);
+                c.VotingOpenAt = now.AddMinutes(-5);
+                c.VotingCloseAt = now.AddDays(1);
+                break;
+            case "RESULTS":
+                c.StatusCode = StatusResultsPublished;
+                c.RegistrationCloseAt = now.AddDays(-4);
+                c.SubmissionCloseAt = now.AddDays(-3);
+                c.VotingCloseAt = now.AddMinutes(-5);
+                c.ResultsPublishedAt = now.AddMinutes(-5);
+                break;
+            case "APPEAL_OPEN":
+                c.StatusCode = StatusAppealOpen;
+                c.VotingCloseAt = now.AddDays(-2);
+                c.ResultsPublishedAt = now.AddDays(-1);
+                c.AppealCloseAt = now.AddDays(1);
+                break;
+            case "AWARDING":
+                c.StatusCode = StatusAwarding;
+                c.AppealCloseAt = now.AddMinutes(-5);
+                c.AwardedAt = now.AddMinutes(-5);
+                break;
+            case "CLOSED":
+                c.StatusCode = StatusClosed;
+                c.AwardedAt = now.AddMinutes(-5);
+                c.ClosedAt = now.AddMinutes(-5);
+                break;
+        }
+    }
 }
 
 public sealed class CompetitionUpsertRequest

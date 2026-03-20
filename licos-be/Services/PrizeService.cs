@@ -2,16 +2,19 @@ using licos_be.DTOs;
 using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
+using Microsoft.Extensions.Logging;
 
 namespace licos_be.Services;
 
 public class PrizeService : IPrizeService
 {
     private readonly IPrizeRepository _prizeRepo;
+    private readonly ILogger<PrizeService> _logger;
 
-    public PrizeService(IPrizeRepository prizeRepo)
+    public PrizeService(IPrizeRepository prizeRepo, ILogger<PrizeService> logger)
     {
         _prizeRepo = prizeRepo;
+        _logger = logger;
     }
 
     public async Task<IEnumerable<PrizeDto>> GetPrizesForCompetitionAsync(Guid competitionId)
@@ -62,31 +65,39 @@ public class PrizeService : IPrizeService
             }
         }
 
-        var prize = new Prize
+        try
         {
-            PrizeId = Guid.NewGuid(),
-            CompetitionId = dto.CompetitionId,
-            PrizeName = dto.PrizeName,
-            PrizeDescription = dto.PrizeDescription,
-            MonetaryValue = dto.MonetaryValue,
-            CertificateTemplateId = dto.CertificateTemplateId,
-            RankFrom = dto.RankFrom,
-            RankTo = dto.RankTo,
-            CreatedAt = DateTime.UtcNow,
-            Rewards = dto.Rewards.Select(r => new PrizeReward
+            var prize = new Prize
             {
-                PrizeRewardId = Guid.NewGuid(),
-                RewardName = r.RewardName,
-                Description = r.Description,
-                Quantity = 1,
-                ImageId = r.ImageId
-            }).ToList()
-        };
+                PrizeId = Guid.NewGuid(),
+                CompetitionId = dto.CompetitionId,
+                PrizeName = dto.PrizeName,
+                PrizeDescription = dto.PrizeDescription,
+                MonetaryValue = dto.MonetaryValue,
+                CertificateTemplateId = dto.CertificateTemplateId,
+                RankFrom = dto.RankFrom,
+                RankTo = dto.RankTo,
+                CreatedAt = DateTime.UtcNow,
+                Rewards = dto.Rewards.Select((r, index) => new PrizeReward
+                {
+                    PrizeRewardId = Guid.NewGuid(),
+                    RewardName = string.IsNullOrWhiteSpace(r.RewardName) ? $"Reward {index + 1}" : r.RewardName,
+                    Description = r.Description,
+                    Quantity = 1,
+                    ImageId = r.ImageId
+                }).ToList()
+            };
 
-        await _prizeRepo.AddPrizeAsync(prize);
-        await _prizeRepo.SaveChangesAsync();
+            await _prizeRepo.AddPrizeAsync(prize);
+            await _prizeRepo.SaveChangesAsync();
 
-        return new BaseResponse<PrizeDto> { Success = true, Message = "?? th?m ph?n th??ng m?i th?nh c?ng." };
+            return new BaseResponse<PrizeDto> { Success = true, Message = "Đã thêm phần thưởng mới thành công." };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error adding prize for competition {CompetitionId}", dto.CompetitionId);
+            return new BaseResponse<PrizeDto> { Success = false, Message = $"Lỗi khi thêm phần thưởng: {ex.Message}" };
+        }
     }
 
     public async Task<BaseResponse<PrizeDto>> UpdatePrizeAsync(Guid prizeId, UpdatePrizeDto dto)
@@ -115,23 +126,30 @@ public class PrizeService : IPrizeService
         prize.RankTo = dto.RankTo;
 
         prize.Rewards.Clear();
-        foreach (var r in dto.Rewards)
+        for (int i = 0; i < dto.Rewards.Count; i++)
         {
+            var r = dto.Rewards[i];
             prize.Rewards.Add(new PrizeReward
             {
-                PrizeRewardId = Guid.NewGuid(),
                 PrizeId = prize.PrizeId,
-                RewardName = r.RewardName,
+                RewardName = string.IsNullOrWhiteSpace(r.RewardName) ? $"Reward {i + 1}" : r.RewardName,
                 Description = r.Description,
                 Quantity = 1,
                 ImageId = r.ImageId
             });
         }
 
-        await _prizeRepo.UpdatePrizeAsync(prize);
-        await _prizeRepo.SaveChangesAsync();
+        try
+        {
+            await _prizeRepo.SaveChangesAsync();
 
-        return new BaseResponse<PrizeDto> { Success = true, Message = "C?p nh?t th?ng tin ph?n th??ng th?nh c?ng." };
+            return new BaseResponse<PrizeDto> { Success = true, Message = "Cập nhật thông tin phần thưởng thành công." };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating prize {PrizeId}", prizeId);
+            return new BaseResponse<PrizeDto> { Success = false, Message = $"Lỗi khi cập nhật phần thưởng: {ex.Message}" };
+        }
     }
 
     public async Task<BaseResponse<bool>> DeletePrizeAsync(Guid prizeId)
@@ -140,9 +158,17 @@ public class PrizeService : IPrizeService
         if (prize == null)
             return new BaseResponse<bool> { Success = false, Message = "Kh?ng t?m th?y ph?n th??ng." };
 
-        await _prizeRepo.RemovePrizeAsync(prize);
-        await _prizeRepo.SaveChangesAsync();
+        try
+        {
+            await _prizeRepo.RemovePrizeAsync(prize);
+            await _prizeRepo.SaveChangesAsync();
 
-        return new BaseResponse<bool> { Success = true, Message = "?? x?a ph?n th??ng kh?i danh s?ch." };
+            return new BaseResponse<bool> { Success = true, Message = "Đã xóa phần thưởng khỏi danh sách." };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting prize {PrizeId}", prizeId);
+            return new BaseResponse<bool> { Success = false, Message = $"Lỗi khi xóa phần thưởng: {ex.Message}" };
+        }
     }
 }

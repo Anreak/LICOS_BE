@@ -43,6 +43,12 @@ public class PrizeRepository : IPrizeRepository
         await Task.CompletedTask;
     }
 
+    public async Task AttachPrizeAsync(Prize prize)
+    {
+        _context.Prizes.Attach(prize);
+        await Task.CompletedTask;
+    }
+
     public async Task RemovePrizeAsync(Prize prize)
     {
         _context.Prizes.Remove(prize);

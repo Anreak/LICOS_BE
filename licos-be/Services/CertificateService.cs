@@ -90,6 +90,11 @@ public class CertificateService : ICertificateService
         await _repo.SaveChangesAsync();
     }
 
+    public async Task<IEnumerable<CertificateTemplate>> GetTemplatesByCreatedUserAsync(Guid userId)
+    {
+        return await _repo.GetTemplatesByCreatedUserAsync(userId);
+    }
+
     public async Task<byte[]> GeneratePreviewAsync(Guid? templateId, string? backgroundBase64, IEnumerable<CertTemplateField> fields)
     {
         Image bgImage;
@@ -168,7 +173,7 @@ public class CertificateService : ICertificateService
             ms.Position = 0;
 
             var fileName = $"cert_{certCode}.jpg";
-            var uploadResult = await _mediaService.UploadImageStreamAsync(competitionId, ms, fileName);
+            var uploadResult = await _mediaService.UploadImageStreamAsync(competitionId, ms, fileName, MediaTypes.CertificateImage);
 
             var issuedCert = new IssuedCertificate
             {

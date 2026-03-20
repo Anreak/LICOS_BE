@@ -8,6 +8,7 @@ public interface IPrizeRepository
     Task<Prize?> GetPrizeByIdAsync(Guid prizeId);
     Task AddPrizeAsync(Prize prize);
     Task UpdatePrizeAsync(Prize prize);
+    Task AttachPrizeAsync(Prize prize);
     Task RemovePrizeAsync(Prize prize);
     Task SaveChangesAsync();
 }

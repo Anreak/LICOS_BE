@@ -8,7 +8,7 @@ using System.Security.Claims;
 namespace licos_be.Controllers;
 
 [ApiController]
-[Route("api/v1/certificates")]
+[Route("api/certificates")]
 public class CertificateController : ControllerBase
 {
     private readonly ICertificateService _certificateService;
@@ -19,6 +19,26 @@ public class CertificateController : ControllerBase
     }
 
     // ───────── Templates (CRUD) ─────────
+    [HttpGet("templates")]
+    [Authorize]
+    public async Task<IActionResult> GetTemplates()
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var templates = await _certificateService.GetTemplatesByCreatedUserAsync(userId.Value);
+        
+        // Map to include media URL if needed, or just return templates
+        // For Index page, we want the BG image URL
+        var dtos = templates.Select(t => new {
+            t.CertificateTemplateId,
+            t.TemplateName,
+            t.Description,
+            BackgroundImageUrl = t.BackgroundMedia?.Url // Assuming Url is the correct property
+        });
+
+        return Ok(dtos);
+    }
 
     [HttpPost("templates")]
     [Authorize]

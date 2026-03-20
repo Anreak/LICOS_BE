@@ -1,3 +1,4 @@
+using licos_be.Constants;
 using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
 using licos_be.Configuration;
@@ -91,7 +92,7 @@ public class MediaService : IMediaService
     }
 
 
-    public async Task<CompetitionMediaUploadResultDto> UploadCompetitionMediaAsync(Guid competitionId, IFormFile file)
+    public async Task<CompetitionMediaUploadResultDto> UploadCompetitionMediaAsync(Guid competitionId, IFormFile file, string? type = null)
     {
         // Verify competition exists
         var competition = await _dbContext.Competitions.FindAsync(competitionId);
@@ -108,7 +109,7 @@ public class MediaService : IMediaService
         {
             CompetitionId = competitionId,
             Url = cloudinaryResult.Url,
-            Type = "image",
+            Type = type ?? MediaTypes.GalleryImage,
             CloudinaryPublicId = cloudinaryResult.PublicId,
             UploadedAt = DateTime.Now
         };
@@ -126,7 +127,7 @@ public class MediaService : IMediaService
         };
     }
 
-    public async Task<CompetitionMediaUploadResultDto> UploadImageStreamAsync(Guid competitionId, Stream stream, string fileName)
+    public async Task<CompetitionMediaUploadResultDto> UploadImageStreamAsync(Guid competitionId, Stream stream, string fileName, string? type = null)
     {
         var uploadParams = new ImageUploadParams
         {
@@ -144,7 +145,7 @@ public class MediaService : IMediaService
         {
             CompetitionId = competitionId,
             Url = uploadResult.SecureUrl.AbsoluteUri,
-            Type = "image",
+            Type = type ?? MediaTypes.GalleryImage,
             CloudinaryPublicId = uploadResult.PublicId,
             UploadedAt = DateTime.Now
         };
@@ -160,7 +161,7 @@ public class MediaService : IMediaService
     }
 
 
-    public async Task<IEnumerable<CompetitionMediaUploadResultDto>> UploadCompetitionMediaBatchAsync(Guid competitionId, IEnumerable<IFormFile> files)
+    public async Task<IEnumerable<CompetitionMediaUploadResultDto>> UploadCompetitionMediaBatchAsync(Guid competitionId, IEnumerable<IFormFile> files, string? type = null)
     {
         if (files == null)
         {
@@ -198,7 +199,7 @@ public class MediaService : IMediaService
                 {
                     CompetitionId = competitionId,
                     Url = cloudinaryResult.Url,
-                    Type = "image",
+                    Type = type ?? MediaTypes.GalleryImage,
                     CloudinaryPublicId = cloudinaryResult.PublicId,
                     UploadedAt = DateTime.Now
                 }, file.FileName));
@@ -249,7 +250,7 @@ public class MediaService : IMediaService
         {
             CompetitionId = competitionId,
             Url = youtubeUrl,
-            Type = "video", // video marker
+            Type = MediaTypes.GalleryVideo,
             UploadedAt = DateTime.Now
         };
 
@@ -295,7 +296,7 @@ public class MediaService : IMediaService
             {
                 CompetitionId = competitionId,
                 Url = url,
-                Type = "video", // video marker
+                Type = MediaTypes.GalleryVideo,
                 UploadedAt = DateTime.Now
             });
         }
@@ -319,7 +320,11 @@ public class MediaService : IMediaService
     public async Task<IEnumerable<CompetitionMediaUploadResultDto>> GetCompetitionMediaAsync(Guid competitionId)
     {
         var mediaList = await _dbContext.Media
-            .Where(m => m.CompetitionId == competitionId)
+            .Where(m => m.CompetitionId == competitionId && (
+                m.Type == MediaTypes.GalleryImage || 
+                m.Type == MediaTypes.GalleryVideo || 
+                m.Type == "image" || 
+                m.Type == "video")) // Include old types for backward compatibility
             .OrderByDescending(m => m.UploadedAt)
             .ToListAsync();
 
@@ -343,7 +348,8 @@ public class MediaService : IMediaService
         }
 
         // If it's an image and has Cloudinary ID, delete from Cloudinary
-        if (media.Type == "image" && !string.IsNullOrEmpty(media.CloudinaryPublicId))
+        if ((media.Type == MediaTypes.GalleryImage || media.Type == MediaTypes.RewardImage || media.Type == MediaTypes.CertificateImage || media.Type == "image") 
+            && !string.IsNullOrEmpty(media.CloudinaryPublicId))
         {
             var deletionParams = new DeletionParams(media.CloudinaryPublicId);
             var deletionResult = await _cloudinary.DestroyAsync(deletionParams);
@@ -379,7 +385,8 @@ public class MediaService : IMediaService
         var cloudinaryDeletionTasks = new List<Task>();
         foreach (var media in mediaList)
         {
-            if (media.Type == "image" && !string.IsNullOrEmpty(media.CloudinaryPublicId))
+            if ((media.Type == MediaTypes.GalleryImage || media.Type == MediaTypes.RewardImage || media.Type == MediaTypes.CertificateImage || media.Type == "image") 
+                && !string.IsNullOrEmpty(media.CloudinaryPublicId))
             {
                 cloudinaryDeletionTasks.Add(Task.Run(async () =>
                 {
@@ -407,7 +414,7 @@ public class MediaService : IMediaService
     {
         if (string.IsNullOrEmpty(url)) return string.Empty;
 
-        if (type == "image")
+        if (type == MediaTypes.GalleryImage || type == MediaTypes.RewardImage || type == MediaTypes.CertificateImage || type == "image")
         {
             // Inject Cloudinary transformation parameters (e.g., `c_thumb,w_400,h_400`) into the existing `Url`.
             // Example Url: https://res.cloudinary.com/cloud_name/image/upload/v123456789/public_id.jpg
@@ -420,7 +427,7 @@ public class MediaService : IMediaService
             }
             return url;
         }
-        else if (type == "video")
+        else if (type == MediaTypes.GalleryVideo || type == "video")
         {
             // Extract the YouTube video ID from the `Url`
             string videoId = string.Empty;
