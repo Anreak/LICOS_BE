@@ -143,7 +143,6 @@ CREATE TABLE [competition].[Competitions] (
     [CompetitionId] uniqueidentifier NOT NULL DEFAULT ((newsequentialid())),
     [CompetitionCode] varchar(40) NOT NULL,
     [Title] nvarchar(200) NOT NULL,
-    [Slug] nvarchar(200) NOT NULL,
     [Summary] nvarchar(1000) NULL,
     [Description] nvarchar(max) NULL,
     [RulesText] nvarchar(max) NULL,
@@ -621,8 +620,6 @@ CREATE INDEX [IX_Competitions_StatusCode] ON [competition].[Competitions] ([Stat
 CREATE INDEX [IX_Competitions_UpdatedByUserId] ON [competition].[Competitions] ([UpdatedByUserId]);
 
 CREATE UNIQUE INDEX [UQ_Competitions_CompetitionCode] ON [competition].[Competitions] ([CompetitionCode]);
-
-CREATE UNIQUE INDEX [UQ_Competitions_Slug] ON [competition].[Competitions] ([Slug]);
 
 CREATE INDEX [IX_ConversationParticipants_UserId] ON [messaging].[ConversationParticipants] ([UserId]);
 

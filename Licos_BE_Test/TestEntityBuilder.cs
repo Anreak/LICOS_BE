@@ -33,7 +33,6 @@ namespace Licos_BE_Test
                 CompetitionId = compId,
                 Title = title,
                 CompetitionCode = Guid.NewGuid().ToString("N")[..8].ToUpper(),
-                Slug = title.ToLower().Replace(" ", "-"),
                 CreatedByUserId = Guid.Empty,
                 StatusCode = CompetitionStatusCode.Open,
                 ParticipationModeCode = teamOnly ? ParticipationMode.Team : ParticipationMode.Any,

@@ -44,7 +44,6 @@ public sealed class CompetitionsController(
             CompetitionId = competition.CompetitionId,
             CompetitionCode = competition.CompetitionCode,
             Title = competition.Title,
-            Slug = competition.Slug,
             Summary = competition.Summary,
             Description = competition.Description,
             RulesText = competition.RulesText,
@@ -163,7 +162,6 @@ public sealed class CompetitionsController(
                 CompetitionId = x.CompetitionId,
                 CompetitionCode = x.CompetitionCode,
                 Title = x.Title,
-                Slug = x.Slug,
                 Summary = x.Summary,
                 StatusCode = x.StatusCode,
                 ParticipationModeCode = x.ParticipationModeCode,
@@ -244,7 +242,6 @@ public sealed class CompetitionsController(
                 CompetitionId = x.CompetitionId,
                 CompetitionCode = x.CompetitionCode,
                 Title = x.Title,
-                Slug = x.Slug,
                 Summary = x.Summary,
                 Description = x.Description,
                 RulesText = x.RulesText,
@@ -550,7 +547,6 @@ public sealed class CompetitionsController(
             CompetitionId = Guid.NewGuid(),
             CompetitionCode = normalized.CompetitionCode,
             Title = normalized.Title,
-            Slug = normalized.Slug,
             Summary = normalized.Summary,
             Description = normalized.Description,
             RulesText = normalized.RulesText,
@@ -642,7 +638,6 @@ public sealed class CompetitionsController(
 
         competition.CompetitionCode = normalized.CompetitionCode;
         competition.Title = normalized.Title;
-        competition.Slug = normalized.Slug;
         competition.Summary = normalized.Summary;
         competition.Description = normalized.Description;
         competition.RulesText = normalized.RulesText;
@@ -963,7 +958,7 @@ public sealed class CompetitionsController(
                     return Conflict("CriterionCode must be unique within the competition.");
                 }
 
-                return Conflict("CompetitionCode or Slug already exists.");
+                return Conflict("CompetitionCode already exists.");
             }
 
             if (sqlException.Number is >= 50010 and <= 50099)
@@ -996,7 +991,6 @@ public sealed class CompetitionsController(
 
         var competitionCode = NullIfWhiteSpace(request.CompetitionCode)?.ToUpperInvariant();
         var title = NullIfWhiteSpace(request.Title);
-        var slug = NullIfWhiteSpace(request.Slug)?.ToLowerInvariant();
         var participationModeCode = NullIfWhiteSpace(request.ParticipationModeCode)?.ToUpperInvariant();
         var evaluationModeCode = NullIfWhiteSpace(request.EvaluationModeCode)?.ToUpperInvariant();
 
@@ -1019,17 +1013,6 @@ public sealed class CompetitionsController(
         if (title.Length > 200)
         {
             validationError = "Title must be 200 characters or fewer.";
-            return false;
-        }
-
-        if (slug is null)
-        {
-            validationError = "Slug is required.";
-            return false;
-        }
-        if (slug.Length > 200)
-        {
-            validationError = "Slug must be 200 characters or fewer.";
             return false;
         }
 
@@ -1136,7 +1119,6 @@ public sealed class CompetitionsController(
         normalized = new NormalizedCompetitionRequest(
             CompetitionCode: competitionCode,
             Title: title,
-            Slug: slug,
             Summary: summary,
             Description: NullIfWhiteSpace(request.Description),
             RulesText: NullIfWhiteSpace(request.RulesText),
@@ -1277,7 +1259,6 @@ public sealed class CompetitionsController(
             CompetitionId = competition.CompetitionId,
             CompetitionCode = competition.CompetitionCode,
             Title = competition.Title,
-            Slug = competition.Slug,
             Summary = competition.Summary,
             Description = competition.Description,
             RulesText = competition.RulesText,
@@ -1396,7 +1377,6 @@ public sealed class CompetitionsController(
     private sealed record NormalizedCompetitionRequest(
         string CompetitionCode,
         string Title,
-        string Slug,
         string? Summary,
         string? Description,
         string? RulesText,
@@ -1428,8 +1408,6 @@ public sealed class CompetitionUpsertRequest
     public required string CompetitionCode { get; init; }
 
     public required string Title { get; init; }
-
-    public required string Slug { get; init; }
 
     public string? Summary { get; init; }
 
@@ -1501,8 +1479,6 @@ public sealed class CompetitionResponse
     public required string CompetitionCode { get; init; }
 
     public required string Title { get; init; }
-
-    public required string Slug { get; init; }
 
     public string? Summary { get; init; }
 
@@ -1595,8 +1571,6 @@ public sealed class AuthCompetitionSummaryResponse
 
     public required string Title { get; init; }
 
-    public required string Slug { get; init; }
-
     public string? Summary { get; init; }
 
     public required string StatusCode { get; init; }
@@ -1625,8 +1599,6 @@ public sealed class AuthCompetitionDetailResponse
     public required string CompetitionCode { get; init; }
 
     public required string Title { get; init; }
-
-    public required string Slug { get; init; }
 
     public string? Summary { get; init; }
 

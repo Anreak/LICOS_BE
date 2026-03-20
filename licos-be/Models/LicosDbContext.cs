@@ -777,10 +777,6 @@ public partial class LicosDbContext : DbContext
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_PrizeAwards_Prize");
 
-            entity.HasOne(d => d.PrizeReward).WithMany()
-                .HasForeignKey(d => d.PrizeRewardId)
-                .HasConstraintName("FK_PrizeAwards_PrizeReward");
-
             entity.HasOne(d => d.User).WithMany(p => p.PrizeAwardUsers)
                 .HasForeignKey(d => d.UserId)
                 .HasConstraintName("FK_PrizeAwards_User");
