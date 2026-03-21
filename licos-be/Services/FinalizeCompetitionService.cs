@@ -31,6 +31,8 @@ namespace licos_be.Services
 
             var submissions = await _context.Submissions
                 .Where(x => x.CompetitionId == competitionId)
+                .Include(x => x.Team)
+                .Include(x => x.CompetitionParticipant)
                 .ToListAsync();
 
             var totalSubmissions = submissions.Count;
@@ -65,9 +67,21 @@ namespace licos_be.Services
                 var judgeScore = judgeScoreLookup.GetValueOrDefault(s.SubmissionId, 0);
                 var like = likeDict.GetValueOrDefault(s.SubmissionId, 0);
 
+                string displayName;
+
+                if (competition.ParticipationModeCode == "TEAM")
+                {
+                    displayName = s.Team != null ? s.Team.TeamName : "N/A";
+                }
+                else
+                {
+                    displayName = s.CompetitionParticipant?.User?.FullName ?? "N/A";
+                }
+
                 return new
                 {
                     s.SubmissionId,
+                    DisplayName = displayName,
                     JudgeScore = judgeScore,
                     LikeCount = like
                 };
@@ -81,7 +95,8 @@ namespace licos_be.Services
                     competition.StatusCode,
                     competition.VotingCloseAt,
                     competition.OrganizerWeightPct,
-                    competition.LikeWeightPct
+                    competition.LikeWeightPct,
+                    competition.ParticipationModeCode
                 },
                 Summary = new
                 {
