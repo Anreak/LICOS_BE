@@ -21,3 +21,11 @@ public class CertificatePreviewRequestDto
     public string? BackgroundBase64 { get; set; }
     public List<CertificateFieldDto> Fields { get; set; } = new();
 }
+
+public class CertificateTemplateDetailDto
+{
+    public Guid CertificateTemplateId { get; set; }
+    public string TemplateName { get; set; } = null!;
+    public string? BackgroundImageUrl { get; set; }
+    public List<CertificateFieldDto> Fields { get; set; } = new();
+}

@@ -82,7 +82,23 @@ public class CertificateController : ControllerBase
     {
         var template = await _certificateService.GetTemplateAsync(id);
         if (template == null) return NotFound();
-        return Ok(template);
+
+        var dto = new CertificateTemplateDetailDto
+        {
+            CertificateTemplateId = template.CertificateTemplateId,
+            TemplateName = template.TemplateName,
+            BackgroundImageUrl = template.BackgroundMedia?.Url,
+            Fields = template.CertTemplateFields.Select(f => new CertificateFieldDto
+            {
+                FieldName = f.FieldName ?? "",
+                X = f.PosX ?? 0,
+                Y = f.PosY ?? 0,
+                Width = 0, // Not stored in model yet, but part of DTO
+                Style = f.Style ?? "{}"
+            }).ToList()
+        };
+
+        return Ok(dto);
     }
 
     [HttpPut("templates/{id}")]
