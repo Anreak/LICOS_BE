@@ -10,16 +10,16 @@ namespace licos_be.Services
     public class FinalizeCompetitionService : IFinalizeCompetitionService
     {
         private readonly LicosDbContext _context;
-        private readonly ICompetitionRepository _competitionRepo;
+        private readonly IFinalizeRepository _finalizeRepository;
         private readonly ILogger<FinalizeCompetitionService> _logger;
 
         public FinalizeCompetitionService(
             LicosDbContext context,
-            ICompetitionRepository competitionRepo,
+            IFinalizeRepository finalizeRepository,
             ILogger<FinalizeCompetitionService> logger)
         {
             _context = context;
-            _competitionRepo = competitionRepo;
+            _finalizeRepository = finalizeRepository;
             _logger = logger;
         }
 
@@ -123,7 +123,7 @@ namespace licos_be.Services
             try
             {
                 // 1. GET COMPETITION
-                var competition = await _competitionRepo.GetByIdAsync(competitionId);
+                var competition = await _finalizeRepository.GetByIdAsync(competitionId);
 
                 if (competition == null)
                     throw new Exception("Competition not found");
@@ -342,7 +342,7 @@ namespace licos_be.Services
             try
             {
                 // 1. GET COMPETITION
-                var competition = await _competitionRepo.GetByIdAsync(competitionId);
+                var competition = await _finalizeRepository.GetByIdAsync(competitionId);
 
                 if (competition == null)
                     throw new Exception("Competition not found");

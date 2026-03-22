@@ -113,7 +113,7 @@ builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
 builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
 
 //Finalize
-builder.Services.AddScoped<ICompetitionRepository, CompetitionRepository>();
+builder.Services.AddScoped<IFinalizeRepository, FinalizeRepository>();
 builder.Services.AddScoped<IOfficialScoreRepository, OfficialScoreRepository>();
 builder.Services.AddScoped<ISubmissionLikeRepository, SubmissionLikeRepository>();
 
