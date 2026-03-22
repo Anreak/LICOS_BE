@@ -2,6 +2,7 @@
 using licos_be.Interfaces.IServices;
 using licos_be.Constants;
 using licos_be.Models;
+using licos_be.DTOs.Leaderboard;
 using Microsoft.EntityFrameworkCore;
 
 namespace licos_be.Services
@@ -305,15 +306,15 @@ namespace licos_be.Services
             }
         }
 
-        public async Task<List<object>> GetLeaderboardPreview(Guid competitionId)
+        public async Task<List<LeaderboardDto>> GetLeaderboardPreview(Guid competitionId)
         {
             var leaderboard = await _context.OfficialScores
                 .Where(x => x.CompetitionId == competitionId)
                 .OrderBy(x => x.RankNumber)
-                .Select(x => new
+                .Select(x => new LeaderboardDto
                 {
-                    x.RankNumber,
-                    x.SubmissionId,
+                    RankNumber = x.RankNumber,
+                    SubmissionId = x.SubmissionId,
 
                     Name = x.Submission.TeamId != null
                         ? x.Submission.Team.TeamName
@@ -324,14 +325,14 @@ namespace licos_be.Services
                     //    .Select(js => (decimal?)js.NormalizedScore)
                     //    .Average() ?? 0,
 
-                    x.FinalScore,
-                    x.OrganizerNormalizedScore,
-                    x.LikeNormalizedScore,
-                    x.IsPublished
+                    FinalScore = x.FinalScore,
+                    OrganizerNormalizedScore = x.OrganizerNormalizedScore,
+                    LikeNormalizedScore = x.LikeNormalizedScore,
+                    IsPublished = x.IsPublished
                 })
                 .ToListAsync();
 
-            return leaderboard.Cast<object>().ToList();
+            return leaderboard;
         }
 
         public async Task PublishResultsAsync(Guid competitionId, Guid userId)
@@ -412,7 +413,7 @@ namespace licos_be.Services
             }
         }
 
-        public async Task<List<object>> GetPublicLeaderboardAsync(Guid competitionId)
+        public async Task<List<OfficialLeaderboardDto>> GetPublicLeaderboardAsync(Guid competitionId)
         {
             var competition = await _context.Competitions
                 .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
@@ -421,33 +422,28 @@ namespace licos_be.Services
                 throw new Exception("Competition not found");
 
             if (competition.ResultsPublishedAt == null)
-                throw new Exception("Results are not published yet");
+                return new List<OfficialLeaderboardDto>();
 
             var leaderboard = await _context.OfficialScores
                 .Where(x => x.CompetitionId == competitionId && x.IsPublished)
                 .OrderBy(x => x.RankNumber)
-                .Select(x => new
+                .Select(x => new OfficialLeaderboardDto
                 {
-                    x.RankNumber,
-                    x.SubmissionId,
+                    RankNumber = x.RankNumber,
+                    SubmissionId = x.SubmissionId,
 
                     Name = x.Submission.TeamId != null
                         ? x.Submission.Team.TeamName
-                        : x.Submission.CreatedByUser.FullName,
-                 
-                    //JudgeAvg = x.Submission.JudgeScoreSheets
-                    //    .Where(js => js.IsFinalized)
-                    //    .Select(js => (decimal?)js.NormalizedScore)
-                    //    .Average() ?? 0,
+                        : x.Submission.CreatedByUser.FullName,                               
 
-                    x.FinalScore,
-                    x.OrganizerNormalizedScore,
-                    x.LikeNormalizedScore,
-                    x.LikeCount
+                    FinalScore = x.FinalScore,
+                    OrganizerNormalizedScore = x.OrganizerNormalizedScore,
+                    LikeNormalizedScore = x.LikeNormalizedScore,
+                    LikeCount = x.LikeCount
                 })
                 .ToListAsync();
 
-            return leaderboard.Cast<object>().ToList();
+            return leaderboard;
         }
 
        

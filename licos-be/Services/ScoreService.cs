@@ -120,12 +120,12 @@ namespace licos_be.Services
         //}
         public async Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request)
         {
-            // Lấy submission từ repository
+            // Lay submission tu repository
             var submission = await _submissionRepository.GetById(submissionId);
             if (submission == null)
                 throw new Exception("Submission not found");
 
-            // Lấy phiên bản mới nhất của submission
+            // Version submission 
             var latestVersion = submission.SubmissionVersions
                  .Where(v => v.SubmissionId == submissionId)
                 .OrderByDescending(v => v.SubmissionVersionId)
@@ -139,7 +139,7 @@ namespace licos_be.Services
             decimal rawTotal = 0;
             decimal normalizedTotal = 0;
 
-            // Tạo JudgeScoreSheet
+            // Create JudgeScoreSheet
             var sheet = new JudgeScoreSheet
             {
                 JudgeScoreSheetId = Guid.NewGuid(),
@@ -162,7 +162,7 @@ namespace licos_be.Services
                 if (criterion == null)
                     throw new Exception("Criterion not found");
 
-                // Validate điểm không vượt max
+                // Validate Score
                 if (s.RawScore > criterion.MaxScore)
                 {
                     throw new Exception($"{criterion.CriterionName} cannot exceed {criterion.MaxScore}");

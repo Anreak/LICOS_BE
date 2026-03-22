@@ -1,13 +1,14 @@
-﻿namespace licos_be.Interfaces.IServices
+﻿using  licos_be.DTOs.Leaderboard;
+namespace licos_be.Interfaces.IServices
 {
     public interface IFinalizeCompetitionService
     {
         Task<object> GetFinalizePreview(Guid competitionId);
         Task FinalizeCompetitionAsync(Guid competitionId, Guid finalizedByUserId);
 
-        Task<List<object>> GetLeaderboardPreview(Guid competitionId);
+        Task<List<LeaderboardDto>> GetLeaderboardPreview(Guid competitionId);
 
         Task PublishResultsAsync(Guid competitionId, Guid userId);
-        Task<List<object>> GetPublicLeaderboardAsync(Guid competitionId);
+        Task<List<OfficialLeaderboardDto>> GetPublicLeaderboardAsync(Guid competitionId);
     }
 }
