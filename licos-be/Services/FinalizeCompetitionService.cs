@@ -1,5 +1,6 @@
 ﻿using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Constants;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -129,19 +130,17 @@ namespace licos_be.Services
                 // 2. AUTHORIZATION
                 if (competition.CreatedByUserId != userId)
                     throw new UnauthorizedAccessException("Access denied");
+              
 
-                // 3. VALIDATE STATE
-                if (competition.StatusCode != CompetitionStatus.Grading && competition.StatusCode != CompetitionStatus.Finalized)
+                // 3. VALIDATE VOTING TIME
+                var now = DateTime.UtcNow;
+
+                if (competition.VotingCloseAt.HasValue && now < competition.VotingCloseAt)
                 {
-                    throw new Exception("Competition is not in valid state to finalize");
+                    throw new Exception("Voting has not ended");
                 }
 
-                // 4. VALIDATE VOTING TIME
-                if (competition.VotingCloseAt.HasValue &&
-                    DateTime.UtcNow < competition.VotingCloseAt)
-                    throw new Exception("Voting has not ended");
-
-                // 5. GET SUBMISSIONS
+                // 4. GET SUBMISSIONS
                 var submissions = await _context.Submissions
                     .Where(x => x.CompetitionId == competitionId)
                     .ToListAsync();
@@ -149,7 +148,7 @@ namespace licos_be.Services
                 if (!submissions.Any())
                     throw new Exception("No submissions found");
 
-                // 6. CHECK ALL GRADED
+                // 5. CHECK ALL GRADED
                 var ungraded = submissions.Where(s =>
                     !_context.JudgeScoreSheets
                         .Any(js => js.SubmissionId == s.SubmissionId && js.IsFinalized)
@@ -158,7 +157,7 @@ namespace licos_be.Services
                 if (ungraded.Any())
                     throw new Exception($"{ungraded.Count()} submissions are not graded");
 
-                // 7. LOAD JUDGE SCORES (AVG)
+                // 6. LOAD JUDGE SCORES (AVG)
                 var judgeScoreLookup = await _context.JudgeScoreSheets
                     .Where(js => js.CompetitionId == competitionId && js.IsFinalized)
                     .GroupBy(js => js.SubmissionId)
@@ -169,7 +168,7 @@ namespace licos_be.Services
                     })
                     .ToDictionaryAsync(x => x.SubmissionId, x => x.AvgScore);
 
-                // 8. LOAD LIKES (ACTIVE ONLY)
+                // 7. LOAD LIKES (ACTIVE ONLY)
                 var likeDict = await _context.SubmissionLikes
                     .Where(l => l.CompetitionId == competitionId && l.IsActive)
                     .GroupBy(l => l.SubmissionId)
@@ -182,7 +181,7 @@ namespace licos_be.Services
 
                 var maxLike = likeDict.Any() ? likeDict.Values.Max() : 0;
 
-                // 9. GET / CREATE OFFICIAL SCORES
+                // 8. GET / CREATE OFFICIAL SCORES
                 var scores = await _context.OfficialScores
                     .Where(x => x.CompetitionId == competitionId)
                     .ToListAsync();
@@ -247,7 +246,7 @@ namespace licos_be.Services
                     }
                 }
 
-                // 10. CALCULATE FINAL SCORE
+                // 9. CALCULATE FINAL SCORE
                 foreach (var score in scores)
                 {
                     var likeCount = likeDict.GetValueOrDefault(score.SubmissionId, 0);
@@ -267,7 +266,7 @@ namespace licos_be.Services
                 }
 
 
-                // 11. RANKING
+                // 10. RANKING
                 var ranked = scores
                     .OrderByDescending(x => x.FinalScore)
                     .ThenByDescending(x => x.OrganizerNormalizedScore)
@@ -284,36 +283,24 @@ namespace licos_be.Services
                     ranked[i].RankNumber = rank;
                 }
 
-                // 12. UPDATE DB
+                // 11. UPDATE DB
 
-                competition.StatusCode = CompetitionStatus.Finalized;
-                competition.PreviousStatusCode = CompetitionStatus.Grading;
+                competition.StatusCode = CompetitionStatusCode.Finalized;
+                competition.StatusCode = CompetitionStatusCode.Finalized;
                 competition.UpdatedAt = DateTime.UtcNow;
 
                 _context.Competitions.Update(competition);
 
-                // 13. SAVE
+                // 12. SAVE
                 var affected = await _context.SaveChangesAsync();
 
-                _logger.LogInformation("Finalize affected rows: {Rows}", affected);
 
-                // 14. COMMIT
+                // 13. COMMIT
                 await transaction.CommitAsync();
-
-                _logger.LogInformation(
-                    "Competition {CompetitionId} finalized by {UserId}. Total submissions: {Count}",
-                    competitionId,
-                    userId,
-                    ranked.Count
-                );
             }
             catch (Exception ex)
             {
                 await transaction.RollbackAsync();
-
-                _logger.LogError(ex,
-                    "Error while finalizing competition {CompetitionId}", competitionId);
-
                 throw;
             }
         }
@@ -370,7 +357,7 @@ namespace licos_be.Services
                     throw new UnauthorizedAccessException("Access denied");
 
                 // 3. CHECK STATUS (PHẢI FINALIZED)
-                if (competition.StatusCode != CompetitionStatus.Finalized)
+                if (competition.StatusCode != CompetitionStatusCode.Finalized)
                     throw new Exception("Competition must be finalized before publishing");
 
                 // 4. GET OFFICIAL SCORES
@@ -463,10 +450,6 @@ namespace licos_be.Services
             return leaderboard.Cast<object>().ToList();
         }
 
-        public static class CompetitionStatus
-        {
-            public const string Grading = "GRADING";
-            public const string Finalized = "FINALIZED";
-        }
+       
     }
 }
