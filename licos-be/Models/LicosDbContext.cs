@@ -237,8 +237,6 @@ public partial class LicosDbContext : DbContext
 
             entity.HasIndex(e => e.CompetitionCode, "UQ_Competitions_CompetitionCode").IsUnique();
 
-            entity.HasIndex(e => e.Slug, "UQ_Competitions_Slug").IsUnique();
-
             entity.Property(e => e.CompetitionId).HasDefaultValueSql("(newsequentialid())");
             entity.Property(e => e.AppealCloseAt).HasPrecision(0);
             entity.Property(e => e.ApprovedAt).HasPrecision(0);
@@ -271,7 +269,6 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.RowVersion)
                 .IsRowVersion()
                 .IsConcurrencyToken();
-            entity.Property(e => e.Slug).HasMaxLength(200);
             entity.Property(e => e.StatusCode)
                 .HasMaxLength(32)
                 .IsUnicode(false)
@@ -780,10 +777,6 @@ public partial class LicosDbContext : DbContext
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_PrizeAwards_Prize");
 
-            entity.HasOne(d => d.PrizeReward).WithMany()
-                .HasForeignKey(d => d.PrizeRewardId)
-                .HasConstraintName("FK_PrizeAwards_PrizeReward");
-
             entity.HasOne(d => d.User).WithMany(p => p.PrizeAwardUsers)
                 .HasForeignKey(d => d.UserId)
                 .HasConstraintName("FK_PrizeAwards_User");
@@ -807,8 +800,6 @@ public partial class LicosDbContext : DbContext
 
             entity.HasIndex(e => e.PostCode, "UQ_PublicPosts_PostCode").IsUnique();
 
-            entity.HasIndex(e => e.Slug, "UQ_PublicPosts_Slug").IsUnique();
-
             entity.Property(e => e.PublicPostId).HasDefaultValueSql("(newsequentialid())");
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
@@ -821,7 +812,6 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.RowVersion)
                 .IsRowVersion()
                 .IsConcurrencyToken();
-            entity.Property(e => e.Slug).HasMaxLength(200);
             entity.Property(e => e.StatusCode)
                 .HasMaxLength(16)
                 .IsUnicode(false)

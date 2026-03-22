@@ -1,6 +1,8 @@
 ﻿using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Constants;
 using licos_be.Models;
+using licos_be.DTOs.Leaderboard;
 using Microsoft.EntityFrameworkCore;
 
 namespace licos_be.Services
@@ -8,16 +10,16 @@ namespace licos_be.Services
     public class FinalizeCompetitionService : IFinalizeCompetitionService
     {
         private readonly LicosDbContext _context;
-        private readonly ICompetitionRepository _competitionRepo;
+        private readonly IFinalizeRepository _finalizeRepository;
         private readonly ILogger<FinalizeCompetitionService> _logger;
 
         public FinalizeCompetitionService(
             LicosDbContext context,
-            ICompetitionRepository competitionRepo,
+            IFinalizeRepository finalizeRepository,
             ILogger<FinalizeCompetitionService> logger)
         {
             _context = context;
-            _competitionRepo = competitionRepo;
+            _finalizeRepository = finalizeRepository;
             _logger = logger;
         }
 
@@ -31,6 +33,8 @@ namespace licos_be.Services
 
             var submissions = await _context.Submissions
                 .Where(x => x.CompetitionId == competitionId)
+                .Include(x => x.Team)
+                .Include(x => x.CompetitionParticipant)
                 .ToListAsync();
 
             var totalSubmissions = submissions.Count;
@@ -65,9 +69,21 @@ namespace licos_be.Services
                 var judgeScore = judgeScoreLookup.GetValueOrDefault(s.SubmissionId, 0);
                 var like = likeDict.GetValueOrDefault(s.SubmissionId, 0);
 
+                string displayName;
+
+                if (competition.ParticipationModeCode == "TEAM")
+                {
+                    displayName = s.Team != null ? s.Team.TeamName : "N/A";
+                }
+                else
+                {
+                    displayName = s.CompetitionParticipant?.User?.FullName ?? "N/A";
+                }
+
                 return new
                 {
                     s.SubmissionId,
+                    DisplayName = displayName,
                     JudgeScore = judgeScore,
                     LikeCount = like
                 };
@@ -81,7 +97,8 @@ namespace licos_be.Services
                     competition.StatusCode,
                     competition.VotingCloseAt,
                     competition.OrganizerWeightPct,
-                    competition.LikeWeightPct
+                    competition.LikeWeightPct,
+                    competition.ParticipationModeCode
                 },
                 Summary = new
                 {
@@ -106,7 +123,7 @@ namespace licos_be.Services
             try
             {
                 // 1. GET COMPETITION
-                var competition = await _competitionRepo.GetByIdAsync(competitionId);
+                var competition = await _finalizeRepository.GetByIdAsync(competitionId);
 
                 if (competition == null)
                     throw new Exception("Competition not found");
@@ -115,18 +132,16 @@ namespace licos_be.Services
                 if (competition.CreatedByUserId != userId)
                     throw new UnauthorizedAccessException("Access denied");
 
-                // 3. VALIDATE STATE
-                if (competition.StatusCode != CompetitionStatus.Grading && competition.StatusCode != CompetitionStatus.Finalized)
+
+                // 3. VALIDATE VOTING TIME
+                var now = DateTime.UtcNow;
+
+                if (competition.VotingCloseAt.HasValue && now < competition.VotingCloseAt)
                 {
-                    throw new Exception("Competition is not in valid state to finalize");
+                    throw new Exception("Voting has not ended");
                 }
 
-                // 4. VALIDATE VOTING TIME
-                if (competition.VotingCloseAt.HasValue &&
-                    DateTime.UtcNow < competition.VotingCloseAt)
-                    throw new Exception("Voting has not ended");
-
-                // 5. GET SUBMISSIONS
+                // 4. GET SUBMISSIONS
                 var submissions = await _context.Submissions
                     .Where(x => x.CompetitionId == competitionId)
                     .ToListAsync();
@@ -134,7 +149,7 @@ namespace licos_be.Services
                 if (!submissions.Any())
                     throw new Exception("No submissions found");
 
-                // 6. CHECK ALL GRADED
+                // 5. CHECK ALL GRADED
                 var ungraded = submissions.Where(s =>
                     !_context.JudgeScoreSheets
                         .Any(js => js.SubmissionId == s.SubmissionId && js.IsFinalized)
@@ -143,7 +158,7 @@ namespace licos_be.Services
                 if (ungraded.Any())
                     throw new Exception($"{ungraded.Count()} submissions are not graded");
 
-                // 7. LOAD JUDGE SCORES (AVG)
+                // 6. LOAD JUDGE SCORES (AVG)
                 var judgeScoreLookup = await _context.JudgeScoreSheets
                     .Where(js => js.CompetitionId == competitionId && js.IsFinalized)
                     .GroupBy(js => js.SubmissionId)
@@ -154,7 +169,7 @@ namespace licos_be.Services
                     })
                     .ToDictionaryAsync(x => x.SubmissionId, x => x.AvgScore);
 
-                // 8. LOAD LIKES (ACTIVE ONLY)
+                // 7. LOAD LIKES (ACTIVE ONLY)
                 var likeDict = await _context.SubmissionLikes
                     .Where(l => l.CompetitionId == competitionId && l.IsActive)
                     .GroupBy(l => l.SubmissionId)
@@ -167,7 +182,7 @@ namespace licos_be.Services
 
                 var maxLike = likeDict.Any() ? likeDict.Values.Max() : 0;
 
-                // 9. GET / CREATE OFFICIAL SCORES
+                // 8. GET / CREATE OFFICIAL SCORES
                 var scores = await _context.OfficialScores
                     .Where(x => x.CompetitionId == competitionId)
                     .ToListAsync();
@@ -232,7 +247,7 @@ namespace licos_be.Services
                     }
                 }
 
-                // 10. CALCULATE FINAL SCORE
+                // 9. CALCULATE FINAL SCORE
                 foreach (var score in scores)
                 {
                     var likeCount = likeDict.GetValueOrDefault(score.SubmissionId, 0);
@@ -252,7 +267,7 @@ namespace licos_be.Services
                 }
 
 
-                // 11. RANKING
+                // 10. RANKING
                 var ranked = scores
                     .OrderByDescending(x => x.FinalScore)
                     .ThenByDescending(x => x.OrganizerNormalizedScore)
@@ -269,49 +284,37 @@ namespace licos_be.Services
                     ranked[i].RankNumber = rank;
                 }
 
-                // 12. UPDATE DB
+                // 11. UPDATE DB
 
-                competition.StatusCode = CompetitionStatus.Finalized;
-                competition.PreviousStatusCode = CompetitionStatus.Grading;
+                competition.StatusCode = CompetitionStatusCode.Finalized;
+                competition.StatusCode = CompetitionStatusCode.Finalized;
                 competition.UpdatedAt = DateTime.UtcNow;
 
                 _context.Competitions.Update(competition);
 
-                // 13. SAVE
+                // 12. SAVE
                 var affected = await _context.SaveChangesAsync();
 
-                _logger.LogInformation("Finalize affected rows: {Rows}", affected);
 
-                // 14. COMMIT
+                // 13. COMMIT
                 await transaction.CommitAsync();
-
-                _logger.LogInformation(
-                    "Competition {CompetitionId} finalized by {UserId}. Total submissions: {Count}",
-                    competitionId,
-                    userId,
-                    ranked.Count
-                );
             }
             catch (Exception ex)
             {
                 await transaction.RollbackAsync();
-
-                _logger.LogError(ex,
-                    "Error while finalizing competition {CompetitionId}", competitionId);
-
                 throw;
             }
         }
 
-        public async Task<List<object>> GetLeaderboardPreview(Guid competitionId)
+        public async Task<List<LeaderboardDto>> GetLeaderboardPreview(Guid competitionId)
         {
             var leaderboard = await _context.OfficialScores
                 .Where(x => x.CompetitionId == competitionId)
                 .OrderBy(x => x.RankNumber)
-                .Select(x => new
+                .Select(x => new LeaderboardDto
                 {
-                    x.RankNumber,
-                    x.SubmissionId,
+                    RankNumber = x.RankNumber,
+                    SubmissionId = x.SubmissionId,
 
                     Name = x.Submission.TeamId != null
                         ? x.Submission.Team.TeamName
@@ -322,14 +325,14 @@ namespace licos_be.Services
                     //    .Select(js => (decimal?)js.NormalizedScore)
                     //    .Average() ?? 0,
 
-                    x.FinalScore,
-                    x.OrganizerNormalizedScore,
-                    x.LikeNormalizedScore,
-                    x.IsPublished
+                    FinalScore = x.FinalScore,
+                    OrganizerNormalizedScore = x.OrganizerNormalizedScore,
+                    LikeNormalizedScore = x.LikeNormalizedScore,
+                    IsPublished = x.IsPublished
                 })
                 .ToListAsync();
 
-            return leaderboard.Cast<object>().ToList();
+            return leaderboard;
         }
 
         public async Task PublishResultsAsync(Guid competitionId, Guid userId)
@@ -339,7 +342,7 @@ namespace licos_be.Services
             try
             {
                 // 1. GET COMPETITION
-                var competition = await _competitionRepo.GetByIdAsync(competitionId);
+                var competition = await _finalizeRepository.GetByIdAsync(competitionId);
 
                 if (competition == null)
                     throw new Exception("Competition not found");
@@ -355,7 +358,7 @@ namespace licos_be.Services
                     throw new UnauthorizedAccessException("Access denied");
 
                 // 3. CHECK STATUS (PHẢI FINALIZED)
-                if (competition.StatusCode != CompetitionStatus.Finalized)
+                if (competition.StatusCode != CompetitionStatusCode.Finalized)
                     throw new Exception("Competition must be finalized before publishing");
 
                 // 4. GET OFFICIAL SCORES
@@ -410,7 +413,7 @@ namespace licos_be.Services
             }
         }
 
-        public async Task<List<object>> GetPublicLeaderboardAsync(Guid competitionId)
+        public async Task<List<OfficialLeaderboardDto>> GetPublicLeaderboardAsync(Guid competitionId)
         {
             var competition = await _context.Competitions
                 .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
@@ -419,39 +422,30 @@ namespace licos_be.Services
                 throw new Exception("Competition not found");
 
             if (competition.ResultsPublishedAt == null)
-                throw new Exception("Results are not published yet");
+                return new List<OfficialLeaderboardDto>();
 
             var leaderboard = await _context.OfficialScores
                 .Where(x => x.CompetitionId == competitionId && x.IsPublished)
                 .OrderBy(x => x.RankNumber)
-                .Select(x => new
+                .Select(x => new OfficialLeaderboardDto
                 {
-                    x.RankNumber,
-                    x.SubmissionId,
+                    RankNumber = x.RankNumber,
+                    SubmissionId = x.SubmissionId,
 
                     Name = x.Submission.TeamId != null
                         ? x.Submission.Team.TeamName
                         : x.Submission.CreatedByUser.FullName,
                  
-                    //JudgeAvg = x.Submission.JudgeScoreSheets
-                    //    .Where(js => js.IsFinalized)
-                    //    .Select(js => (decimal?)js.NormalizedScore)
-                    //    .Average() ?? 0,
-
-                    x.FinalScore,
-                    x.OrganizerNormalizedScore,
-                    x.LikeNormalizedScore,
-                    x.LikeCount
+                    FinalScore = x.FinalScore,
+                    OrganizerNormalizedScore = x.OrganizerNormalizedScore,
+                    LikeNormalizedScore = x.LikeNormalizedScore,
+                    LikeCount = x.LikeCount
                 })
                 .ToListAsync();
 
-            return leaderboard.Cast<object>().ToList();
+            return leaderboard;
         }
 
-        public static class CompetitionStatus
-        {
-            public const string Grading = "GRADING";
-            public const string Finalized = "FINALIZED";
-        }
+       
     }
 }

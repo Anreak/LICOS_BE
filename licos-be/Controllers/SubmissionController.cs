@@ -125,6 +125,57 @@ namespace licos_be.Controllers;
         }
     }
 
+    /// <summary>
+    /// Get competition submissions for voting.
+    /// </summary>
+    [HttpGet("competition/{competitionId:guid}/voting-submissions")]
+    public async Task<IActionResult> GetVotingSubmissions(Guid competitionId)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+
+        try
+        {
+            var result = await _submissionService.GetVotingSubmissionsAsync(userId.Value, competitionId);
+            return Ok(result);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Like/vote (or unlike) a submission.
+    /// </summary>
+    [HttpPost("{id:guid}/vote")]
+    public async Task<IActionResult> VoteSubmission(Guid id, [FromBody] VoteSubmissionRequestDto? dto)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+
+        try
+        {
+            var result = await _submissionService.VoteSubmissionAsync(
+                userId.Value,
+                id,
+                dto ?? new VoteSubmissionRequestDto());
+            return Ok(result);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     // ───────── Helper ─────────
     private Guid? GetUserId()
     {
