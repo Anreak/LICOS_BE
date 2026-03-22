@@ -6,6 +6,7 @@ public class CertificateFieldDto
     public double X { get; set; } // Percentage (0-100)
     public double Y { get; set; } // Percentage (0-100)
     public double Width { get; set; } // Percentage (0-100)
+    public double Height { get; set; } // Percentage (0-100)
     public string Style { get; set; } = null!; // JSON: { fontFamily, fontSize, color, fontWeight, textAlign }
 }
 

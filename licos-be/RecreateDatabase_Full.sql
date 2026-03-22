@@ -108,7 +108,9 @@ CREATE TABLE [CertTemplateField] (
     [FieldName] nvarchar(50) NULL,
     [PosX] int NULL,
     [PosY] int NULL,
-    [Style] nvarchar(200) NULL,
+    [Width] int NULL,
+    [Height] int NULL,
+    [Style] nvarchar(500) NULL,
     CONSTRAINT [PK__CertTemp__C8B6FF275353C2E7] PRIMARY KEY ([FieldID]),
     CONSTRAINT [FK__CertTempl__Templ__797309D9] FOREIGN KEY ([TemplateID]) REFERENCES [competition].[CertificateTemplates] ([CertificateTemplateId])
 );

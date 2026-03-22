@@ -62,6 +62,8 @@ public class CertificateController : ControllerBase
             FieldName = f.FieldName,
             PosX = (int)f.X,
             PosY = (int)f.Y,
+            Width = (int)f.Width,
+            Height = (int)f.Height,
             Style = f.Style
         });
 
@@ -93,7 +95,8 @@ public class CertificateController : ControllerBase
                 FieldName = f.FieldName ?? "",
                 X = f.PosX ?? 0,
                 Y = f.PosY ?? 0,
-                Width = 0, // Not stored in model yet, but part of DTO
+                Width = f.Width ?? 0,
+                Height = f.Height ?? 0,
                 Style = f.Style ?? "{}"
             }).ToList()
         };
@@ -120,6 +123,8 @@ public class CertificateController : ControllerBase
             FieldName = f.FieldName,
             PosX = (int)f.X,
             PosY = (int)f.Y,
+            Width = (int)f.Width,
+            Height = (int)f.Height,
             Style = f.Style
         });
 
@@ -159,6 +164,8 @@ public class CertificateController : ControllerBase
             FieldName = f.FieldName,
             PosX = (int)f.X,
             PosY = (int)f.Y,
+            Width = (int)f.Width,
+            Height = (int)f.Height,
             Style = f.Style
         });
 
