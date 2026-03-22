@@ -1,4 +1,4 @@
-﻿using licos_be.Configuration;
+using licos_be.Configuration;
 using licos_be.Hubs;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
@@ -136,6 +136,9 @@ builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<ICertificateRepository, CertificateRepository>();
 builder.Services.AddScoped<ICertificateService, CertificateService>();
 
+builder.Services.AddScoped<IPublicPostService, PublicPostService>();
+
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -146,7 +149,7 @@ if (app.Environment.IsDevelopment())
          //db.Database.EnsureDeleted();   // DA XOA: dong nay xoa toan bo DB moi lan chay!
         var created = db.Database.EnsureCreated();  // Chi tao DB neu chua ton tai
 
-        // Chi seed data khi DB vua duoc tao moi (lan dau tien)
+
         if (created)
         {
             Console.WriteLine("--> Commencing Database Seeding...");
