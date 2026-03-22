@@ -75,11 +75,10 @@ public static class DatabaseSeeder
         }
 
         // 2. Generate Competitions
-        // Note: CompetitionCode and Slug are required; use a faker-generated value
+        // Note: CompetitionCode is required; use a faker-generated value
         var compFaker = new Faker<Competition>()
             .RuleFor(c => c.CompetitionId, f => Guid.NewGuid())
             .RuleFor(c => c.CompetitionCode, f => f.Random.AlphaNumeric(8).ToUpper())
-            .RuleFor(c => c.Slug, f => f.Lorem.Slug())
             .RuleFor(c => c.CreatedByUserId, f => f.PickRandom(users).UserId)
             .RuleFor(c => c.Title, f => f.Company.CatchPhrase())
             .RuleFor(c => c.Description, f => f.Lorem.Paragraph())

@@ -1,0 +1,69 @@
+using licos_be.DTOs;
+
+namespace licos_be.Interfaces.Services;
+
+public interface ICompetitionService
+{
+    Task<IReadOnlyCollection<CompetitionResponse>> ListAsync(
+        Guid currentUserId,
+        string? status,
+        bool mine,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionResponse> GetByIdAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<AuthCompetitionGroupedListResponse> GetAuthCompetitionListAsync(
+        string? status,
+        CancellationToken cancellationToken);
+
+    Task<AuthCompetitionDetailResponse> GetAuthCompetitionDetailAsync(
+        Guid competitionId,
+        Guid? currentUserId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<ScoringCriterionResponse>> GetScoringCriteriaAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<ScoringCriterionResponse>> ReplaceScoringCriteriaAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        ScoringCriteriaReplaceRequest request,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionResponse> CreateDraftAsync(
+        Guid currentUserId,
+        CompetitionUpsertRequest request,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionResponse> UpdateCompetitionSettingsAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        CompetitionUpsertRequest request,
+        CancellationToken cancellationToken);
+
+    Task<(bool IsDeleted, CompetitionResponse? Competition)> DeleteOrCancelAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionResponse> SubmitMentorReviewAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        string? note,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionResponse> MentorApproveAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        string? note,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionResponse> MentorRejectAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        string? reason,
+        CancellationToken cancellationToken);
+}

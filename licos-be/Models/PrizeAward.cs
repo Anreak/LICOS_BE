@@ -9,8 +9,6 @@ public partial class PrizeAward
 
     public Guid PrizeId { get; set; }
 
-    public Guid? PrizeRewardId { get; set; }
-
     public Guid CompetitionId { get; set; }
 
     public Guid? SubmissionId { get; set; }
@@ -32,8 +30,6 @@ public partial class PrizeAward
     public virtual ICollection<IssuedCertificate> IssuedCertificates { get; set; } = new List<IssuedCertificate>();
 
     public virtual Prize Prize { get; set; } = null!;
-
-    public virtual PrizeReward? PrizeReward { get; set; }
 
     public virtual Submission? Submission { get; set; }
 

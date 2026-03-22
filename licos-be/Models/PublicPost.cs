@@ -11,8 +11,6 @@ public partial class PublicPost
 
     public string Title { get; set; } = null!;
 
-    public string Slug { get; set; } = null!;
-
     public string? Excerpt { get; set; }
 
     public string ContentHtml { get; set; } = null!;
