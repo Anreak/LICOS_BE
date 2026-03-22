@@ -17,8 +17,6 @@ public partial class PrizeAward
 
     public Guid? TeamId { get; set; }
 
-    public string PrizeTargetTypeCode { get; set; } = null!;
-
     public DateTime AwardedAt { get; set; }
 
     public Guid? AwardedByUserId { get; set; }

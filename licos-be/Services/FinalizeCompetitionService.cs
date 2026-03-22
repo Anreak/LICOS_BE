@@ -131,7 +131,7 @@ namespace licos_be.Services
                 // 2. AUTHORIZATION
                 if (competition.CreatedByUserId != userId)
                     throw new UnauthorizedAccessException("Access denied");
-              
+
 
                 // 3. VALIDATE VOTING TIME
                 var now = DateTime.UtcNow;
@@ -434,8 +434,8 @@ namespace licos_be.Services
 
                     Name = x.Submission.TeamId != null
                         ? x.Submission.Team.TeamName
-                        : x.Submission.CreatedByUser.FullName,                               
-
+                        : x.Submission.CreatedByUser.FullName,
+                 
                     FinalScore = x.FinalScore,
                     OrganizerNormalizedScore = x.OrganizerNormalizedScore,
                     LikeNormalizedScore = x.LikeNormalizedScore,

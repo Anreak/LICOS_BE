@@ -9,8 +9,10 @@ namespace licos_be.Interfaces.Services;
 public interface IMediaService
 {
     Task<CloudinaryUploadResultDto> UploadImageAsync(IFormFile file);
-    Task<CompetitionMediaUploadResultDto> UploadCompetitionMediaAsync(Guid competitionId, IFormFile file);
-    Task<IEnumerable<CompetitionMediaUploadResultDto>> UploadCompetitionMediaBatchAsync(Guid competitionId, IEnumerable<IFormFile> files);
+    Task<CompetitionMediaUploadResultDto> UploadMediaAsync(IFormFile file);
+    Task<CompetitionMediaUploadResultDto> UploadCompetitionMediaAsync(Guid competitionId, IFormFile file, string? type = null);
+    Task<CompetitionMediaUploadResultDto> UploadImageStreamAsync(Guid competitionId, Stream stream, string fileName, string? type = null);
+    Task<IEnumerable<CompetitionMediaUploadResultDto>> UploadCompetitionMediaBatchAsync(Guid competitionId, IEnumerable<IFormFile> files, string? type = null);
     Task<CompetitionMediaUploadResultDto> UploadCompetitionVideoLinkAsync(Guid competitionId, string youtubeUrl);
     Task<IEnumerable<CompetitionMediaUploadResultDto>> UploadCompetitionVideoLinkBatchAsync(Guid competitionId, IEnumerable<string> youtubeUrls);
     Task DeleteCompetitionMediaAsync(Guid mediaId);

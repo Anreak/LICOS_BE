@@ -55,31 +55,30 @@ public static class DatabaseSeeder
             await context.SaveChangesAsync();
         }
 
-        //// Assign "Organizer" role to wibuneverdia
-        //var alreadyAssigned = await context.UserSystemRoles
-        //    .AnyAsync(r => r.UserId == explicitUserId && r.RoleId == organizerRole.RoleId);
-        
-        //if (!alreadyAssigned)
-        //{
-        //    var userSystemRole = new UserSystemRole
-        //    {
-        //        UserSystemRoleId = Guid.NewGuid(),
-        //        UserId = explicitUserId,
-        //        RoleId = organizerRole.RoleId,
-        //        GrantedAt = DateTime.UtcNow,
-        //        GrantedByUserId = null,
-        //        IsActive = true
-        //    };
-        //    await context.UserSystemRoles.AddAsync(userSystemRole);
-        //    await context.SaveChangesAsync();
-        //}
+        // Assign "Organizer" role to wibuneverdia
+        var alreadyAssigned = await context.UserSystemRoles
+            .AnyAsync(r => r.UserId == explicitUserId && r.RoleId == organizerRole.RoleId);
+
+        if (!alreadyAssigned)
+        {
+            var userSystemRole = new UserSystemRole
+            {
+                UserSystemRoleId = Guid.NewGuid(),
+                UserId = explicitUserId,
+                RoleId = organizerRole.RoleId,
+                GrantedAt = DateTime.UtcNow,
+                GrantedByUserId = null,
+                IsActive = true
+            };
+            await context.UserSystemRoles.AddAsync(userSystemRole);
+            await context.SaveChangesAsync();
+        }
 
         // 2. Generate Competitions
-        // Note: CompetitionCode and Slug are required; use a faker-generated value
+        // Note: CompetitionCode is required; use a faker-generated value
         var compFaker = new Faker<Competition>()
             .RuleFor(c => c.CompetitionId, f => Guid.NewGuid())
             .RuleFor(c => c.CompetitionCode, f => f.Random.AlphaNumeric(8).ToUpper())
-            .RuleFor(c => c.Slug, f => f.Lorem.Slug())
             .RuleFor(c => c.CreatedByUserId, f => f.PickRandom(users).UserId)
             .RuleFor(c => c.Title, f => f.Company.CatchPhrase())
             .RuleFor(c => c.Description, f => f.Lorem.Paragraph())

@@ -1,12 +1,21 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using licos_be.DTOs.Submission;
 using licos_be.Interfaces.IServices;
 using licos_be.Models;
+using System.Text.Json;
 
 namespace licos_be.Services;
 
 public class SubmissionService : ISubmissionService
 {
+    private const string EvaluationOrganizerOnly = "ORGANIZER_ONLY";
+    private const string SubmissionStatusDisqualified = "DISQUALIFIED";
+    private const string SubmissionStatusWithdrawn = "WITHDRAWN";
+    private const string VoteActionToggle = "TOGGLE";
+    private const string VoteActionLike = "LIKE";
+    private const string VoteActionUnlike = "UNLIKE";
+
     private readonly LicosDbContext _db;
 
     public SubmissionService(LicosDbContext db)
@@ -175,6 +184,269 @@ public class SubmissionService : ISubmissionService
         return versions.Select(MapVersionToDto).ToList();
     }
 
+    public async Task<CompetitionVotingListResponseDto> GetVotingSubmissionsAsync(Guid userId, Guid competitionId)
+    {
+        await EnsureActiveUserAsync(userId);
+
+        var competition = await _db.Competitions
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId)
+            .Select(x => new
+            {
+                x.CompetitionId,
+                x.CompetitionCode,
+                x.Title,
+                x.EvaluationModeCode,
+                x.VotingOpenAt,
+                x.VotingCloseAt
+            })
+            .SingleOrDefaultAsync()
+            ?? throw new InvalidOperationException("Competition not found.");
+
+        if (string.Equals(competition.EvaluationModeCode, EvaluationOrganizerOnly, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("This competition does not allow like/vote.");
+        }
+
+        if (!competition.VotingOpenAt.HasValue || !competition.VotingCloseAt.HasValue)
+        {
+            throw new InvalidOperationException("Voting window is not configured for this competition.");
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        var isVotingOpenNow = nowUtc >= competition.VotingOpenAt.Value && nowUtc <= competition.VotingCloseAt.Value;
+
+        var submissions = await _db.Submissions
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId
+                        && !string.Equals(x.StatusCode, SubmissionStatusDisqualified, StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(x.StatusCode, SubmissionStatusWithdrawn, StringComparison.OrdinalIgnoreCase))
+            .Select(x => new
+            {
+                x.SubmissionId,
+                x.Title,
+                x.OwnerTypeCode,
+                x.LatestSubmittedAt
+            })
+            .ToListAsync();
+
+        if (submissions.Count == 0)
+        {
+            return new CompetitionVotingListResponseDto
+            {
+                CompetitionId = competition.CompetitionId,
+                CompetitionCode = competition.CompetitionCode,
+                CompetitionTitle = competition.Title,
+                VotingOpenAt = competition.VotingOpenAt,
+                VotingCloseAt = competition.VotingCloseAt,
+                IsVotingOpenNow = isVotingOpenNow,
+                Submissions = []
+            };
+        }
+
+        var submissionIds = submissions.Select(x => x.SubmissionId).ToList();
+
+        var rankingLookup = await _db.VwSubmissionRankings
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId && submissionIds.Contains(x.SubmissionId))
+            .Select(x => new
+            {
+                x.SubmissionId,
+                x.OwnerDisplayName,
+                LikeCount = x.ActiveLikeCount ?? x.StoredLikeCount ?? 0
+            })
+            .ToDictionaryAsync(x => x.SubmissionId, x => new { x.OwnerDisplayName, x.LikeCount });
+
+        var activeLikeSubmissionIds = await _db.SubmissionLikes
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId
+                        && x.LikedByUserId == userId
+                        && x.IsActive
+                        && submissionIds.Contains(x.SubmissionId))
+            .Select(x => x.SubmissionId)
+            .ToHashSetAsync();
+
+        var responseItems = submissions
+            .Select(x =>
+            {
+                var rankingItem = rankingLookup.TryGetValue(x.SubmissionId, out var info) ? info : null;
+
+                return new CompetitionVotingSubmissionDto
+                {
+                    SubmissionId = x.SubmissionId,
+                    Title = x.Title,
+                    OwnerTypeCode = x.OwnerTypeCode,
+                    OwnerDisplayName = rankingItem?.OwnerDisplayName,
+                    LatestSubmittedAt = x.LatestSubmittedAt,
+                    LikeCount = rankingItem?.LikeCount ?? 0,
+                    IsLikedByCurrentUser = activeLikeSubmissionIds.Contains(x.SubmissionId)
+                };
+            })
+            .OrderByDescending(x => x.LikeCount)
+            .ThenBy(x => x.LatestSubmittedAt ?? DateTime.MaxValue)
+            .ThenBy(x => x.SubmissionId)
+            .ToList();
+
+        return new CompetitionVotingListResponseDto
+        {
+            CompetitionId = competition.CompetitionId,
+            CompetitionCode = competition.CompetitionCode,
+            CompetitionTitle = competition.Title,
+            VotingOpenAt = competition.VotingOpenAt,
+            VotingCloseAt = competition.VotingCloseAt,
+            IsVotingOpenNow = isVotingOpenNow,
+            Submissions = responseItems
+        };
+    }
+
+    public async Task<VoteSubmissionResponseDto> VoteSubmissionAsync(Guid userId, Guid submissionId, VoteSubmissionRequestDto dto)
+    {
+        await EnsureActiveUserAsync(userId);
+
+        var submission = await _db.Submissions
+            .FirstOrDefaultAsync(x => x.SubmissionId == submissionId)
+            ?? throw new InvalidOperationException("Submission not found.");
+
+        if (string.Equals(submission.StatusCode, SubmissionStatusDisqualified, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(submission.StatusCode, SubmissionStatusWithdrawn, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("This submission is not eligible for voting.");
+        }
+
+        var competition = await _db.Competitions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.CompetitionId == submission.CompetitionId)
+            ?? throw new InvalidOperationException("Competition not found.");
+
+        if (string.Equals(competition.EvaluationModeCode, EvaluationOrganizerOnly, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("This competition does not allow like/vote.");
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        ValidateVotingWindow(nowUtc, competition.VotingOpenAt, competition.VotingCloseAt);
+
+        if (await IsSelfOwnedSubmissionAsync(submission, userId))
+        {
+            throw new InvalidOperationException("You cannot like your own submission.");
+        }
+
+        var normalizedAction = NormalizeVoteAction(dto?.Action);
+
+        var existingLike = await _db.SubmissionLikes
+            .Where(x => x.SubmissionId == submission.SubmissionId
+                        && x.CompetitionId == submission.CompetitionId
+                        && x.LikedByUserId == userId)
+            .OrderByDescending(x => x.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        var targetLikeState = normalizedAction switch
+        {
+            VoteActionLike => true,
+            VoteActionUnlike => false,
+            _ => existingLike is null || !existingLike.IsActive
+        };
+
+        var actionResult = "NO_CHANGE";
+
+        if (targetLikeState)
+        {
+            if (existingLike is null)
+            {
+                _db.SubmissionLikes.Add(new SubmissionLike
+                {
+                    SubmissionLikeId = Guid.NewGuid(),
+                    SubmissionId = submission.SubmissionId,
+                    CompetitionId = submission.CompetitionId,
+                    LikedByUserId = userId,
+                    IsActive = true,
+                    LikedAt = nowUtc,
+                    UnlikedAt = null,
+                    CreatedAt = nowUtc
+                });
+                actionResult = "LIKED";
+            }
+            else if (!existingLike.IsActive)
+            {
+                existingLike.IsActive = true;
+                existingLike.LikedAt = nowUtc;
+                existingLike.UnlikedAt = null;
+                actionResult = "LIKED";
+            }
+            else
+            {
+                actionResult = "NO_CHANGE_ALREADY_LIKED";
+            }
+        }
+        else
+        {
+            if (existingLike is not null && existingLike.IsActive)
+            {
+                existingLike.IsActive = false;
+                existingLike.UnlikedAt = nowUtc;
+                actionResult = "UNLIKED";
+            }
+            else
+            {
+                actionResult = "NO_CHANGE_ALREADY_UNLIKED";
+            }
+        }
+
+        var auditActionCode = actionResult switch
+        {
+            "LIKED" => "SUBMISSION_LIKED",
+            "UNLIKED" => "SUBMISSION_UNLIKED",
+            _ => "SUBMISSION_VOTE_NO_CHANGE"
+        };
+
+        _db.AuditLogs.Add(new AuditLog
+        {
+            AuditLogId = Guid.NewGuid(),
+            ActorUserId = userId,
+            ActionCode = auditActionCode,
+            EntityTypeCode = "SubmissionLike",
+            EntityId = submission.SubmissionId,
+            CompetitionId = submission.CompetitionId,
+            CorrelationId = Guid.NewGuid(),
+            DetailsJson = JsonSerializer.Serialize(new
+            {
+                RequestedAction = normalizedAction,
+                ActionResult = actionResult
+            }),
+            OccurredAt = nowUtc
+        });
+
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (TryMapVoteDbException(ex, out var mappedMessage))
+        {
+            throw new InvalidOperationException(mappedMessage, ex);
+        }
+
+        var likeCount = await _db.SubmissionLikes
+            .LongCountAsync(x => x.SubmissionId == submission.SubmissionId && x.IsActive);
+
+        var isLiked = await _db.SubmissionLikes
+            .AnyAsync(x => x.SubmissionId == submission.SubmissionId
+                           && x.CompetitionId == submission.CompetitionId
+                           && x.LikedByUserId == userId
+                           && x.IsActive);
+
+        return new VoteSubmissionResponseDto
+        {
+            CompetitionId = submission.CompetitionId,
+            SubmissionId = submission.SubmissionId,
+            IsLiked = isLiked,
+            LikeCount = likeCount,
+            ActionResult = actionResult,
+            ProcessedAt = nowUtc,
+            VotingOpenAt = competition.VotingOpenAt,
+            VotingCloseAt = competition.VotingCloseAt
+        };
+    }
+
     // ───────── Mappers ─────────
     private static SubmissionResponseDto MapToResponse(
         Submission submission, string competitionTitle, SubmissionVersion? latestVersion)
@@ -209,5 +481,103 @@ public class SubmissionService : ISubmissionService
             SubmittedAt = v.SubmittedAt,
             VersionLabel = v.VersionLabel,
         };
+    }
+
+    private async Task EnsureActiveUserAsync(Guid userId)
+    {
+        var userStatus = await _db.Users
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .Select(x => x.Status)
+            .SingleOrDefaultAsync();
+
+        if (userStatus is null)
+        {
+            throw new UnauthorizedAccessException("User does not exist.");
+        }
+
+        if (!string.Equals(userStatus, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new UnauthorizedAccessException("Only ACTIVE users can like/vote submissions.");
+        }
+    }
+
+    private static void ValidateVotingWindow(DateTime nowUtc, DateTime? votingOpenAt, DateTime? votingCloseAt)
+    {
+        if (!votingOpenAt.HasValue || !votingCloseAt.HasValue)
+        {
+            throw new InvalidOperationException("Voting window is not configured for this competition.");
+        }
+
+        if (nowUtc < votingOpenAt.Value)
+        {
+            throw new InvalidOperationException("Voting period has not started yet.");
+        }
+
+        if (nowUtc > votingCloseAt.Value)
+        {
+            throw new InvalidOperationException("Voting deadline has passed.");
+        }
+    }
+
+    private async Task<bool> IsSelfOwnedSubmissionAsync(Submission submission, Guid userId)
+    {
+        if (string.Equals(submission.OwnerTypeCode, "TEAM", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!submission.TeamId.HasValue)
+            {
+                return false;
+            }
+
+            return await _db.TeamMembers
+                .AsNoTracking()
+                .AnyAsync(x => x.TeamId == submission.TeamId.Value && x.UserId == userId && x.State);
+        }
+
+        if (!submission.ParticipantId.HasValue)
+        {
+            return false;
+        }
+
+        return await _db.CompetitionParticipants
+            .AsNoTracking()
+            .AnyAsync(x => x.CompetitionId == submission.CompetitionId
+                           && x.ParticipantId == submission.ParticipantId.Value
+                           && x.UserId == userId);
+    }
+
+    private static string NormalizeVoteAction(string? action)
+    {
+        var normalized = string.IsNullOrWhiteSpace(action)
+            ? VoteActionToggle
+            : action.Trim().ToUpperInvariant();
+
+        return normalized switch
+        {
+            VoteActionToggle => VoteActionToggle,
+            VoteActionLike => VoteActionLike,
+            VoteActionUnlike => VoteActionUnlike,
+            _ => throw new InvalidOperationException("Action must be TOGGLE, LIKE, or UNLIKE.")
+        };
+    }
+
+    private static bool TryMapVoteDbException(DbUpdateException ex, out string message)
+    {
+        if (ex.InnerException is SqlException sqlEx)
+        {
+            message = sqlEx.Number switch
+            {
+                50014 => "Only ACTIVE users can like/vote submissions.",
+                50015 => "Like actions are only allowed before the voting deadline.",
+                50016 => "You cannot like your own submission.",
+                2601 or 2627 => "You already have an active like for this submission.",
+                _ => string.Empty
+            };
+
+            return !string.IsNullOrWhiteSpace(message);
+        }
+
+        message = string.Empty;
+        return false;
     }
 }

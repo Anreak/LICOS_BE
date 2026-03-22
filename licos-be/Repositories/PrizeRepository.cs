@@ -16,6 +16,7 @@ public class PrizeRepository : IPrizeRepository
     public async Task<IEnumerable<Prize>> GetPrizesByCompetitionIdAsync(Guid competitionId)
     {
         return await _context.Prizes
+            .Include(p => p.CertificateTemplate)
             .Include(p => p.Rewards)
                 .ThenInclude(r => r.Image)
             .Where(p => p.CompetitionId == competitionId)
@@ -25,6 +26,7 @@ public class PrizeRepository : IPrizeRepository
     public async Task<Prize?> GetPrizeByIdAsync(Guid prizeId)
     {
         return await _context.Prizes
+            .Include(p => p.CertificateTemplate)
             .Include(p => p.Rewards)
                 .ThenInclude(r => r.Image)
             .FirstOrDefaultAsync(p => p.PrizeId == prizeId);
@@ -38,6 +40,12 @@ public class PrizeRepository : IPrizeRepository
     public async Task UpdatePrizeAsync(Prize prize)
     {
         _context.Prizes.Update(prize);
+        await Task.CompletedTask;
+    }
+
+    public async Task AttachPrizeAsync(Prize prize)
+    {
+        _context.Prizes.Attach(prize);
         await Task.CompletedTask;
     }
 

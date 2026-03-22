@@ -1,0 +1,334 @@
+namespace licos_be.DTOs;
+
+public sealed class CompetitionUpsertRequest
+{
+    public required string CompetitionCode { get; init; }
+
+    public required string Title { get; init; }
+
+    public string? Summary { get; init; }
+
+    public string? Description { get; init; }
+
+    public string? RulesText { get; init; }
+
+    public required string ParticipationModeCode { get; init; }
+
+    public required string EvaluationModeCode { get; init; }
+
+    public decimal OrganizerWeightPct { get; init; }
+
+    public decimal LikeWeightPct { get; init; }
+
+    public byte? MinTeamMembers { get; init; }
+
+    public byte? MaxTeamMembers { get; init; }
+
+    public required DateTime RegistrationOpenAt { get; init; }
+
+    public required DateTime RegistrationCloseAt { get; init; }
+
+    public required DateTime SubmissionOpenAt { get; init; }
+
+    public required DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime? VotingOpenAt { get; init; }
+
+    public DateTime? VotingCloseAt { get; init; }
+}
+
+public sealed class CompetitionWorkflowActionRequest
+{
+    public string? Note { get; init; }
+}
+
+public sealed class ScoringCriteriaReplaceRequest
+{
+    public IReadOnlyCollection<ScoringCriterionUpsertRequest> Criteria { get; init; } = [];
+}
+
+public sealed class ScoringCriterionUpsertRequest
+{
+    public string? CriterionCode { get; init; }
+
+    public string? CriterionName { get; init; }
+
+    public string? Description { get; init; }
+
+    public decimal MaxScore { get; init; }
+
+    public decimal WeightPct { get; init; }
+
+    public int? SortOrder { get; init; }
+
+    public bool IsActive { get; init; } = true;
+}
+
+public sealed class CompetitionMentorRejectRequest
+{
+    public string? Reason { get; init; }
+}
+
+public sealed class CompetitionResponse
+{
+    public required Guid CompetitionId { get; init; }
+
+    public required string CompetitionCode { get; init; }
+
+    public required string Title { get; init; }
+
+    public string? Summary { get; init; }
+
+    public string? Description { get; init; }
+
+    public string? RulesText { get; init; }
+
+    public required string StatusCode { get; init; }
+
+    public required string ParticipationModeCode { get; init; }
+
+    public required string EvaluationModeCode { get; init; }
+
+    public decimal OrganizerWeightPct { get; init; }
+
+    public decimal LikeWeightPct { get; init; }
+
+    public byte? MinTeamMembers { get; init; }
+
+    public byte? MaxTeamMembers { get; init; }
+
+    public DateTime RegistrationOpenAt { get; init; }
+
+    public DateTime RegistrationCloseAt { get; init; }
+
+    public DateTime SubmissionOpenAt { get; init; }
+
+    public DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime? VotingOpenAt { get; init; }
+
+    public DateTime? VotingCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? AppealCloseAt { get; init; }
+
+    public DateTime? ApprovedAt { get; init; }
+
+    public Guid? ApprovedByUserId { get; init; }
+
+    public required Guid CreatedByUserId { get; init; }
+
+    public Guid? UpdatedByUserId { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+
+    public DateTime UpdatedAt { get; init; }
+}
+
+public sealed class ScoringCriterionResponse
+{
+    public Guid CriterionId { get; init; }
+
+    public Guid CompetitionId { get; init; }
+
+    public required string CriterionCode { get; init; }
+
+    public required string CriterionName { get; init; }
+
+    public string? Description { get; init; }
+
+    public decimal MaxScore { get; init; }
+
+    public decimal WeightPct { get; init; }
+
+    public int SortOrder { get; init; }
+
+    public bool IsActive { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+}
+
+public sealed class AuthCompetitionGroupedListResponse
+{
+    public DateTime GeneratedAtUtc { get; init; }
+
+    public IReadOnlyCollection<AuthCompetitionSummaryResponse> Upcoming { get; init; } = [];
+
+    public IReadOnlyCollection<AuthCompetitionSummaryResponse> Ongoing { get; init; } = [];
+
+    public IReadOnlyCollection<AuthCompetitionSummaryResponse> Ended { get; init; } = [];
+}
+
+public sealed class AuthCompetitionSummaryResponse
+{
+    public Guid CompetitionId { get; init; }
+
+    public required string CompetitionCode { get; init; }
+
+    public required string Title { get; init; }
+
+    public string? Summary { get; init; }
+
+    public required string StatusCode { get; init; }
+
+    public required string ParticipationModeCode { get; init; }
+
+    public required string EvaluationModeCode { get; init; }
+
+    public DateTime RegistrationOpenAt { get; init; }
+
+    public DateTime RegistrationCloseAt { get; init; }
+
+    public DateTime SubmissionOpenAt { get; init; }
+
+    public DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? ClosedAt { get; init; }
+}
+
+public sealed class AuthCompetitionDetailResponse
+{
+    public Guid CompetitionId { get; init; }
+
+    public required string CompetitionCode { get; init; }
+
+    public required string Title { get; init; }
+
+    public string? Summary { get; init; }
+
+    public string? Description { get; init; }
+
+    public string? RulesText { get; init; }
+
+    public required string StatusCode { get; init; }
+
+    public required string ParticipationModeCode { get; init; }
+
+    public required string EvaluationModeCode { get; init; }
+
+    public decimal OrganizerWeightPct { get; init; }
+
+    public decimal LikeWeightPct { get; init; }
+
+    public byte? MinTeamMembers { get; init; }
+
+    public byte? MaxTeamMembers { get; init; }
+
+    public DateTime RegistrationOpenAt { get; init; }
+
+    public DateTime RegistrationCloseAt { get; init; }
+
+    public DateTime SubmissionOpenAt { get; init; }
+
+    public DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime? VotingOpenAt { get; init; }
+
+    public DateTime? VotingCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? AppealCloseAt { get; init; }
+
+    public DateTime? ClosedAt { get; init; }
+
+    public string? BannerUrl { get; init; }
+
+    public bool IsResultsPublished { get; set; }
+
+    public IReadOnlyCollection<CompetitionPrizeResponse> Prizes { get; set; } = [];
+
+    public IReadOnlyCollection<CompetitionMediaResponse> Gallery { get; set; } = [];
+
+    public IReadOnlyCollection<CompetitionResultItemResponse> Results { get; set; } = [];
+
+    public bool IsUserRegistered { get; set; }
+
+    public string? UserRegistrationStatus { get; set; }
+
+    public Guid? UserTeamId { get; set; }
+
+    public string? UserTeamName { get; set; }
+
+    public byte? UserTeamStatus { get; set; }
+
+    public IReadOnlyCollection<UserPendingInviteResponse> UserPendingInvites { get; set; } = [];
+}
+
+public sealed class UserPendingInviteResponse
+{
+    public Guid InviteId { get; init; }
+
+    public Guid TeamId { get; init; }
+
+    public string TeamName { get; init; } = string.Empty;
+
+    public DateTime InvitedAt { get; init; }
+}
+
+public sealed class CompetitionPrizeResponse
+{
+    public Guid PrizeId { get; init; }
+
+    public required string PrizeName { get; init; }
+
+    public string? PrizeDescription { get; init; }
+
+    public int? RankFrom { get; init; }
+
+    public int? RankTo { get; init; }
+
+    public decimal? MonetaryValue { get; init; }
+
+    public Guid? CertificateTemplateId { get; init; }
+
+    public IReadOnlyCollection<CompetitionPrizeRewardResponse> Rewards { get; init; } = [];
+}
+
+public sealed class CompetitionPrizeRewardResponse
+{
+    public Guid PrizeRewardId { get; init; }
+
+    public required string RewardName { get; init; }
+
+    public string? Description { get; init; }
+
+    public int Quantity { get; init; }
+
+    public Guid? ImageId { get; init; }
+
+    public string? ImageUrl { get; init; }
+}
+
+public sealed class CompetitionMediaResponse
+{
+    public Guid MediaId { get; init; }
+
+    public required string Type { get; init; }
+
+    public required string Url { get; init; }
+
+    public DateTime? UploadedAt { get; init; }
+}
+
+public sealed class CompetitionResultItemResponse
+{
+    public Guid SubmissionId { get; init; }
+
+    public long? Rank { get; init; }
+
+    public string? OwnerDisplayName { get; init; }
+
+    public required string OwnerTypeCode { get; init; }
+
+    public decimal? FinalScore { get; init; }
+
+    public decimal? OrganizerNormalizedScore { get; init; }
+
+    public long? LikeCount { get; init; }
+
+    public DateTime? LatestSubmittedAt { get; init; }
+}

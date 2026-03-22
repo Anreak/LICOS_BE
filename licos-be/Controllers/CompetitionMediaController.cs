@@ -40,12 +40,12 @@ public class CompetitionMediaController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> UploadMedia(Guid competitionId, IFormFile file)
+    public async Task<IActionResult> UploadMedia(Guid competitionId, IFormFile file, [FromQuery] string? type = null)
     {
         try
         {
 
-            var result = await _mediaService.UploadCompetitionMediaAsync(competitionId, file);
+            var result = await _mediaService.UploadCompetitionMediaAsync(competitionId, file, type);
             return Ok(result);
         }
         catch (KeyNotFoundException ex)
@@ -64,11 +64,11 @@ public class CompetitionMediaController : ControllerBase
     }
 
     [HttpPost("batch")]
-    public async Task<IActionResult> UploadMediaBatch(Guid competitionId, [FromForm] IEnumerable<IFormFile> files)
+    public async Task<IActionResult> UploadMediaBatch(Guid competitionId, [FromForm] IEnumerable<IFormFile> files, [FromQuery] string? type = null)
     {
         try
         {
-            var result = await _mediaService.UploadCompetitionMediaBatchAsync(competitionId, files);
+            var result = await _mediaService.UploadCompetitionMediaBatchAsync(competitionId, files, type);
             return Ok(result);
         }
         catch (KeyNotFoundException ex)

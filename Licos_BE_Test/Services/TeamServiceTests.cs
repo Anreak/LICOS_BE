@@ -43,7 +43,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -86,7 +86,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -122,7 +122,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -156,7 +156,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -190,7 +190,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -225,7 +225,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -265,7 +265,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object);
+                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
 
                 var dto = new TeamCreateDto
                 {

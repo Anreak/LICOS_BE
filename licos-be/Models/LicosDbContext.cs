@@ -56,6 +56,8 @@ public partial class LicosDbContext : DbContext
 
     public virtual DbSet<PrizeAward> PrizeAwards { get; set; }
 
+    public virtual DbSet<PrizeReward> PrizeRewards { get; set; }
+
 
     public virtual DbSet<PublicPost> PublicPosts { get; set; }
 
@@ -235,8 +237,6 @@ public partial class LicosDbContext : DbContext
 
             entity.HasIndex(e => e.CompetitionCode, "UQ_Competitions_CompetitionCode").IsUnique();
 
-            entity.HasIndex(e => e.Slug, "UQ_Competitions_Slug").IsUnique();
-
             entity.Property(e => e.CompetitionId).HasDefaultValueSql("(newsequentialid())");
             entity.Property(e => e.AppealCloseAt).HasPrecision(0);
             entity.Property(e => e.ApprovedAt).HasPrecision(0);
@@ -269,7 +269,6 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.RowVersion)
                 .IsRowVersion()
                 .IsConcurrencyToken();
-            entity.Property(e => e.Slug).HasMaxLength(200);
             entity.Property(e => e.StatusCode)
                 .HasMaxLength(32)
                 .IsUnicode(false)
@@ -715,26 +714,43 @@ public partial class LicosDbContext : DbContext
         {
             entity.ToTable("Prizes", "competition");
 
-            entity.HasIndex(e => new { e.CompetitionId, e.PrizeCode }, "UQ_Prizes_CompetitionCode").IsUnique();
-
             entity.Property(e => e.PrizeId).HasDefaultValueSql("(newsequentialid())");
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.MonetaryValue).HasColumnType("decimal(18, 2)");
-            entity.Property(e => e.PrizeCode)
-                .HasMaxLength(40)
-                .IsUnicode(false);
             entity.Property(e => e.PrizeDescription).HasMaxLength(1000);
             entity.Property(e => e.PrizeName).HasMaxLength(200);
-            entity.Property(e => e.PrizeTargetTypeCode)
-                .HasMaxLength(16)
-                .IsUnicode(false);
+            entity.Property(e => e.MonetaryValue).HasColumnType("decimal(18, 2)");
 
             entity.HasOne(d => d.Competition).WithMany(p => p.Prizes)
                 .HasForeignKey(d => d.CompetitionId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Prizes_Competition");
+
+            entity.HasOne(d => d.CertificateTemplate).WithMany(p => p.Prizes)
+                .HasForeignKey(d => d.CertificateTemplateId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FK_Prizes_CertificateTemplate");
+        });
+
+        modelBuilder.Entity<PrizeReward>(entity =>
+        {
+            entity.ToTable("PrizeRewards", "competition");
+
+            entity.Property(e => e.PrizeRewardId).HasDefaultValueSql("(newsequentialid())");
+            entity.Property(e => e.RewardName).HasMaxLength(200);
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.Quantity).HasDefaultValue(1);
+
+            entity.HasOne(d => d.Prize).WithMany(p => p.Rewards)
+                .HasForeignKey(d => d.PrizeId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_PrizeRewards_Prize");
+
+            entity.HasOne(d => d.Image).WithMany(p => p.PrizeRewards)
+                .HasForeignKey(d => d.ImageId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FK_PrizeRewards_Image");
         });
 
         modelBuilder.Entity<PrizeAward>(entity =>
@@ -746,9 +762,6 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.AwardedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.PrizeTargetTypeCode)
-                .HasMaxLength(16)
-                .IsUnicode(false);
 
             entity.HasOne(d => d.AwardedByUser).WithMany(p => p.PrizeAwardAwardedByUsers)
                 .HasForeignKey(d => d.AwardedByUserId)
@@ -787,8 +800,6 @@ public partial class LicosDbContext : DbContext
 
             entity.HasIndex(e => e.PostCode, "UQ_PublicPosts_PostCode").IsUnique();
 
-            entity.HasIndex(e => e.Slug, "UQ_PublicPosts_Slug").IsUnique();
-
             entity.Property(e => e.PublicPostId).HasDefaultValueSql("(newsequentialid())");
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
@@ -801,7 +812,6 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.RowVersion)
                 .IsRowVersion()
                 .IsConcurrencyToken();
-            entity.Property(e => e.Slug).HasMaxLength(200);
             entity.Property(e => e.StatusCode)
                 .HasMaxLength(16)
                 .IsUnicode(false)

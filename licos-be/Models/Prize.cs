@@ -9,25 +9,23 @@ public partial class Prize
 
     public Guid CompetitionId { get; set; }
 
-    public string PrizeCode { get; set; } = null!;
-
     public string PrizeName { get; set; } = null!;
 
     public string? PrizeDescription { get; set; }
 
-    public string PrizeTargetTypeCode { get; set; } = null!;
+    public decimal? MonetaryValue { get; set; }
+
+    public Guid? CertificateTemplateId { get; set; }
 
     public int? RankFrom { get; set; }
 
     public int? RankTo { get; set; }
 
-    public int? Quantity { get; set; }
-
-    public decimal? MonetaryValue { get; set; }
-
     public DateTime CreatedAt { get; set; }
 
     public virtual Competition Competition { get; set; } = null!;
+
+    public virtual CertificateTemplate? CertificateTemplate { get; set; }
 
     public virtual ICollection<PrizeAward> PrizeAwards { get; set; } = new List<PrizeAward>();
 

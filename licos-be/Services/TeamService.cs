@@ -81,6 +81,10 @@ public class TeamService : ITeamService
         if (DateTime.Now > competition.RegistrationCloseAt)
             throw new InvalidOperationException("Registration deadline has passed.");
 
+        var leaderUser = await _userRepo.GetUserByIdAsync(leaderId);
+        if (leaderUser != null && leaderUser.Status == UserStatus.Prohibited)
+            throw new InvalidOperationException("You are prohibited from participating in any competition.");
+
         var activeTeamCount = await _teamRepo.GetActiveTeamCountByCompetitionIdAsync(dto.CompetitionId);
         // MaxTeams not in schema  Eskip
         // if (competition.MaxTeams.HasValue && activeTeamCount >= competition.MaxTeams.Value)
@@ -130,6 +134,12 @@ public class TeamService : ITeamService
         if (competition.MinTeamMembers.HasValue && 1 >= competition.MinTeamMembers.Value)
         {
             team.Status = TeamStatusCode.Participating; // Participating
+            var participant = await _participantRepo.GetParticipantAsync(dto.CompetitionId, leaderId);
+            if (participant != null)
+            {
+                participant.RegistrationStatusCode = "APPROVED";
+                await _participantRepo.UpdateParticipantAsync(participant);
+            }
         }
 
         await _teamRepo.SaveChangesAsync();
@@ -204,6 +214,8 @@ public class TeamService : ITeamService
     {
         var targetUser = await _userRepo.GetUserByIdAsync(dto.UserId);
         if (targetUser == null) throw new KeyNotFoundException("Target user not found.");
+        if (targetUser.Status == UserStatus.Prohibited)
+            throw new InvalidOperationException("Target user is prohibited from participating in any competition.");
 
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) throw new KeyNotFoundException("Team not found.");
@@ -330,6 +342,18 @@ public class TeamService : ITeamService
         int acceptedCount = team.TeamMembers.Count(tm => tm.UserId != userId);
         if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value)
         {
+            if (team.Status == TeamStatusCode.Participating && team.CompetitionId != Guid.Empty)
+            {
+                foreach (var tm in team.TeamMembers.Where(m => m.UserId != userId))
+                {
+                    var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
+                    if (p != null)
+                    {
+                        p.RegistrationStatusCode = "REGISTERED";
+                        await _participantRepo.UpdateParticipantAsync(p);
+                    }
+                }
+            }
             team.Status = TeamStatusCode.Draft; // Draft
         }
 
@@ -355,6 +379,10 @@ public class TeamService : ITeamService
             {
                 throw new InvalidOperationException("You have been disqualified from this competition and cannot join any team.");
             }
+
+            var joiningUser = await _userRepo.GetUserByIdAsync(userId);
+            if (joiningUser != null && joiningUser.Status == UserStatus.Prohibited)
+                throw new InvalidOperationException("You are prohibited from participating in any competition.");
 
             // Uniqueness check
             if (team.CompetitionId == null) throw new InvalidOperationException("Team is not associated with a competition.");
@@ -390,7 +418,31 @@ public class TeamService : ITeamService
             int newAcceptedCount = team.TeamMembers.Count + 1; // +1 for the newly accepted member
             if (team.Competition?.MinTeamMembers.HasValue == true && newAcceptedCount >= team.Competition.MinTeamMembers.Value)
             {
+                bool wasDraft = team.Status != TeamStatusCode.Participating;
                 team.Status = TeamStatusCode.Participating; // Participating
+
+                if (wasDraft)
+                {
+                    foreach (var tm in team.TeamMembers)
+                    {
+                        var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
+                        if (p != null)
+                        {
+                            p.RegistrationStatusCode = "APPROVED";
+                            await _participantRepo.UpdateParticipantAsync(p);
+                        }
+                    }
+                }
+
+                if (team.CompetitionId != Guid.Empty)
+                {
+                    var newP = await _participantRepo.GetParticipantAsync(team.CompetitionId, userId);
+                    if (newP != null)
+                    {
+                        newP.RegistrationStatusCode = "APPROVED";
+                        await _participantRepo.UpdateParticipantAsync(newP);
+                    }
+                }
             }
         }
         else if (dto.State == (byte)InviteState.Declined) // Decline
@@ -443,6 +495,18 @@ public class TeamService : ITeamService
         int acceptedCount = team.TeamMembers.Count(tm => tm.UserId != userId);
         if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value)
         {
+            if (team.Status == TeamStatusCode.Participating && team.CompetitionId != Guid.Empty)
+            {
+                foreach (var tm in team.TeamMembers.Where(m => m.UserId != userId))
+                {
+                    var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
+                    if (p != null)
+                    {
+                        p.RegistrationStatusCode = "REGISTERED";
+                        await _participantRepo.UpdateParticipantAsync(p);
+                    }
+                }
+            }
             team.Status = TeamStatusCode.Draft; // Draft
         }
 

@@ -1,4 +1,4 @@
-using licos_be.Configuration;
+﻿using licos_be.Configuration;
 using licos_be.Hubs;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
@@ -93,11 +93,14 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IGoogleTokenVerifier, GoogleTokenVerifier>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ISubmissionService, SubmissionService>();
+builder.Services.AddScoped<IAppealCaseService, licos_be.Services.AppealCaseService>();
 
 builder.Services.AddScoped<ITeamRepository, TeamRepository>();
+builder.Services.AddScoped<ICompetitionRepository, CompetitionRepository>();
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ITeamService, TeamService>();
+builder.Services.AddScoped<ICompetitionService, CompetitionService>();
 builder.Services.AddScoped<IParticipantRepository, ParticipantRepository>();
 builder.Services.AddScoped<IPrizeRepository, PrizeRepository>();
 builder.Services.AddScoped<IParticipantService, ParticipantService>();
@@ -130,7 +133,8 @@ builder.Services.AddScoped<IScoreService, ScoreService>();
 // Media
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
 builder.Services.AddScoped<IMediaService, MediaService>();
-
+builder.Services.AddScoped<ICertificateRepository, CertificateRepository>();
+builder.Services.AddScoped<ICertificateService, CertificateService>();
 
 var app = builder.Build();
 
@@ -139,7 +143,7 @@ if (app.Environment.IsDevelopment())
     using (var scope = app.Services.CreateScope())
     {
         var db = scope.ServiceProvider.GetRequiredService<LicosDbContext>();
-        // db.Database.EnsureDeleted();   // DA XOA: dong nay xoa toan bo DB moi lan chay!
+         //db.Database.EnsureDeleted();   // DA XOA: dong nay xoa toan bo DB moi lan chay!
         var created = db.Database.EnsureCreated();  // Chi tao DB neu chua ton tai
 
         // Chi seed data khi DB vua duoc tao moi (lan dau tien)
