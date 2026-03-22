@@ -1,11 +1,89 @@
-﻿using licos_be.Models;
+using licos_be.DTOs;
+using licos_be.Models;
+using Microsoft.EntityFrameworkCore.Storage;
 
-namespace licos_be.Interfaces.IRepositories
+namespace licos_be.Interfaces.IRepositories;
+
+public interface ICompetitionRepository
 {
-    public interface ICompetitionRepository
-    {
-        Task<Competition?> GetByIdAsync(Guid competitionId);
+    Task<Competition?> GetByIdAsync(Guid competitionId);
 
-        Task UpdateAsync(Competition competition);
-    }
+    Task<IReadOnlyCollection<CompetitionResponse>> ListAsync(
+        string? normalizedStatus,
+        bool mine,
+        Guid currentUserId,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionResponse?> GetByIdAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<AuthCompetitionSummaryResponse>> GetAuthSummariesAsync(
+        string? normalizedStatus,
+        CancellationToken cancellationToken);
+
+    Task<AuthCompetitionDetailResponse?> GetAuthDetailAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<CompetitionPrizeResponse>> GetPrizesAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<CompetitionMediaResponse>> GetMediaAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<CompetitionResultItemResponse>> GetRankingAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionParticipant?> GetParticipantAsync(
+        Guid competitionId,
+        Guid userId,
+        CancellationToken cancellationToken);
+
+    Task<(Guid TeamId, string TeamName, byte TeamStatus)?> GetUserTeamInfoAsync(
+        Guid competitionId,
+        Guid userId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<UserPendingInviteResponse>> GetPendingInvitesAsync(
+        Guid competitionId,
+        Guid userId,
+        CancellationToken cancellationToken);
+
+    Task<bool> ExistsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<ScoringCriterionResponse>> GetScoringCriteriaAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<Competition?> GetCompetitionAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<ScoringCriterion>> GetScoringCriteriaEntitiesAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<decimal>> GetActiveScoringCriteriaWeightsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    void AddCompetition(Competition competition);
+
+    void RemoveCompetition(Competition competition);
+
+    void AddScoringCriteria(IEnumerable<ScoringCriterion> criteria);
+
+    void RemoveScoringCriteria(IEnumerable<ScoringCriterion> criteria);
+
+    void AddAuditLog(AuditLog auditLog);
+
+    Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
+
+    Task SaveChangesAsync(CancellationToken cancellationToken);
 }

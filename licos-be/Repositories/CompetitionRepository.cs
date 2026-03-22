@@ -1,10 +1,11 @@
-using System.Linq.Expressions;
+using DocumentFormat.OpenXml.InkML;
 using licos_be.Constants;
 using licos_be.DTOs;
-using licos_be.Interfaces.Repositories;
+using licos_be.Interfaces.IRepositories;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using System.Linq.Expressions;
 
 namespace licos_be.Repositories;
 
@@ -58,6 +59,12 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             IsActive = criterion.IsActive,
             CreatedAt = criterion.CreatedAt
         };
+
+    public async Task<Competition?> GetByIdAsync(Guid competitionId)
+    {
+        return await _dbContext.Competitions
+            .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
+    }
 
     public async Task<IReadOnlyCollection<CompetitionResponse>> ListAsync(
         string? normalizedStatus,

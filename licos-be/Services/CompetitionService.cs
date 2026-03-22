@@ -1,6 +1,6 @@
 using System.Text.Json;
 using licos_be.DTOs;
-using licos_be.Interfaces.Repositories;
+using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
 using Microsoft.AspNetCore.Http;
