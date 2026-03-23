@@ -7,5 +7,6 @@ namespace licos_be.Interfaces.IServices
     {
         Task<List<CriterionScoreDto>> GetScoreSheet(Guid submissionId, Guid judgeId);
         Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request);
+        Task<ScorePageDto> GetScorePage(Guid submissionId, Guid judgeId);
     }
 }

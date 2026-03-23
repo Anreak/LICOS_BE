@@ -50,20 +50,34 @@ namespace licos_be.Services
                 };
             }).ToList();
         }
-
         public async Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request)
         {
-            var criteria = await _scoreRepository.GetCriteriaByCompetition(request.CompetitionId);
+            // Lay submission tu repository
+            var submission = await _submissionRepository.GetById(submissionId);
+            if (submission == null)
+                throw new Exception("Submission not found");
+
+            // Version submission 
+            var latestVersion = submission.SubmissionVersions
+                 .Where(v => v.SubmissionId == submissionId)
+                .OrderByDescending(v => v.SubmissionVersionId)
+                .FirstOrDefault();
+
+            if (latestVersion == null)
+                throw new Exception("No submission version found for this submission.");
+
+            var criteria = await _scoreRepository.GetCriteriaByCompetition(submission.CompetitionId);
 
             decimal rawTotal = 0;
             decimal normalizedTotal = 0;
 
+            // Create JudgeScoreSheet
             var sheet = new JudgeScoreSheet
             {
                 JudgeScoreSheetId = Guid.NewGuid(),
-                CompetitionId = request.CompetitionId,
+                CompetitionId = submission.CompetitionId,
                 SubmissionId = submissionId,
-                ScoredVersionId = request.ScoredVersionId,
+                ScoredVersionId = latestVersion.SubmissionVersionId, 
                 JudgeUserId = judgeId,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow,
@@ -77,22 +91,17 @@ namespace licos_be.Services
             foreach (var s in request.Scores)
             {
                 var criterion = criteria.FirstOrDefault(c => c.CriterionId == s.CriterionId);
-
                 if (criterion == null)
                     throw new Exception("Criterion not found");
 
-                // Validate điểm không vượt max
+                // Validate Score
                 if (s.RawScore > criterion.MaxScore)
                 {
                     throw new Exception($"{criterion.CriterionName} cannot exceed {criterion.MaxScore}");
                 }
 
-                // cộng raw score
                 rawTotal += s.RawScore;
-
-                // tính weighted score
                 var weightedScore = (s.RawScore / criterion.MaxScore) * criterion.WeightPct;
-
                 normalizedTotal += weightedScore;
 
                 items.Add(new JudgeScoreItem
@@ -116,6 +125,27 @@ namespace licos_be.Services
             await _submissionRepository.UpdateSubmissionStatus(submissionId, "GRADED");
 
             return "Score saved successfully.";
+        }
+
+        public async Task<ScorePageDto> GetScorePage(Guid submissionId, Guid judgeId)
+        {
+            var submissionDetail = await _scoreRepository.GetScoreSubmissionDetail(submissionId);
+
+            if (submissionDetail == null)
+                throw new Exception("Submission not found");
+
+            var scores = await GetScoreSheet(submissionId, judgeId);
+
+            submissionDetail.AttachmentCount =
+               (!string.IsNullOrEmpty(submissionDetail.SourceCodeUrl) ? 1 : 0) +
+               (!string.IsNullOrEmpty(submissionDetail.DemoUrl) ? 1 : 0) +
+               (!string.IsNullOrEmpty(submissionDetail.ArtifactPath) ? 1 : 0);
+
+            return new ScorePageDto
+            {
+                scoreSubmissionDetail = submissionDetail,
+                Scores = scores
+            };
         }
     }
 }
