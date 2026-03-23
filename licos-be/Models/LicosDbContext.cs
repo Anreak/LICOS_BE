@@ -334,7 +334,7 @@ public partial class LicosDbContext : DbContext
                 .HasDefaultValueSql("(newsequentialid())")
                 .HasColumnName("FieldID");
             entity.Property(e => e.FieldName).HasMaxLength(50);
-            entity.Property(e => e.Style).HasMaxLength(500);
+            entity.Property(e => e.Style).HasMaxLength(200);
             entity.Property(e => e.TemplateId).HasColumnName("TemplateID");
 
             entity.HasOne(d => d.Template).WithMany(p => p.CertTemplateFields)

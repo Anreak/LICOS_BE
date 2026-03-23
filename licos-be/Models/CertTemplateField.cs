@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace licos_be.Models;
@@ -14,10 +14,6 @@ public partial class CertTemplateField
     public int? PosX { get; set; }
 
     public int? PosY { get; set; }
-
-    public int? Width { get; set; }
-
-    public int? Height { get; set; }
 
     public string? Style { get; set; }
 

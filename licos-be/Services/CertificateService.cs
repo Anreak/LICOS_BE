@@ -38,7 +38,6 @@ public class CertificateService : ICertificateService
 
     public async Task<Guid> CreateTemplateAsync(CertificateTemplate template, IEnumerable<CertTemplateField> fields, IFormFile? backgroundFile)
     {
-        var fieldList = fields.ToList();
         if (backgroundFile != null)
         {
             var uploadResult = await _mediaService.UploadMediaAsync(backgroundFile);
@@ -53,52 +52,42 @@ public class CertificateService : ICertificateService
         await _repo.AddTemplateAsync(template);
         await _repo.SaveChangesAsync(); // Save to get ID
 
-        foreach (var field in fieldList)
+        foreach (var field in fields)
         {
             field.TemplateId = template.CertificateTemplateId;
         }
-        await _repo.AddFieldsBatchAsync(fieldList);
+        await _repo.AddFieldsBatchAsync(fields);
         await _repo.SaveChangesAsync();
 
         return template.CertificateTemplateId;
     }
 
-    public async Task UpdateTemplateAsync(Guid templateId, CertificateTemplate templateDto, IEnumerable<CertTemplateField> fields, IFormFile? backgroundFile)
+    public async Task UpdateTemplateAsync(Guid templateId, CertificateTemplate template, IEnumerable<CertTemplateField> fields, IFormFile? backgroundFile)
     {
-        var fieldList = fields.ToList();
         var existing = await _repo.GetTemplateByIdAsync(templateId) ?? throw new Exception("Template not found");
         
-        ValidateNotLockedByRegistration(existing);
-
-        if (await _repo.TemplateNameExistsAsync(existing.CreatedByUserId, templateDto.TemplateName, templateId))
+        if (await _repo.TemplateNameExistsAsync(existing.CreatedByUserId, template.TemplateName, templateId))
         {
-            throw new Exception($"A template with the name '{templateDto.TemplateName}' already exists.");
+            throw new Exception($"A template with the name '{template.TemplateName}' already exists.");
         }
 
-        existing.TemplateName = templateDto.TemplateName;
-        existing.Description = templateDto.Description;
-        existing.IsActive = templateDto.IsActive;
+        existing.TemplateName = template.TemplateName;
+        existing.Description = template.Description;
+        existing.IsActive = template.IsActive;
         existing.UpdatedAt = DateTime.UtcNow;
 
         if (backgroundFile != null)
         {
-            // Clean up old background media before assigning new one
-            if (existing.BackgroundMediaId.HasValue)
-            {
-                await _mediaService.DeleteCompetitionMediaAsync(existing.BackgroundMediaId.Value);
-            }
-
-            var stream = backgroundFile.OpenReadStream();
-            var uploadResult = await _mediaService.UploadImageStreamAsync(Guid.Empty, stream, backgroundFile.FileName, "CERT_BACKGROUND");
+            var uploadResult = await _mediaService.UploadMediaAsync(backgroundFile);
             existing.BackgroundMediaId = uploadResult.MediaId;
         }
 
         await _repo.RemoveFieldsByTemplateIdAsync(templateId);
-        foreach (var field in fieldList)
+        foreach (var field in fields)
         {
             field.TemplateId = templateId;
         }
-        await _repo.AddFieldsBatchAsync(fieldList);
+        await _repo.AddFieldsBatchAsync(fields);
         
         await _repo.UpdateTemplateAsync(existing);
         await _repo.SaveChangesAsync();
@@ -107,15 +96,6 @@ public class CertificateService : ICertificateService
     public async Task DeleteTemplateAsync(Guid templateId)
     {
         var template = await _repo.GetTemplateByIdAsync(templateId) ?? throw new Exception("Template not found");
-        
-        ValidateNotLockedByRegistration(template);
-
-        // Delete background media if exists
-        if (template.BackgroundMediaId.HasValue)
-        {
-            await _mediaService.DeleteCompetitionMediaAsync(template.BackgroundMediaId.Value);
-        }
-
         await _repo.DeleteTemplateAsync(template);
         await _repo.SaveChangesAsync();
     }
@@ -125,35 +105,20 @@ public class CertificateService : ICertificateService
         return await _repo.GetTemplatesByCreatedUserAsync(userId);
     }
 
-    public async Task<byte[]> GeneratePreviewAsync(Guid? templateId, string? backgroundSource, IEnumerable<CertTemplateField> fields)
+    public async Task<byte[]> GeneratePreviewAsync(Guid? templateId, string? backgroundBase64, IEnumerable<CertTemplateField> fields)
     {
         Image bgImage;
-        if (!string.IsNullOrEmpty(backgroundSource))
+        if (!string.IsNullOrEmpty(backgroundBase64))
         {
-            if (backgroundSource.StartsWith("http"))
-            {
-                using var client = new HttpClient();
-                var stream = await client.GetStreamAsync(backgroundSource);
-                bgImage = await Image.LoadAsync(stream);
-            }
-            else
-            {
-                try
-                {
-                    var bytes = Convert.FromBase64String(backgroundSource.Split(',').Last());
-                    bgImage = Image.Load(bytes);
-                }
-                catch (FormatException)
-                {
-                    throw new Exception("Invalid background image format. Expected Base64 or URL.");
-                }
-            }
+            var bytes = Convert.FromBase64String(backgroundBase64.Split(',').Last());
+            bgImage = Image.Load(bytes);
         }
         else if (templateId.HasValue)
         {
             var template = await _repo.GetTemplateByIdAsync(templateId.Value);
             if (template?.BackgroundMedia?.Url == null) throw new Exception("Background not found");
-            
+            // In a real app, you'd download the image from Cloudinary URL or keep a local cache
+            // For now, let's assume we can load from URL (need HttpClient)
             using var client = new HttpClient();
             var stream = await client.GetStreamAsync(template.BackgroundMedia.Url);
             bgImage = await Image.LoadAsync(stream);
@@ -283,100 +248,15 @@ public class CertificateService : ICertificateService
 
             if (string.IsNullOrEmpty(text)) continue;
 
-            // Extract style properties
-            var fontFamilyName = style.TryGetProperty("fontFamily", out var ff) ? ff.GetString() ?? "Arial" : "Arial";
+            // Use SystemFonts or load specific .ttf
+            var fontSize = GetFontSize(style, image.Height);
+            var font = SystemFonts.CreateFont("Arial", fontSize); 
             var color = Color.ParseHex(style.TryGetProperty("color", out var c) ? c.GetString() ?? "#000000" : "#000000");
-            var isBold = style.TryGetProperty("fontWeight", out var fw) && fw.ValueKind == JsonValueKind.String && fw.GetString() == "bold";
-            var isItalic = style.TryGetProperty("fontStyle", out var fst) && fst.ValueKind == JsonValueKind.String && fst.GetString() == "italic";
-            var textAlignStr = style.TryGetProperty("textAlign", out var ta) ? ta.GetString() ?? "center" : "center";
-
-            var fontStyle = FontStyle.Regular;
-            if (isBold && isItalic) fontStyle = FontStyle.BoldItalic;
-            else if (isBold) fontStyle = FontStyle.Bold;
-            else if (isItalic) fontStyle = FontStyle.Italic;
-
-            var horizontalAlignment = HorizontalAlignment.Center;
-            if (textAlignStr == "left") horizontalAlignment = HorizontalAlignment.Left;
-            else if (textAlignStr == "right") horizontalAlignment = HorizontalAlignment.Right;
-
-            var fontSize = GetFontSize(style, image.Width);
-            Font? font = null;
-            try
-            {
-                // Try finding the requested font, otherwise fallback to Arial
-                font = SystemFonts.CreateFont(fontFamilyName, fontSize, fontStyle);
-            }
-            catch
-            {
-                font = SystemFonts.CreateFont("Arial", fontSize, fontStyle);
-            }
 
             var x = (float)((field.PosX ?? 0) * image.Width / 100);
             var y = (float)((field.PosY ?? 0) * image.Height / 100);
-
-            // Text bounding box clamping
-            var bbWidth = (field.Width ?? 0) > 0 
-                ? (float)(field.Width.Value * image.Width / 100.0) 
-                : 0f;
-
-            if (bbWidth > 0 && font != null)
-            {
-                var options = new TextOptions(font);
-                var measured = TextMeasurer.MeasureSize(text, options);
-                
-                // Shrink text until it fits within the bounding box width (minimum 6px)
-                while (measured.Width > bbWidth && fontSize > 6f)
-                {
-                    fontSize -= 0.5f;
-                    try { font = SystemFonts.CreateFont(fontFamilyName, fontSize, fontStyle); }
-                    catch { font = SystemFonts.CreateFont("Arial", fontSize, fontStyle); }
-                    
-                    options = new TextOptions(font);
-                    measured = TextMeasurer.MeasureSize(text, options);
-                }
-            }
             
-            // Since the UI uses `padding: 4px`, the text visually starts 4 pixels indented from the box boundaries.
-            // But this 4px is in the UI's 1000px coordinate system, so it needs to scale with image.Width.
-            var scaleRatio = image.Width / 1000f;
-            var paddingOffset = 4f * scaleRatio;
-
-            // In HTML/CSS, the text height is line-height: 1.2 * fontSize. 
-            // The symmetrical padding adds 8px total. Wait, the exact center of the UI box is:
-            // Y + paddingTop + (1.2 * fontSize) / 2 = Y + 4px + 0.6 * fontSize.
-            // ImageSharp's VerticalAlignment.Center perfectly aligns the em-box center to the origin!
-            var verticalCenterOffset = 0.6f * fontSize; 
-
-            var originX = x + paddingOffset;
-            var originY = y + paddingOffset + verticalCenterOffset;
-            var vertAlign = VerticalAlignment.Bottom; // Legacy default
-
-            if (bbWidth > 0)
-            {
-                // Box mode: use VerticalAlignment.Center at the exact calculated CSS box center
-                vertAlign = VerticalAlignment.Center;
-                
-                if (horizontalAlignment == HorizontalAlignment.Center)
-                    originX = x + (bbWidth / 2);
-                else if (horizontalAlignment == HorizontalAlignment.Right)
-                    originX = x + bbWidth - paddingOffset;
-            }
-            else
-            {
-                // Legacy mode: x,y is Center-Bottom
-                horizontalAlignment = HorizontalAlignment.Center;
-                originX = x;
-                originY = y;
-            }
-
-            var textOptions = new RichTextOptions(font!)
-            {
-                HorizontalAlignment = horizontalAlignment,
-                VerticalAlignment = vertAlign,
-                Origin = new PointF(originX, originY)
-            };
-
-            image.Mutate(ctx => ctx.DrawText(textOptions, text, color));
+            image.Mutate(ctx => ctx.DrawText(text, font, color, new PointF(x, y)));
         }
     }
 
@@ -388,54 +268,27 @@ public class CertificateService : ICertificateService
         var qrBytes = qrCode.GetGraphic(20);
         using var qrImage = Image.Load(qrBytes);
 
-        var widthPercent = field.Width ?? 10;
-        if (widthPercent <= 0) widthPercent = 10; // Fallback
+        var style = JsonSerializer.Deserialize<JsonElement>(field.Style ?? "{}");
+        var widthPercent = style.TryGetProperty("width", out var w) ? w.GetSingle() : 10f;
         
-        var targetWidth = (int)((float)widthPercent * image.Width / 100.0f);
+        var targetWidth = (int)(widthPercent * image.Width / 100);
         qrImage.Mutate(ctx => ctx.Resize(targetWidth, targetWidth));
 
-        int x, y;
-        if ((field.Width ?? 0) > 0)
-        {
-            // Box mode: x,y is Top-Left
-            x = (int)((field.PosX ?? 0) * image.Width / 100);
-            y = (int)((field.PosY ?? 0) * image.Height / 100);
-        }
-        else
-        {
-            // Legacy mode: x,y is Bottom-Center
-            x = (int)((field.PosX ?? 0) * image.Width / 100) - (targetWidth / 2);
-            y = (int)((field.PosY ?? 0) * image.Height / 100) - targetWidth;
-        }
+        var x = (int)((field.PosX ?? 0) * image.Width / 100) - (targetWidth / 2);
+        var y = (int)((field.PosY ?? 0) * image.Height / 100) - (targetWidth / 2);
 
         image.Mutate(ctx => ctx.DrawImage(qrImage, new Point(x, y), 1f));
     }
 
-    private float GetFontSize(JsonElement style, int imageWidth)
+    private float GetFontSize(JsonElement style, int imageHeight)
     {
-        float baseSize = 24f;
         if (style.TryGetProperty("fontSize", out var fs))
         {
-            if (fs.ValueKind == JsonValueKind.Number)
-            {
-                baseSize = fs.GetSingle();
-            }
-            else if (fs.ValueKind == JsonValueKind.String)
-            {
-                var strValue = fs.GetString();
-                if (!string.IsNullOrEmpty(strValue))
-                {
-                    strValue = strValue.Replace("px", "").Trim();
-                    if (float.TryParse(strValue, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsedSize))
-                    {
-                        baseSize = parsedSize;
-                    }
-                }
-            }
+            // fontSize is likely in pixels or points from FE canvas, need to scale to background image height if necessary
+            // For now, assume it's absolute
+            return fs.GetSingle();
         }
-        // SCALE: FE canvas max-width is 1000px. 
-        // We scale the font size proportionally to the actual background image width.
-        return baseSize * (imageWidth / 1000f);
+        return 24f;
     }
 
     private Dictionary<string, string> GetMockData()
@@ -449,13 +302,5 @@ public class CertificateService : ICertificateService
             { CertificateFields.CertificateId, "CERT-12345-6789" },
             { CertificateFields.AwardNote, "Outstanding performance in the algorithm round." }
         };
-    }
-
-    private void ValidateNotLockedByRegistration(CertificateTemplate template)
-    {
-        if (template.Prizes != null && template.Prizes.Any(p => p.Competition != null && p.Competition.RegistrationOpenAt <= DateTime.UtcNow))
-        {
-            throw new InvalidOperationException("Cannot modify or delete certificate template after competition registration has opened.");
-        }
     }
 }

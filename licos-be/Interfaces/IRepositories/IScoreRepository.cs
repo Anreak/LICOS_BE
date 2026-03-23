@@ -1,5 +1,4 @@
-﻿using licos_be.DTOs.Score;
-using licos_be.Models;
+﻿using licos_be.Models;
 
 namespace licos_be.Interfaces.IRepositories
 {
@@ -16,7 +15,6 @@ namespace licos_be.Interfaces.IRepositories
         Task<JudgeScoreSheet?> GetScoreSheet(Guid submissionId, Guid judgeId);
 
         Task<List<JudgeScoreItem>> GetScoreItems(Guid sheetId);
-        Task<ScoreSubmissionDetailDto?> GetScoreSubmissionDetail(Guid submissionId);
 
     }
 }

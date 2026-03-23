@@ -61,8 +61,6 @@ public class CertificateController : ControllerBase
             FieldName = f.FieldName,
             PosX = (int)f.X,
             PosY = (int)f.Y,
-            Width = (int)f.Width,
-            Height = (int)f.Height,
             Style = f.Style
         });
 
@@ -83,24 +81,7 @@ public class CertificateController : ControllerBase
     {
         var template = await _certificateService.GetTemplateAsync(id);
         if (template == null) return NotFound();
-
-        var dto = new CertificateTemplateDetailDto
-        {
-            CertificateTemplateId = template.CertificateTemplateId,
-            TemplateName = template.TemplateName,
-            BackgroundImageUrl = template.BackgroundMedia?.Url,
-            Fields = template.CertTemplateFields.Select(f => new CertificateFieldDto
-            {
-                FieldName = f.FieldName ?? "",
-                X = f.PosX ?? 0,
-                Y = f.PosY ?? 0,
-                Width = f.Width ?? 0,
-                Height = f.Height ?? 0,
-                Style = f.Style ?? "{}"
-            }).ToList()
-        };
-
-        return Ok(dto);
+        return Ok(template);
     }
 
     [HttpPut("templates/{id}")]
@@ -122,8 +103,6 @@ public class CertificateController : ControllerBase
             FieldName = f.FieldName,
             PosX = (int)f.X,
             PosY = (int)f.Y,
-            Width = (int)f.Width,
-            Height = (int)f.Height,
             Style = f.Style
         });
 
@@ -163,8 +142,6 @@ public class CertificateController : ControllerBase
             FieldName = f.FieldName,
             PosX = (int)f.X,
             PosY = (int)f.Y,
-            Width = (int)f.Width,
-            Height = (int)f.Height,
             Style = f.Style
         });
 

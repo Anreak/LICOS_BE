@@ -23,7 +23,7 @@ namespace licos_be.Controllers
         {
             var judgeId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
-            var result = await _scoreService.GetScorePage(submissionId, judgeId);
+            var result = await _scoreService.GetScoreSheet(submissionId, judgeId);
 
             return Ok(result);
         }
