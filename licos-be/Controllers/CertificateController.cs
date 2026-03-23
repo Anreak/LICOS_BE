@@ -53,7 +53,6 @@ public class CertificateController : ControllerBase
             Description = dto.Description,
             CreatedByUserId = userId.Value,
             TemplateCode = Guid.NewGuid().ToString("N").Substring(0, 8).ToUpper(), // Short unique code
-            HtmlTemplate = "", // Not used in this ImageSharp implementation but required by model
             IsActive = true
         };
 
