@@ -6,9 +6,9 @@ namespace licos_be.Interfaces.IServices
         Task<object> GetFinalizePreview(Guid competitionId);
         Task FinalizeCompetitionAsync(Guid competitionId, Guid finalizedByUserId);
 
-        Task<List<LeaderboardDto>> GetLeaderboardPreview(Guid competitionId);
+        Task<List<LeaderboardDto>> GetLeaderboardPreview(Guid competitionId, string? search);
 
         Task PublishResultsAsync(Guid competitionId, Guid userId);
-        Task<List<OfficialLeaderboardDto>> GetPublicLeaderboardAsync(Guid competitionId);
+        Task<List<OfficialLeaderboardDto>> GetPublicLeaderboardAsync(Guid competitionId, string? search);
     }
 }

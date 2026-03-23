@@ -306,10 +306,56 @@ namespace licos_be.Services
             }
         }
 
-        public async Task<List<LeaderboardDto>> GetLeaderboardPreview(Guid competitionId)
+        //public async Task<List<LeaderboardDto>> GetLeaderboardPreview(Guid competitionId)
+        //{
+
+        //    var leaderboard = await _context.OfficialScores
+        //        .Where(x => x.CompetitionId == competitionId)
+        //        .OrderBy(x => x.RankNumber)
+        //        .Select(x => new LeaderboardDto
+        //        {
+        //            RankNumber = x.RankNumber,
+        //            SubmissionId = x.SubmissionId,
+
+        //            Name = x.Submission.TeamId != null
+        //                ? x.Submission.Team.TeamName
+        //                : x.Submission.CreatedByUser.FullName,
+
+        //            //JudgeAvg = x.Submission.JudgeScoreSheets
+        //            //    .Where(js => js.IsFinalized)
+        //            //    .Select(js => (decimal?)js.NormalizedScore)
+        //            //    .Average() ?? 0,
+
+        //            FinalScore = x.FinalScore,
+        //            OrganizerNormalizedScore = x.OrganizerNormalizedScore,
+        //            LikeNormalizedScore = x.LikeNormalizedScore,
+        //            IsPublished = x.IsPublished
+        //        })
+        //        .ToListAsync();
+
+        //    return leaderboard;
+        //}
+        public async Task<List<LeaderboardDto>> GetLeaderboardPreview(Guid competitionId, string? search)
         {
-            var leaderboard = await _context.OfficialScores
+            var query = _context.OfficialScores
                 .Where(x => x.CompetitionId == competitionId)
+                .Include(x => x.Submission)
+                    .ThenInclude(s => s.Team)
+                .Include(x => x.Submission)
+                    .ThenInclude(s => s.CreatedByUser)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                query = query.Where(x =>
+                    (x.Submission.TeamId != null &&
+                     EF.Functions.Like(x.Submission.Team.TeamName, $"%{search}%"))
+                    ||
+                    (x.Submission.TeamId == null &&
+                     EF.Functions.Like(x.Submission.CreatedByUser.FullName, $"%{search}%"))
+                );
+            }
+            var leaderboard = await query
                 .OrderBy(x => x.RankNumber)
                 .Select(x => new LeaderboardDto
                 {
@@ -319,7 +365,7 @@ namespace licos_be.Services
                     Name = x.Submission.TeamId != null
                         ? x.Submission.Team.TeamName
                         : x.Submission.CreatedByUser.FullName,
-         
+
                     //JudgeAvg = x.Submission.JudgeScoreSheets
                     //    .Where(js => js.IsFinalized)
                     //    .Select(js => (decimal?)js.NormalizedScore)
@@ -413,7 +459,7 @@ namespace licos_be.Services
             }
         }
 
-        public async Task<List<OfficialLeaderboardDto>> GetPublicLeaderboardAsync(Guid competitionId)
+        public async Task<List<OfficialLeaderboardDto>> GetPublicLeaderboardAsync(Guid competitionId, string? search)
         {
             var competition = await _context.Competitions
                 .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
@@ -424,8 +470,27 @@ namespace licos_be.Services
             if (competition.ResultsPublishedAt == null)
                 return new List<OfficialLeaderboardDto>();
 
-            var leaderboard = await _context.OfficialScores
+            var query = _context.OfficialScores
                 .Where(x => x.CompetitionId == competitionId && x.IsPublished)
+                .Include(x => x.Submission)
+                    .ThenInclude(s => s.Team)
+                .Include(x => x.Submission)
+                    .ThenInclude(s => s.CreatedByUser)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                query = query.Where(x =>
+                    (x.Submission.TeamId != null &&
+                     EF.Functions.Like(x.Submission.Team.TeamName, $"%{search}%"))
+                    ||
+                    (x.Submission.TeamId == null &&
+                     EF.Functions.Like(x.Submission.CreatedByUser.FullName, $"%{search}%"))
+                );
+            }
+
+
+            var leaderboard = await query
                 .OrderBy(x => x.RankNumber)
                 .Select(x => new OfficialLeaderboardDto
                 {
