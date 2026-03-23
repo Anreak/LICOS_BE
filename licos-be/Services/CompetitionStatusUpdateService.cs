@@ -1,0 +1,326 @@
+using System.Text.Json;
+using licos_be.Hubs;
+using licos_be.Interfaces.Services;
+using licos_be.Models;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+
+namespace licos_be.Services;
+
+public sealed class CompetitionStatusUpdateService(
+    LicosDbContext dbContext,
+    IHubContext<NotificationHub> hubContext,
+    ILogger<CompetitionStatusUpdateService> logger) : ICompetitionStatusUpdateService
+{
+    private const string StatusRegistrationOpen = "REGISTRATION_OPEN";
+    private const string StatusSubmissionOpen = "SUBMISSION_OPEN";
+    private const string StatusJudging = "JUDGING";
+    private const string StatusResultsPublished = "RESULTS_PUBLISHED";
+    private const string StatusAppealOpen = "APPEAL_OPEN";
+    private const string StatusAwarding = "AWARDING";
+    private const string StatusClosed = "CLOSED";
+
+    private readonly LicosDbContext _dbContext = dbContext;
+    private readonly IHubContext<NotificationHub> _hubContext = hubContext;
+    private readonly ILogger<CompetitionStatusUpdateService> _logger = logger;
+
+    private static readonly string[] AutoManagedStatuses =
+    [
+        StatusRegistrationOpen,
+        StatusSubmissionOpen,
+        StatusJudging,
+        StatusResultsPublished,
+        StatusAppealOpen,
+        StatusAwarding
+    ];
+
+    public async Task<CompetitionStatusUpdateSummary> UpdateCompetitionStatusesAsync(CancellationToken cancellationToken)
+    {
+        var nowUtc = DateTime.UtcNow;
+        var candidates = await _dbContext.Competitions
+            .AsNoTracking()
+            .Where(x => AutoManagedStatuses.Contains(x.StatusCode))
+            .OrderBy(x => x.CompetitionId)
+            .Select(x => new CompetitionStatusCandidate(
+                x.CompetitionId,
+                x.StatusCode,
+                x.SubmissionOpenAt,
+                x.SubmissionCloseAt,
+                x.ResultsPublishedAt,
+                x.AppealCloseAt,
+                x.ClosedAt))
+            .ToListAsync(cancellationToken);
+
+        var warningCount = 0;
+        var transitionCount = 0;
+        var auditLogs = new List<AuditLog>();
+        var transitionEvents = new List<CompetitionStatusChangedEvent>();
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            foreach (var candidate in candidates)
+            {
+                var decision = EvaluateTransition(candidate, nowUtc);
+                if (decision.WarningCode is not null)
+                {
+                    warningCount++;
+                    _logger.LogWarning(
+                        "Skipped auto status update for competition {CompetitionId}. Status={StatusCode}, WarningCode={WarningCode}, Message={WarningMessage}",
+                        candidate.CompetitionId,
+                        candidate.StatusCode,
+                        decision.WarningCode,
+                        decision.WarningMessage);
+                    continue;
+                }
+
+                if (decision.NextStatusCode is null || decision.RuleCode is null)
+                {
+                    continue;
+                }
+
+                var currentStatus = candidate.StatusCode;
+                var nextStatus = decision.NextStatusCode;
+                var affectedRows = await _dbContext.Competitions
+                    .Where(x => x.CompetitionId == candidate.CompetitionId && x.StatusCode == currentStatus)
+                    .ExecuteUpdateAsync(
+                        setters => setters
+                            .SetProperty(x => x.StatusCode, _ => nextStatus)
+                            .SetProperty(x => x.PreviousStatusCode, _ => (string?)null)
+                            .SetProperty(x => x.PausedAt, _ => (DateTime?)null)
+                            .SetProperty(x => x.PausedByUserId, _ => (Guid?)null)
+                            .SetProperty(x => x.PauseReason, _ => (string?)null)
+                            .SetProperty(x => x.UpdatedAt, _ => nowUtc)
+                            .SetProperty(x => x.UpdatedByUserId, _ => (Guid?)null),
+                        cancellationToken);
+
+                if (affectedRows == 0)
+                {
+                    _logger.LogInformation(
+                        "Skipped stale competition status update for competition {CompetitionId}. ExpectedCurrentStatus={ExpectedStatus}, TargetStatus={TargetStatus}",
+                        candidate.CompetitionId,
+                        currentStatus,
+                        nextStatus);
+                    continue;
+                }
+
+                transitionCount++;
+                transitionEvents.Add(new CompetitionStatusChangedEvent(
+                    candidate.CompetitionId,
+                    currentStatus,
+                    nextStatus,
+                    decision.RuleCode,
+                    nowUtc));
+                auditLogs.Add(BuildAuditLog(
+                    candidate.CompetitionId,
+                    currentStatus,
+                    nextStatus,
+                    decision.RuleCode,
+                    nowUtc));
+            }
+
+            if (auditLogs.Count > 0)
+            {
+                _dbContext.AuditLogs.AddRange(auditLogs);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+
+        foreach (var transitionEvent in transitionEvents)
+        {
+            try
+            {
+                await _hubContext.Clients.All.SendAsync(
+                    "CompetitionStatusChanged",
+                    new
+                    {
+                        transitionEvent.CompetitionId,
+                        transitionEvent.PreviousStatusCode,
+                        transitionEvent.NewStatusCode,
+                        transitionEvent.RuleCode,
+                        transitionEvent.OccurredAtUtc
+                    },
+                    cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Failed to push SignalR competition status update event. CompetitionId={CompetitionId}, NewStatus={NewStatus}",
+                    transitionEvent.CompetitionId,
+                    transitionEvent.NewStatusCode);
+            }
+        }
+
+        return new CompetitionStatusUpdateSummary(
+            EvaluatedAtUtc: nowUtc,
+            EvaluatedCount: candidates.Count,
+            TransitionedCount: transitionCount,
+            WarningCount: warningCount);
+    }
+
+    private static StatusTransitionDecision EvaluateTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
+    {
+        return candidate.StatusCode switch
+        {
+            StatusRegistrationOpen => nowUtc >= candidate.SubmissionOpenAt
+                ? StatusTransitionDecision.Transition(StatusSubmissionOpen, "R1_REGISTRATION_TO_SUBMISSION")
+                : StatusTransitionDecision.NoTransition(),
+
+            StatusSubmissionOpen => nowUtc > candidate.SubmissionCloseAt
+                ? StatusTransitionDecision.Transition(StatusJudging, "R2_SUBMISSION_TO_JUDGING")
+                : StatusTransitionDecision.NoTransition(),
+
+            StatusJudging => EvaluateJudgingTransition(candidate, nowUtc),
+
+            StatusResultsPublished => EvaluateResultsPublishedTransition(candidate, nowUtc),
+
+            StatusAppealOpen => EvaluateAppealOpenTransition(candidate, nowUtc),
+
+            StatusAwarding => EvaluateAwardingTransition(candidate, nowUtc),
+
+            _ => StatusTransitionDecision.NoTransition()
+        };
+    }
+
+    private static StatusTransitionDecision EvaluateJudgingTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
+    {
+        if (!HasValidResultsAppealTimeline(candidate.ResultsPublishedAt, candidate.AppealCloseAt))
+        {
+            return StatusTransitionDecision.Warning(
+                warningCode: "INVALID_RESULTS_APPEAL_TIMELINE",
+                warningMessage: "ResultsPublishedAt and AppealCloseAt must both be set, and AppealCloseAt must be greater than ResultsPublishedAt.");
+        }
+
+        return nowUtc >= candidate.ResultsPublishedAt!.Value
+            ? StatusTransitionDecision.Transition(StatusResultsPublished, "R3_JUDGING_TO_RESULTS_PUBLISHED")
+            : StatusTransitionDecision.NoTransition();
+    }
+
+    private static StatusTransitionDecision EvaluateResultsPublishedTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
+    {
+        if (!HasValidResultsAppealTimeline(candidate.ResultsPublishedAt, candidate.AppealCloseAt))
+        {
+            return StatusTransitionDecision.Warning(
+                warningCode: "INVALID_RESULTS_APPEAL_TIMELINE",
+                warningMessage: "ResultsPublishedAt and AppealCloseAt must both be set, and AppealCloseAt must be greater than ResultsPublishedAt.");
+        }
+
+        return nowUtc < candidate.AppealCloseAt!.Value
+            ? StatusTransitionDecision.Transition(StatusAppealOpen, "R4_RESULTS_PUBLISHED_TO_APPEAL_OPEN")
+            : StatusTransitionDecision.Transition(StatusAwarding, "R5_RESULTS_PUBLISHED_TO_AWARDING");
+    }
+
+    private static StatusTransitionDecision EvaluateAppealOpenTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
+    {
+        if (!HasValidResultsAppealTimeline(candidate.ResultsPublishedAt, candidate.AppealCloseAt))
+        {
+            return StatusTransitionDecision.Warning(
+                warningCode: "INVALID_RESULTS_APPEAL_TIMELINE",
+                warningMessage: "ResultsPublishedAt and AppealCloseAt must both be set, and AppealCloseAt must be greater than ResultsPublishedAt.");
+        }
+
+        return nowUtc >= candidate.AppealCloseAt!.Value
+            ? StatusTransitionDecision.Transition(StatusAwarding, "R6_APPEAL_OPEN_TO_AWARDING")
+            : StatusTransitionDecision.NoTransition();
+    }
+
+    private static StatusTransitionDecision EvaluateAwardingTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
+    {
+        if (!candidate.ClosedAt.HasValue)
+        {
+            return StatusTransitionDecision.Warning(
+                warningCode: "MISSING_CLOSED_AT",
+                warningMessage: "ClosedAt must be set for AWARDING to transition to CLOSED.");
+        }
+
+        return nowUtc >= candidate.ClosedAt.Value
+            ? StatusTransitionDecision.Transition(StatusClosed, "R7_AWARDING_TO_CLOSED")
+            : StatusTransitionDecision.NoTransition();
+    }
+
+    private static bool HasValidResultsAppealTimeline(DateTime? resultsPublishedAt, DateTime? appealCloseAt)
+    {
+        return resultsPublishedAt.HasValue
+               && appealCloseAt.HasValue
+               && appealCloseAt.Value > resultsPublishedAt.Value;
+    }
+
+    private static AuditLog BuildAuditLog(
+        Guid competitionId,
+        string previousStatus,
+        string newStatus,
+        string ruleCode,
+        DateTime occurredAtUtc)
+    {
+        return new AuditLog
+        {
+            AuditLogId = Guid.NewGuid(),
+            ActorUserId = null,
+            ActionCode = "COMPETITION_STATUS_AUTO_UPDATED",
+            EntityTypeCode = "Competition",
+            EntityId = competitionId,
+            CompetitionId = competitionId,
+            CorrelationId = Guid.NewGuid(),
+            DetailsJson = JsonSerializer.Serialize(new
+            {
+                PreviousStatus = previousStatus,
+                NewStatus = newStatus,
+                RuleCode = ruleCode,
+                OccurredAtUtc = occurredAtUtc
+            }),
+            OccurredAt = occurredAtUtc
+        };
+    }
+
+    private sealed record CompetitionStatusCandidate(
+        Guid CompetitionId,
+        string StatusCode,
+        DateTime SubmissionOpenAt,
+        DateTime SubmissionCloseAt,
+        DateTime? ResultsPublishedAt,
+        DateTime? AppealCloseAt,
+        DateTime? ClosedAt);
+
+    private sealed record CompetitionStatusChangedEvent(
+        Guid CompetitionId,
+        string PreviousStatusCode,
+        string NewStatusCode,
+        string RuleCode,
+        DateTime OccurredAtUtc);
+
+    private sealed record StatusTransitionDecision(
+        string? NextStatusCode,
+        string? RuleCode,
+        string? WarningCode,
+        string? WarningMessage)
+    {
+        public static StatusTransitionDecision NoTransition() =>
+            new(
+                NextStatusCode: null,
+                RuleCode: null,
+                WarningCode: null,
+                WarningMessage: null);
+
+        public static StatusTransitionDecision Transition(string nextStatusCode, string ruleCode) =>
+            new(
+                NextStatusCode: nextStatusCode,
+                RuleCode: ruleCode,
+                WarningCode: null,
+                WarningMessage: null);
+
+        public static StatusTransitionDecision Warning(string warningCode, string warningMessage) =>
+            new(
+                NextStatusCode: null,
+                RuleCode: null,
+                WarningCode: warningCode,
+                WarningMessage: warningMessage);
+    }
+}

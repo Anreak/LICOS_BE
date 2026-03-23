@@ -272,7 +272,7 @@ namespace licos_be.Services
                 // 12. UPDATE DB
 
                 competition.StatusCode = CompetitionStatus.Finalized;
-                competition.PreviousStatusCode = CompetitionStatus.Grading;
+                competition.PreviousStatusCode = null;
                 competition.UpdatedAt = DateTime.UtcNow;
 
                 _context.Competitions.Update(competition);
@@ -381,7 +381,7 @@ namespace licos_be.Services
                 }
 
                 // 7. UPDATE COMPETITION
-                competition.PreviousStatusCode = competition.StatusCode;
+                competition.PreviousStatusCode = null;
                 competition.StatusCode = "RESULTS_PUBLISHED";
 
                 competition.ResultsPublishedAt = DateTime.UtcNow;

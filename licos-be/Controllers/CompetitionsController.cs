@@ -14,12 +14,15 @@ namespace licos_be.Controllers;
 [Authorize]
 public sealed class CompetitionsController(
     ICompetitionService competitionService,
+    ICompetitionStatusUpdateService competitionStatusUpdateService,
     ILogger<CompetitionsController> logger) : ControllerBase
 {
     private const string RoleOrganizer = "Organizer";
     private const string RoleMentor = "Mentor";
+    private const string RoleAdmin = "Admin";
 
     private readonly ICompetitionService _competitionService = competitionService;
+    private readonly ICompetitionStatusUpdateService _competitionStatusUpdateService = competitionStatusUpdateService;
     private readonly ILogger<CompetitionsController> _logger = logger;
 
     [HttpGet]
@@ -316,6 +319,39 @@ public sealed class CompetitionsController(
         catch (DbUpdateException ex)
         {
             return HandleDbUpdateException(ex, "Unable to reject competition.");
+        }
+    }
+
+    [HttpPost("internal/status-update-cycle")]
+    [Authorize(Roles = RoleAdmin + "," + RoleMentor)]
+    public async Task<ActionResult<CompetitionStatusUpdateSummary>> TriggerStatusUpdateCycleAsync(
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var summary = await _competitionStatusUpdateService.UpdateCompetitionStatusesAsync(cancellationToken);
+            _logger.LogInformation(
+                "Manual competition status update cycle triggered by user {UserId}. Evaluated={EvaluatedCount}, Transitioned={TransitionedCount}, Warnings={WarningCount}, EvaluatedAtUtc={EvaluatedAtUtc:O}",
+                currentUserId,
+                summary.EvaluatedCount,
+                summary.TransitionedCount,
+                summary.WarningCount,
+                summary.EvaluatedAtUtc);
+
+            return Ok(summary);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Manual competition status update cycle failed. TriggeredBy={UserId}", currentUserId);
+            return Problem(
+                title: "Manual status update cycle failed.",
+                detail: ex.GetBaseException().Message,
+                statusCode: StatusCodes.Status500InternalServerError);
         }
     }
 

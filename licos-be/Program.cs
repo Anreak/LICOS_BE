@@ -19,7 +19,7 @@ builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy.WithOrigins("https://localhost:7223", "http://localhost:5223")
+        policy.WithOrigins("https://localhost:7223", "http://localhost:5200")
               .AllowAnyMethod()
               .AllowAnyHeader()
               .AllowCredentials(); 
@@ -101,6 +101,7 @@ builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ITeamService, TeamService>();
 builder.Services.AddScoped<ICompetitionService, CompetitionService>();
+builder.Services.AddScoped<ICompetitionStatusUpdateService, CompetitionStatusUpdateService>();
 builder.Services.AddScoped<IParticipantRepository, ParticipantRepository>();
 builder.Services.AddScoped<IPrizeRepository, PrizeRepository>();
 builder.Services.AddScoped<IParticipantService, ParticipantService>();
@@ -109,11 +110,7 @@ builder.Services.AddScoped<IPrizeService, PrizeService>();
 // Score & Submission
 builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
 builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
-builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
-builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
 
-//Finalize
-builder.Services.AddScoped<ICompetitionRepository, CompetitionRepository>();
 builder.Services.AddScoped<IOfficialScoreRepository, OfficialScoreRepository>();
 builder.Services.AddScoped<ISubmissionLikeRepository, SubmissionLikeRepository>();
 
@@ -132,9 +129,11 @@ builder.Services.AddScoped<IScoreService, ScoreService>();
 
 // Media
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
+builder.Services.Configure<CompetitionStatusUpdateOptions>(builder.Configuration.GetSection("CompetitionStatusUpdate"));
 builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<ICertificateRepository, CertificateRepository>();
 builder.Services.AddScoped<ICertificateService, CertificateService>();
+builder.Services.AddHostedService<CompetitionStatusUpdateWorker>();
 
 var app = builder.Build();
 
@@ -164,12 +163,12 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.MapHub<NotificationHub>("/notificationHub");
 
 app.UseCors();
 
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapHub<NotificationHub>("/notificationHub");
 app.MapControllers();
 app.Run();
