@@ -101,6 +101,7 @@ namespace licos_be.Repositories
         public async Task<Submission?> GetById(Guid submissionId)
         {
             return await _context.Submissions
+                 .Include(s => s.SubmissionVersions)
                 .FirstOrDefaultAsync(s => s.SubmissionId == submissionId);
         }
     }

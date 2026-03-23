@@ -111,6 +111,8 @@ builder.Services.AddScoped<IPrizeService, PrizeService>();
 builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
 builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
 
+//Finalize
+builder.Services.AddScoped<IFinalizeRepository, FinalizeRepository>();
 builder.Services.AddScoped<IOfficialScoreRepository, OfficialScoreRepository>();
 builder.Services.AddScoped<ISubmissionLikeRepository, SubmissionLikeRepository>();
 
@@ -135,6 +137,9 @@ builder.Services.AddScoped<ICertificateRepository, CertificateRepository>();
 builder.Services.AddScoped<ICertificateService, CertificateService>();
 builder.Services.AddHostedService<CompetitionStatusUpdateWorker>();
 
+builder.Services.AddScoped<IPublicPostService, PublicPostService>();
+
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -145,7 +150,7 @@ if (app.Environment.IsDevelopment())
          //db.Database.EnsureDeleted();   // DA XOA: dong nay xoa toan bo DB moi lan chay!
         var created = db.Database.EnsureCreated();  // Chi tao DB neu chua ton tai
 
-        // Chi seed data khi DB vua duoc tao moi (lan dau tien)
+
         if (created)
         {
             Console.WriteLine("--> Commencing Database Seeding...");

@@ -60,9 +60,9 @@ namespace licos_be.Controllers
         }
 
         [HttpGet("leaderboard-preview/{competitionId}")]
-        public async Task<IActionResult> GetPreview(Guid competitionId)
+        public async Task<IActionResult> GetPreview(Guid competitionId, [FromQuery] string? search)
         {
-            var result = await _finalizeCompetitionService.GetLeaderboardPreview(competitionId);
+            var result = await _finalizeCompetitionService.GetLeaderboardPreview(competitionId, search);
             return Ok(result);
         }
 
@@ -91,13 +91,13 @@ namespace licos_be.Controllers
         }
 
         [HttpGet("competition/{competitionId}/leaderboard")]
-        public async Task<IActionResult> GetPublicLeaderboard(Guid competitionId)
+        public async Task<IActionResult> GetPublicLeaderboard(Guid competitionId, [FromQuery] string? search)
         {
             if (competitionId == Guid.Empty)
                 return BadRequest(new { message = "Invalid competitionId" });
 
             var result = await _finalizeCompetitionService
-                .GetPublicLeaderboardAsync(competitionId);
+                .GetPublicLeaderboardAsync(competitionId, search);
 
             return Ok(result);
         }
