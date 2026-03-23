@@ -286,7 +286,7 @@ namespace licos_be.Services
 
                 // 11. UPDATE DB
 
-                competition.StatusCode = CompetitionStatus.Finalized;
+                competition.StatusCode = CompetitionStatusCode.Finalized;
                 competition.PreviousStatusCode = null;
                 competition.UpdatedAt = DateTime.UtcNow;
 
