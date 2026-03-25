@@ -41,7 +41,7 @@ public sealed class CompetitionsController(
         return Ok(competitions);
     }
 
-    [HttpGet("{competitionId:guid}")]
+    [HttpGet("{competitionId:guid}", Name = "GetCompetitionById")]
     [Authorize(Roles = RoleOrganizer + "," + RoleMentor)]
     public async Task<ActionResult<CompetitionResponse>> GetByIdAsync(
         Guid competitionId,
@@ -148,8 +148,8 @@ public sealed class CompetitionsController(
         try
         {
             var competition = await _competitionService.CreateDraftAsync(currentUserId, request, cancellationToken);
-            return CreatedAtAction(
-                nameof(GetByIdAsync),
+            return CreatedAtRoute(
+                "GetCompetitionById",
                 new { competitionId = competition.CompetitionId },
                 competition);
         }
