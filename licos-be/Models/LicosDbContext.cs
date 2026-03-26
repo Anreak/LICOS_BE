@@ -1114,7 +1114,7 @@ public partial class LicosDbContext : DbContext
         {
             entity.HasKey(e => e.InviteId).HasName("PK_TeamInvite");
 
-            entity.ToTable("TeamInvite");
+            entity.ToTable("TeamInvites", "competition");
 
             entity.Property(e => e.InviteId)
                 .HasDefaultValueSql("(newid())")

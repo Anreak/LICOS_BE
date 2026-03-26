@@ -61,8 +61,15 @@ namespace licos_be.Services
             if (submission == null)
                 throw new Exception("Submission not found");
 
-            if (submission.StatusCode != SubmissionStatus.Submitted.ToString())
-                throw new Exception("Submission is not in a gradable state");
+            var status = submission.StatusCode?.Trim();
+
+            if (string.IsNullOrEmpty(status))
+                throw new Exception("Submission has no status");
+
+            if (status.Equals(SubmissionStatus.Graded.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
+                throw new Exception("Submission already graded");
+            }
 
             // Version submission 
             var latestVersion = submission.SubmissionVersions
@@ -164,6 +171,25 @@ namespace licos_be.Services
                 scoreSubmissionDetail = submissionDetail,
                 Scores = scores
             };
+        }
+
+        public async Task<List<MyCompetitionDto>> GetMyCompetitions(Guid userId)
+        {
+            var competitions = await _scoreRepository.GetMyCompetitions(userId);
+
+            return competitions.Select(c => new MyCompetitionDto
+            {
+                CompetitionId = c.CompetitionId,
+                CompetitionCode = c.CompetitionCode,
+                Title = c.Title,
+                StatusCode = c.StatusCode,
+                ParticipationModeCode = c.ParticipationModeCode
+            }).ToList();
+        }
+
+        public async Task<MyCompetitionScoreDto?> GetMyCompetitionScore(Guid competitionId, Guid userId)
+        {
+            return await _scoreRepository.GetMyCompetitionScore(competitionId, userId);
         }
     }
 }

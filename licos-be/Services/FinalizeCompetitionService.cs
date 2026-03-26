@@ -128,12 +128,12 @@ namespace licos_be.Services
                 if (competition == null)
                     throw new Exception("Competition not found");
 
-                // CHECK STATUS
-                if (competition.StatusCode == CompetitionStatusCode.Finalized)
-                    throw new Exception("Competition has already been finalized");
+                //// CHECK STATUS
+                //if (competition.StatusCode == CompetitionStatusCode.Finalized)
+                //    throw new Exception("Competition has already been finalized");
 
-                if (competition.StatusCode == "RESULTS_PUBLISHED")
-                    throw new Exception("Cannot finalize a published competition");
+                //if (competition.StatusCode == "RESULTS_PUBLISHED")
+                //    throw new Exception("Cannot finalize a published competition");
 
                 // 2. AUTHORIZATION
                 if (competition.CreatedByUserId != userId)
@@ -172,6 +172,7 @@ namespace licos_be.Services
                     .Select(g => new
                     {
                         SubmissionId = g.Key,
+                        AvgRaw = g.Average(x => x.RawTotalScore),
                         AvgScore = g.Average(x => x.NormalizedScore)
                     })
                     .ToDictionaryAsync(x => x.SubmissionId, x => x.AvgScore);
@@ -225,7 +226,8 @@ namespace licos_be.Services
 
                             ScoredVersionId = s.LatestVersionId,
 
-                            OrganizerRawScore = 0,
+                            OrganizerRawScore = judgeScoreLookup
+                                .GetValueOrDefault(s.SubmissionId, 0),
                             OrganizerNormalizedScore = judgeScoreLookup
                                 .GetValueOrDefault(s.SubmissionId, 0),
 

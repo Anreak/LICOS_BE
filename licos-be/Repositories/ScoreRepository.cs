@@ -90,5 +90,68 @@ namespace licos_be.Repositories
         {
             return await _context.Database.BeginTransactionAsync();
         }
+
+        public async Task<List<Competition>> GetMyCompetitions(Guid userId)
+        {
+            return await _context.Competitions
+                .Where(c => c.CompetitionParticipants
+                    .Any(cp => cp.UserId == userId))
+                .ToListAsync();
+        }
+
+        public async Task<MyCompetitionScoreDto?> GetMyCompetitionScore(Guid competitionId, Guid userId)
+        {
+            // 1. Lấy submission của user
+            var submission = await _context.Submissions
+                .Where(s => s.CompetitionId == competitionId &&
+                            s.CreatedByUserId == userId)
+                .Select(s => new
+                {
+                    s.SubmissionId
+                })
+                .FirstOrDefaultAsync();
+
+            if (submission == null) return null;
+
+            // 2. Lấy official score
+            var official = await _context.OfficialScores
+                .Where(o => o.SubmissionId == submission.SubmissionId)
+                .Select(o => new
+                {
+                    o.OrganizerRawScore,
+                    o.OrganizerNormalizedScore,
+                    o.LikeCount,
+                    o.LikeNormalizedScore,
+                    o.FinalScore,
+                    o.RankNumber
+                })
+                .FirstOrDefaultAsync();
+
+            // 3. Lấy score từng criteria (average từ judge)
+            var criteriaScores = await _context.JudgeScoreItems
+                .Where(i => i.JudgeScoreSheet.SubmissionId == submission.SubmissionId)
+                .GroupBy(i => new { i.CriterionId, i.Criterion.CriterionName })
+                .Select(g => new MyCriterionScoreDto
+                {
+                    CriterionId = g.Key.CriterionId,
+                    CriterionName = g.Key.CriterionName,
+                    RawScore = g.Average(x => x.RawScore)
+                })
+                .ToListAsync();
+
+            return new MyCompetitionScoreDto
+            {
+                SubmissionId = submission.SubmissionId,
+
+                OrganizerRawScore = official?.OrganizerRawScore ?? 0,
+                OrganizerNormalizedScore = official?.OrganizerNormalizedScore ?? 0,
+                LikeCount = official?.LikeCount ?? 0,
+                LikeNormalizedScore = official?.LikeNormalizedScore ?? 0,
+                FinalScore = official?.FinalScore ?? 0,
+                RankNumber = official?.RankNumber,
+
+                CriteriaScores = criteriaScores
+            };
+        }
     }
 }
