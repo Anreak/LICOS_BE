@@ -13,7 +13,7 @@ namespace licos_be.Controllers
         private readonly IFinalizeCompetitionService _finalizeCompetitionService;
         private readonly ILogger<FinalizeController> _logger;
 
-        private const string RoleOrganizer = "Organizer";
+        private const string RoleOrganizer = "ORGANIZER";
 
         public FinalizeController(
             IFinalizeCompetitionService finalizeCompetitionService,

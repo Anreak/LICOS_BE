@@ -17,9 +17,9 @@ public sealed class CompetitionsController(
     ICompetitionStatusUpdateService competitionStatusUpdateService,
     ILogger<CompetitionsController> logger) : ControllerBase
 {
-    private const string RoleOrganizer = "Organizer";
-    private const string RoleMentor = "Mentor";
-    private const string RoleAdmin = "Admin";
+    private const string RoleOrganizer = "ORGANIZER";
+    private const string RoleMentor = "MENTOR";
+    private const string RoleAdmin = "ADMIN";
 
     private readonly ICompetitionService _competitionService = competitionService;
     private readonly ICompetitionStatusUpdateService _competitionStatusUpdateService = competitionStatusUpdateService;
