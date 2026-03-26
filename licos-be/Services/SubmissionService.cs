@@ -9,7 +9,6 @@ namespace licos_be.Services;
 
 public class SubmissionService : ISubmissionService
 {
-    private const string EvaluationOrganizerOnly = "ORGANIZER_ONLY";
     private const string SubmissionStatusDisqualified = "DISQUALIFIED";
     private const string SubmissionStatusWithdrawn = "WITHDRAWN";
     private const string VoteActionToggle = "TOGGLE";
@@ -196,31 +195,23 @@ public class SubmissionService : ISubmissionService
                 x.CompetitionId,
                 x.CompetitionCode,
                 x.Title,
-                x.EvaluationModeCode,
                 x.VotingOpenAt,
                 x.VotingCloseAt
             })
             .SingleOrDefaultAsync()
             ?? throw new InvalidOperationException("Competition not found.");
 
-        if (string.Equals(competition.EvaluationModeCode, EvaluationOrganizerOnly, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException("This competition does not allow like/vote.");
-        }
-
-        if (!competition.VotingOpenAt.HasValue || !competition.VotingCloseAt.HasValue)
-        {
-            throw new InvalidOperationException("Voting window is not configured for this competition.");
-        }
-
         var nowUtc = DateTime.UtcNow;
-        var isVotingOpenNow = nowUtc >= competition.VotingOpenAt.Value && nowUtc <= competition.VotingCloseAt.Value;
+        var votingConfigured = competition.VotingOpenAt.HasValue && competition.VotingCloseAt.HasValue;
+        var isVotingOpenNow = votingConfigured
+                              && nowUtc >= competition.VotingOpenAt!.Value
+                              && nowUtc <= competition.VotingCloseAt!.Value;
 
         var submissions = await _db.Submissions
             .AsNoTracking()
             .Where(x => x.CompetitionId == competitionId
-                        && !string.Equals(x.StatusCode, SubmissionStatusDisqualified, StringComparison.OrdinalIgnoreCase)
-                        && !string.Equals(x.StatusCode, SubmissionStatusWithdrawn, StringComparison.OrdinalIgnoreCase))
+                        && x.StatusCode != SubmissionStatusDisqualified
+                        && x.StatusCode != SubmissionStatusWithdrawn)
             .Select(x => new
             {
                 x.SubmissionId,
@@ -245,6 +236,26 @@ public class SubmissionService : ISubmissionService
         }
 
         var submissionIds = submissions.Select(x => x.SubmissionId).ToList();
+        var latestVersionMetadata = await _db.SubmissionVersions
+            .AsNoTracking()
+            .Where(x => submissionIds.Contains(x.SubmissionId))
+            .Select(x => new
+            {
+                x.SubmissionId,
+                x.VersionNumber,
+                x.SubmittedAt,
+                x.DemoUrl
+            })
+            .ToListAsync();
+
+        var latestDemoUrlLookup = latestVersionMetadata
+            .GroupBy(x => x.SubmissionId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderByDescending(x => x.VersionNumber)
+                    .ThenByDescending(x => x.SubmittedAt)
+                    .Select(x => x.DemoUrl)
+                    .FirstOrDefault());
 
         var rankingLookup = await _db.VwSubmissionRankings
             .AsNoTracking()
@@ -275,6 +286,7 @@ public class SubmissionService : ISubmissionService
                 {
                     SubmissionId = x.SubmissionId,
                     Title = x.Title,
+                    DemoUrl = latestDemoUrlLookup.TryGetValue(x.SubmissionId, out var demoUrl) ? demoUrl : null,
                     OwnerTypeCode = x.OwnerTypeCode,
                     OwnerDisplayName = rankingItem?.OwnerDisplayName,
                     LatestSubmittedAt = x.LatestSubmittedAt,
@@ -317,11 +329,6 @@ public class SubmissionService : ISubmissionService
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.CompetitionId == submission.CompetitionId)
             ?? throw new InvalidOperationException("Competition not found.");
-
-        if (string.Equals(competition.EvaluationModeCode, EvaluationOrganizerOnly, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException("This competition does not allow like/vote.");
-        }
 
         var nowUtc = DateTime.UtcNow;
         ValidateVotingWindow(nowUtc, competition.VotingOpenAt, competition.VotingCloseAt);

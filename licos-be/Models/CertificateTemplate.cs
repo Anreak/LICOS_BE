@@ -13,8 +13,6 @@ public partial class CertificateTemplate
 
     public string? Description { get; set; }
 
-    public string HtmlTemplate { get; set; } = null!;
-
     public Guid? BackgroundMediaId { get; set; }
 
     public bool IsActive { get; set; }

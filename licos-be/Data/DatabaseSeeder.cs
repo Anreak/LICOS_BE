@@ -56,10 +56,10 @@ public static class DatabaseSeeder
         // 2. Seed System Roles
         var rolesToSeed = new[]
         {
-            new { Code = "Organizer", Name = "Competition Organizer" },
-            new { Code = "Member", Name = "Competition Member" },
-            new { Code = "Mentor", Name = "Competition Mentor" },
-            new { Code = "Admin", Name = "System Administrator" }
+            new { Code = "ORGANIZER", Name = "Competition Organizer" },
+            new { Code = "MEMBER", Name = "Competition Member" },
+            new { Code = "MENTOR", Name = "Competition Mentor" },
+            new { Code = "ADMIN", Name = "System Administrator" }
         };
 
         foreach (var roleData in rolesToSeed)
@@ -79,9 +79,9 @@ public static class DatabaseSeeder
         }
         await context.SaveChangesAsync();
 
-        var organizerRole = await context.SystemRoles.FirstAsync(r => r.RoleCode == "Organizer");
-        var mentorRole = await context.SystemRoles.FirstAsync(r => r.RoleCode == "Mentor");
-        var memberRole = await context.SystemRoles.FirstAsync(r => r.RoleCode == "Member");
+        var organizerRole = await context.SystemRoles.FirstAsync(r => r.RoleCode == "ORGANIZER");
+        var mentorRole = await context.SystemRoles.FirstAsync(r => r.RoleCode == "MENTOR");
+        var memberRole = await context.SystemRoles.FirstAsync(r => r.RoleCode == "MEMBER");
 
         // 3. Assign Roles to explicitUser
         var rolesToAssign = new[] { organizerRole.RoleId, mentorRole.RoleId };

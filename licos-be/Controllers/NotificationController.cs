@@ -1,4 +1,5 @@
-﻿using licos_be.Interfaces.Repositories;
+﻿using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Repositories;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -9,63 +10,62 @@ namespace licos_be.Controllers
     [ApiController]
     public class NotificationController : ControllerBase
     {
-        private readonly INotificationRepository _notificationRepository;
+        private readonly INotificationService _notificationService;
 
-        public NotificationController(INotificationRepository notificationRepository)
+        public NotificationController(INotificationService notificationService)
         {
-            _notificationRepository = notificationRepository;
+            _notificationService = notificationService;
         }
 
         // UC-12 View Notification History
+        // GET: api/notification/GetMyNotifications
         [HttpGet("GetMyNotifications")]
         public async Task<IActionResult> GetMyNotifications()
         {
-            var userIdClaim =
-                User.FindFirst("id") ??
-                User.FindFirst(ClaimTypes.NameIdentifier);
-
-            if (userIdClaim == null)
+            try
             {
-                return Unauthorized("User ID not found in token");
+                var userId = GetUserId();
+                var notifications = await _notificationService.GetMyNotificationsAsync(userId);
+
+                return Ok(notifications);
             }
-
-            var userId = Guid.Parse(userIdClaim.Value);
-
-            var notifications = await _notificationRepository
-                .GetUserNotificationsAsync(userId);
-
-            return Ok(notifications);
+            catch (UnauthorizedAccessException)
+            {
+                return Unauthorized("Please log in to continue.");
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ex.Message);
+            }
         }
 
-        // unread badge
+        // GET: api/notification/unread-count
         [HttpGet("unread-count")]
         public async Task<IActionResult> GetUnreadCount()
         {
-            var userIdClaim =
-                User.FindFirst("id") ??
-                User.FindFirst(ClaimTypes.NameIdentifier);
+            var userId = GetUserId();
 
-            if (userIdClaim == null)
-            {
-                return Unauthorized("User ID not found in token");
-            }
-
-            var userId = Guid.Parse(userIdClaim.Value);
-
-            var count = await _notificationRepository.GetUnreadCountAsync(userId);
+            var count = await _notificationService.GetUnreadCountAsync(userId);
 
             return Ok(count);
         }
 
-        // mark as read
+        // PUT: api/notification/{id}/read
         [HttpPut("{id}/read")]
         public async Task<IActionResult> MarkAsRead(Guid id)
         {
-            await _notificationRepository.MarkAsReadAsync(id);
+            await _notificationService.MarkAsReadAsync(id);
+            return Ok(new { message = "Marked as read" });
+        }
 
-            await _notificationRepository.SaveChangesAsync();
+        private Guid GetUserId()
+        {
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-            return Ok();
+            if (string.IsNullOrEmpty(userIdClaim))
+                throw new UnauthorizedAccessException();
+
+            return Guid.Parse(userIdClaim);
         }
     }
 }

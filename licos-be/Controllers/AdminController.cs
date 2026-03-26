@@ -1,5 +1,6 @@
 using ClosedXML.Excel;
 using licos_be.DTOs.Admin;
+using licos_be.Interfaces.IServices;
 using licos_be.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,10 +16,11 @@ namespace licos_be.Controllers;
 public class AdminController : ControllerBase
 {
     private readonly LicosDbContext _db;
-
-    public AdminController(LicosDbContext db)
+    private readonly INotificationService _notificationService;
+    public AdminController(LicosDbContext db, INotificationService notificationService)
     {
         _db = db;
+        _notificationService = notificationService;
     }
 
     // POST /api/admin/whitelist
@@ -126,6 +128,9 @@ public class AdminController : ControllerBase
 
         user.Status = "ACTIVE";
         await _db.SaveChangesAsync();
+
+        // UC-46
+        await _notificationService.NotifyUserAccessApprovedAsync(user);
 
         return Ok(new { message = "Approved (ACTIVE)." });
     }

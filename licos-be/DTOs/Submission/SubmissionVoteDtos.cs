@@ -34,6 +34,8 @@ public sealed class CompetitionVotingSubmissionDto
 
     public string Title { get; init; } = string.Empty;
 
+    public string? DemoUrl { get; init; }
+
     public string OwnerTypeCode { get; init; } = string.Empty;
 
     public string? OwnerDisplayName { get; init; }
