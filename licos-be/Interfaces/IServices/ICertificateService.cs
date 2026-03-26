@@ -20,4 +20,9 @@ public interface ICertificateService
     
     // Verification
     Task<object?> VerifyCertificateAsync(string certificateCode);
+
+    // PDF Export
+    Task<byte[]> GenerateCertificatePdfAsync(string certificateCode);
+
+    Task<IEnumerable<IssuedCertificateDto>> GetIssuedCertificatesByUserIdAsync(Guid userId);
 }

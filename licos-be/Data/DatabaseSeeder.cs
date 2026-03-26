@@ -227,6 +227,10 @@ public static class DatabaseSeeder
                 var teamCount = new Random().Next(2, 4);
                 var compTeams = teamFaker.Generate(teamCount);
                 
+                // Track users used in this specific competition to avoid duplicates
+                var usedUserIds = new HashSet<Guid>();
+                usedUserIds.Add(explicitUserId); // Avoid explicit user being picked randomly here
+
                 foreach (var team in compTeams)
                 {
                     team.CompetitionId = comp.CompetitionId;
@@ -235,11 +239,17 @@ public static class DatabaseSeeder
 
                     // Every team needs members
                     var memberCount = new Random().Next(2, 5);
-                    var eligibleUsers = users.Where(u => u.UserId != explicitUserId).OrderBy(x => Guid.NewGuid()).Take(memberCount).ToList();
+                    var eligibleUsers = users
+                        .Where(u => !usedUserIds.Contains(u.UserId))
+                        .OrderBy(x => Guid.NewGuid())
+                        .Take(memberCount)
+                        .ToList();
                     
                     for (int i = 0; i < eligibleUsers.Count; i++)
                     {
                         var user = eligibleUsers[i];
+                        usedUserIds.Add(user.UserId); // Mark user as used for this competition
+                        
                         var isLeader = (i == 0);
 
                         var member = new TeamMember
@@ -301,7 +311,14 @@ public static class DatabaseSeeder
 
             await context.TeamMembers.AddRangeAsync(teamMembers);
             await context.TeamInvites.AddRangeAsync(teamInvites);
-            await context.CompetitionParticipants.AddRangeAsync(participants);
+            
+            // Final deduplication for safety
+            var uniqueParticipants = participants
+                .GroupBy(p => new { p.CompetitionId, p.UserId })
+                .Select(g => g.First())
+                .ToList();
+
+            await context.CompetitionParticipants.AddRangeAsync(uniqueParticipants);
             await context.SaveChangesAsync();
         }
     }
