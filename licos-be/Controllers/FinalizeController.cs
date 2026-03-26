@@ -60,6 +60,7 @@ namespace licos_be.Controllers
         }
 
         [HttpGet("leaderboard-preview/{competitionId}")]
+        [Authorize(Roles = RoleOrganizer)]
         public async Task<IActionResult> GetPreview(Guid competitionId, [FromQuery] string? search)
         {
             var result = await _finalizeCompetitionService.GetLeaderboardPreview(competitionId, search);

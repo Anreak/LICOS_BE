@@ -47,7 +47,13 @@ namespace licos_be.Services
                         $"Score Updated",
                         $"Your score for <b>{data["CompetitionName"]}</b> has been updated to <b>{data["Score"]}</b>."
                     );
-
+                case "ACCESS_APPROVED":
+                    return (
+                        "Access Approved",
+                        $"Dear {data["UserName"]},<br/>" +
+                        $"Your access request has been <b>approved</b>.<br/>" +
+                        $"You can now log in."
+                    );
                 default:
                     return ("Notification", "You have a new notification.");
             }

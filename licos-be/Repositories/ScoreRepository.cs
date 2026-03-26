@@ -2,6 +2,7 @@
 using licos_be.Interfaces.IRepositories;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using System;
 
 namespace licos_be.Repositories
@@ -84,6 +85,10 @@ namespace licos_be.Repositories
                         .FirstOrDefault()
                 })
                 .FirstOrDefaultAsync();
+        }
+        public async Task<IDbContextTransaction> BeginTransactionAsync()
+        {
+            return await _context.Database.BeginTransactionAsync();
         }
     }
 }

@@ -11,26 +11,70 @@ public class EmailService : IEmailService
         _config = config;
     }
 
+    private bool IsValidEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return false;
+
+        try
+        {
+            var addr = new MailAddress(email.Trim());
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public async Task SendEmailAsync(string to, string subject, string body)
     {
+        var fromEmail = _config["Email:From"];
+        var displayName = _config["Email:DisplayName"];
+
+        // validate FROM
+        if (!IsValidEmail(fromEmail))
+        {
+            Console.WriteLine($" INVALID FROM EMAIL: {fromEmail}");
+            return;
+        }
+
+        // validate TO
+        if (!IsValidEmail(to))
+        {
+            Console.WriteLine($" INVALID TO EMAIL: {to}");
+            return;
+        }
+
         var smtpClient = new SmtpClient(_config["Email:SmtpHost"])
         {
             Port = int.Parse(_config["Email:SmtpPort"]),
             Credentials = new NetworkCredential(
-                _config["Email:Username"], _config["Email:Password"]),
+                _config["Email:Username"],
+                _config["Email:Password"]
+            ),
             EnableSsl = true
         };
 
         var mailMessage = new MailMessage
         {
-            From = new MailAddress(_config["Email:From"]),
+            From = new MailAddress(fromEmail!, displayName), 
             Subject = subject,
             Body = body,
             IsBodyHtml = true
         };
 
-        mailMessage.To.Add(to);
+        mailMessage.To.Add(new MailAddress(to.Trim()));
 
-        await smtpClient.SendMailAsync(mailMessage);
+        try
+        {
+            await smtpClient.SendMailAsync(mailMessage);
+            Console.WriteLine($" Email sent to: {to}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($" EMAIL SEND FAIL: {ex.Message}");
+        }
     }
+
+
 }
