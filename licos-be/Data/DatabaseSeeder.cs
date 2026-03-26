@@ -38,15 +38,15 @@ public static class DatabaseSeeder
         await context.Users.AddRangeAsync(users);
         await context.SaveChangesAsync();
 
-        // Seed "Organizer" role if not exists
+        // Seed "ORGANIZER" role if not exists
         var organizerRole = await context.SystemRoles
-            .FirstOrDefaultAsync(r => r.RoleCode == "Organizer");
+            .FirstOrDefaultAsync(r => r.RoleCode == "ORGANIZER");
         if (organizerRole == null)
         {
             organizerRole = new SystemRole
             {
                 RoleId = Guid.NewGuid(),
-                RoleCode = "Organizer",
+                RoleCode = "ORGANIZER",
                 RoleName = "Competition Organizer",
                 IsAssignable = true,
                 CreatedAt = DateTime.UtcNow
@@ -55,7 +55,7 @@ public static class DatabaseSeeder
             await context.SaveChangesAsync();
         }
 
-        // Assign "Organizer" role to wibuneverdia
+        // Assign "ORGANIZER" role to wibuneverdia
         var alreadyAssigned = await context.UserSystemRoles
             .AnyAsync(r => r.UserId == explicitUserId && r.RoleId == organizerRole.RoleId);
 
