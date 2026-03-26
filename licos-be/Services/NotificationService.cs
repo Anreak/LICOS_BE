@@ -1,4 +1,5 @@
-﻿using licos_be.Hubs;
+﻿using licos_be.DTOs.Notification;
+using licos_be.Hubs;
 using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
 using licos_be.Models;
@@ -26,6 +27,54 @@ public class NotificationService : INotificationService
         _hub = hub;
     }
 
+    public async Task<NotificationListResponse> GetMyNotificationsAsync(Guid userId)
+    {
+        try
+        {
+            if (userId == Guid.Empty)
+                throw new UnauthorizedAccessException();
+
+            var data = await _notificationRepository.GetUserNotificationsAsync(userId);
+
+            if (data == null || !data.Any())
+            {
+                return new NotificationListResponse
+                {
+                    Notifications = new List<NotificationResponseDTO>(),
+                    Message = "No notification."
+                };
+            }
+
+            var result = data.Select(x => new NotificationResponseDTO
+            {
+                NotificationId = x.NotificationId,
+                Content = x.Message,
+                Type = x.Type,
+                CreatedAt = x.CreatedAt,
+                IsRead = x.IsRead
+            }).ToList();
+
+            return new NotificationListResponse
+            {
+                Notifications = result,
+                Message = "Success"
+            };
+        }
+        catch
+        {
+            throw new Exception("Unable to load notification. Please try again later.");
+        }
+    }
+    public async Task<int> GetUnreadCountAsync(Guid userId)
+    {
+        return await _notificationRepository.GetUnreadCountAsync(userId);
+    }
+
+    public async Task MarkAsReadAsync(Guid notificationId)
+    {
+        await _notificationRepository.MarkAsReadAsync(notificationId);
+        await _notificationRepository.SaveChangesAsync();
+    }
     public async Task NotifyAsync(
         Guid receiverId,
         string type,
@@ -41,8 +90,8 @@ public class NotificationService : INotificationService
         {
             NotificationId = Guid.NewGuid(),
             ReceiverId = receiverId,
-            Title = subject,
-            Message = body,
+            Title = data.ContainsKey("title") ? data["title"] : "Notification",
+            Message = data.ContainsKey("message") ? data["message"] : "",
             Type = type,
             IsRead = false,
             CreatedAt = DateTime.UtcNow
@@ -52,21 +101,43 @@ public class NotificationService : INotificationService
         await _notificationRepository.SaveChangesAsync();
 
         // Email
-        if (sendEmail && !string.IsNullOrEmpty(user.Email))
+        if (sendEmail && IsValidEmail(user.Email))
         {
-            await _emailService.SendEmailAsync(user.Email, subject, body);
+            try
+            {
+                await _emailService.SendEmailAsync(user.Email!.Trim(), subject, body);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"EMAIL ERROR: {ex.Message}");
+            }
         }
 
         // SignR 
         await _hub.Clients.Group(receiverId.ToString())
             .SendAsync("ReceiveNotification", new
             {
-                notification.NotificationId,
-                notification.Title,
-                notification.Message,
-                notification.Type,
-                notification.CreatedAt
+                notificationId = notification.NotificationId,
+                content = notification.Message,
+                type = notification.Type,
+                createdAt = notification.CreatedAt,
+                isRead = notification.IsRead
             });
+    }
+
+    private bool IsValidEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return false;
+
+        try
+        {
+            var addr = new System.Net.Mail.MailAddress(email.Trim());
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public async Task NotifyManyAsync(
@@ -79,5 +150,46 @@ public class NotificationService : INotificationService
         {
             await NotifyAsync(id, type, data, sendEmail);
         }
+    }
+
+    // UC-46: Notify Admins for Pending Access Requests
+    public async Task NotifyAdminsNewAccessRequestAsync(User user)
+    {
+        var adminIds = await _userRepository.GetAdminIdsAsync();
+
+        if (!adminIds.Any())
+        {
+            Console.WriteLine("WARNING: No admin found.");
+            return;
+        }
+
+        await NotifyManyAsync(
+            adminIds,
+            "PENDING_ACCESS_REQUEST",
+            new Dictionary<string, string>
+            {
+                ["UserName"] = user.FullName,
+                ["Email"] = user.Email,
+                ["title"] = "New Access Request",
+                ["message"] = $"User {user.FullName} ({user.Email}) has requested access."
+            },
+            sendEmail: true
+        );
+    }
+
+    // Notify User After Admin Approval
+    public async Task NotifyUserAccessApprovedAsync(User user)
+    {
+        await NotifyAsync(
+            user.UserId,
+            "ACCESS_APPROVED",
+            new Dictionary<string, string>
+            {
+                ["UserName"] = user.FullName,
+                ["title"] = "Access Approved",
+                ["message"] = "Your access request has been approved."
+            },
+            sendEmail: true
+        );
     }
 }

@@ -48,5 +48,14 @@ public class NotificationRepository : INotificationRepository
         await _context.SaveChangesAsync();
     }
 
- 
+    //UC-46: Notify Admins for Pending Access Requests
+    public async Task<bool> HasPendingAccessRequestAsync(Guid userId)
+    {
+        return await _context.Notifications
+            .AnyAsync(n =>
+                n.ReceiverId == userId &&
+                n.Type == "ACCESS_REQUEST" &&
+                !n.IsRead
+            );
+    }
 }

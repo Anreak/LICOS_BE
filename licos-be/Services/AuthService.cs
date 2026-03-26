@@ -13,17 +13,21 @@ public class AuthService : IAuthService
     private readonly IGoogleTokenVerifier _googleVerifier;
     private readonly ITokenService _tokenService;
     private readonly IConfiguration _config;
+    private readonly INotificationService _notificationService;
+
 
     public AuthService(
         LicosDbContext db,
         IGoogleTokenVerifier googleVerifier,
         ITokenService tokenService,
-        IConfiguration config)
+        IConfiguration config,
+        INotificationService notificationService)
     {
         _db = db;
         _googleVerifier = googleVerifier;
         _tokenService = tokenService;
         _config = config;
+        _notificationService = notificationService;
     }
 
     // ───────── Google Login ─────────
@@ -61,6 +65,9 @@ public class AuthService : IAuthService
             // Assign default MEMBER role
             await AssignDefaultRoleAsync(user.UserId);
             await _db.SaveChangesAsync();
+
+            // UC-46
+            await _notificationService.NotifyAdminsNewAccessRequestAsync(user);
 
             throw new UnauthorizedAccessException("Access request submitted. Waiting for admin approval.");
         }
