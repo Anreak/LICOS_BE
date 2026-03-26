@@ -94,11 +94,13 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
 
     public async Task<CompetitionResponse?> GetByIdAsync(Guid competitionId, CancellationToken cancellationToken)
     {
-        return await _dbContext.Competitions
+        var competition = await _dbContext.Competitions
             .AsNoTracking()
-            .Where(x => x.CompetitionId == competitionId)
-            .Select(CompetitionResponseProjection)
-            .SingleOrDefaultAsync(cancellationToken);
+            .SingleOrDefaultAsync(x => x.CompetitionId == competitionId, cancellationToken);
+
+        return competition is null
+            ? null
+            : MapCompetitionResponseWithVersionToken(competition);
     }
 
     public async Task<IReadOnlyCollection<AuthCompetitionSummaryResponse>> GetAuthSummariesAsync(
@@ -367,5 +369,40 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private static CompetitionResponse MapCompetitionResponseWithVersionToken(Competition competition)
+    {
+        return new CompetitionResponse
+        {
+            CompetitionId = competition.CompetitionId,
+            CompetitionCode = competition.CompetitionCode,
+            Title = competition.Title,
+            Summary = competition.Summary,
+            Description = competition.Description,
+            RulesText = competition.RulesText,
+            StatusCode = competition.StatusCode,
+            ParticipationModeCode = competition.ParticipationModeCode,
+            EvaluationModeCode = competition.EvaluationModeCode,
+            OrganizerWeightPct = competition.OrganizerWeightPct,
+            LikeWeightPct = competition.LikeWeightPct,
+            MinTeamMembers = competition.MinTeamMembers,
+            MaxTeamMembers = competition.MaxTeamMembers,
+            RegistrationOpenAt = competition.RegistrationOpenAt,
+            RegistrationCloseAt = competition.RegistrationCloseAt,
+            SubmissionOpenAt = competition.SubmissionOpenAt,
+            SubmissionCloseAt = competition.SubmissionCloseAt,
+            VotingOpenAt = competition.VotingOpenAt,
+            VotingCloseAt = competition.VotingCloseAt,
+            ResultsPublishedAt = competition.ResultsPublishedAt,
+            AppealCloseAt = competition.AppealCloseAt,
+            ApprovedAt = competition.ApprovedAt,
+            ApprovedByUserId = competition.ApprovedByUserId,
+            CreatedByUserId = competition.CreatedByUserId,
+            UpdatedByUserId = competition.UpdatedByUserId,
+            CreatedAt = competition.CreatedAt,
+            UpdatedAt = competition.UpdatedAt,
+            VersionToken = Convert.ToBase64String(competition.RowVersion)
+        };
     }
 }

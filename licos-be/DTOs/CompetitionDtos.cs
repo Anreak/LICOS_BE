@@ -37,6 +37,15 @@ public sealed class CompetitionUpsertRequest
     public DateTime? VotingCloseAt { get; init; }
 }
 
+public sealed class CompetitionConfigurationUpdateRequest
+{
+    public required CompetitionUpsertRequest Settings { get; init; }
+
+    public IReadOnlyCollection<ScoringCriterionUpsertRequest> Criteria { get; init; } = [];
+
+    public required string ExpectedVersionToken { get; init; }
+}
+
 public sealed class CompetitionWorkflowActionRequest
 {
     public string? Note { get; init; }
@@ -124,6 +133,17 @@ public sealed class CompetitionResponse
     public DateTime CreatedAt { get; init; }
 
     public DateTime UpdatedAt { get; init; }
+
+    public string? VersionToken { get; init; }
+}
+
+public sealed class CompetitionConcurrencyConflictResponse
+{
+    public required string Message { get; init; }
+
+    public DateTime? CurrentUpdatedAt { get; init; }
+
+    public string? CurrentVersionToken { get; init; }
 }
 
 public sealed class ScoringCriterionResponse

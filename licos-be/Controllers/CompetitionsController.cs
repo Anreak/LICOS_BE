@@ -128,6 +128,13 @@ public sealed class CompetitionsController(
         {
             return HandleServiceException(ex);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            return await HandleDbConcurrencyExceptionAsync(
+                competitionId,
+                "Competition was modified by another user while replacing scoring criteria.",
+                cancellationToken);
+        }
         catch (DbUpdateException ex)
         {
             return HandleDbUpdateException(ex, "Unable to replace scoring criteria.");
@@ -189,9 +196,64 @@ public sealed class CompetitionsController(
         {
             return HandleServiceException(ex);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            return await HandleDbConcurrencyExceptionAsync(
+                competitionId,
+                "Competition was modified by another user while updating settings.",
+                cancellationToken);
+        }
         catch (DbUpdateException ex)
         {
             return HandleDbUpdateException(ex, "Unable to update competition settings.");
+        }
+    }
+
+    [HttpPut("{competitionId:guid}/configuration")]
+    [Authorize(Roles = RoleOrganizer)]
+    public async Task<ActionResult<CompetitionResponse>> UpdateCompetitionConfigurationAsync(
+        Guid competitionId,
+        [FromBody] CompetitionConfigurationUpdateRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var competition = await _competitionService.UpdateCompetitionConfigurationAsync(
+                competitionId,
+                currentUserId,
+                request,
+                cancellationToken);
+
+            return Ok(competition);
+        }
+        catch (CompetitionConcurrencyException ex)
+        {
+            return Conflict(new CompetitionConcurrencyConflictResponse
+            {
+                Message = ex.Message,
+                CurrentUpdatedAt = ex.CurrentUpdatedAt,
+                CurrentVersionToken = ex.CurrentVersionToken
+            });
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return await HandleDbConcurrencyExceptionAsync(
+                competitionId,
+                "Competition was modified by another user while saving the configuration.",
+                cancellationToken);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to update competition configuration.");
         }
     }
 
@@ -403,6 +465,31 @@ public sealed class CompetitionsController(
             title: title,
             detail: ex.GetBaseException().Message,
             statusCode: StatusCodes.Status500InternalServerError);
+    }
+
+    private async Task<ActionResult> HandleDbConcurrencyExceptionAsync(
+        Guid competitionId,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        _logger.LogWarning("DbUpdateConcurrencyException on CompetitionId={CompetitionId}. Message={Message}", competitionId, message);
+        try
+        {
+            var current = await _competitionService.GetByIdAsync(competitionId, cancellationToken);
+            return Conflict(new CompetitionConcurrencyConflictResponse
+            {
+                Message = message,
+                CurrentUpdatedAt = current.UpdatedAt,
+                CurrentVersionToken = current.VersionToken
+            });
+        }
+        catch (CompetitionServiceException ex) when (ex.StatusCode == StatusCodes.Status404NotFound)
+        {
+            return Conflict(new CompetitionConcurrencyConflictResponse
+            {
+                Message = message
+            });
+        }
     }
 
     private bool TryGetCurrentUserId(out Guid userId)

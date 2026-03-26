@@ -44,6 +44,12 @@ public interface ICompetitionService
         CompetitionUpsertRequest request,
         CancellationToken cancellationToken);
 
+    Task<CompetitionResponse> UpdateCompetitionConfigurationAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        CompetitionConfigurationUpdateRequest request,
+        CancellationToken cancellationToken);
+
     Task<(bool IsDeleted, CompetitionResponse? Competition)> DeleteOrCancelAsync(
         Guid competitionId,
         Guid currentUserId,
