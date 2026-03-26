@@ -1,5 +1,6 @@
 ﻿using licos_be.DTOs.Score;
 using licos_be.Models;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace licos_be.Interfaces.IRepositories
 {
@@ -17,6 +18,7 @@ namespace licos_be.Interfaces.IRepositories
 
         Task<List<JudgeScoreItem>> GetScoreItems(Guid sheetId);
         Task<ScoreSubmissionDetailDto?> GetScoreSubmissionDetail(Guid submissionId);
+        Task<IDbContextTransaction> BeginTransactionAsync();
 
     }
 }

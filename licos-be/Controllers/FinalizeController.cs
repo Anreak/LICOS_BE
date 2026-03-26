@@ -13,7 +13,7 @@ namespace licos_be.Controllers
         private readonly IFinalizeCompetitionService _finalizeCompetitionService;
         private readonly ILogger<FinalizeController> _logger;
 
-        private const string RoleOrganizer = "Organizer";
+        private const string RoleOrganizer = "ORGANIZER";
 
         public FinalizeController(
             IFinalizeCompetitionService finalizeCompetitionService,
@@ -60,6 +60,7 @@ namespace licos_be.Controllers
         }
 
         [HttpGet("leaderboard-preview/{competitionId}")]
+        [Authorize(Roles = RoleOrganizer)]
         public async Task<IActionResult> GetPreview(Guid competitionId, [FromQuery] string? search)
         {
             var result = await _finalizeCompetitionService.GetLeaderboardPreview(competitionId, search);

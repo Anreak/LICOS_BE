@@ -25,4 +25,14 @@ public class UserRepository : IUserRepository
             .Take(take)
             .ToListAsync();
     }
+
+    //UC-46: Notify Admins for Pending Access Requests
+    public async Task<List<Guid>> GetAdminIdsAsync()
+    {
+        return await _context.UserSystemRoles
+            .Where(ur => ur.IsActive && ur.Role.RoleCode == "ADMIN")
+            .Select(ur => ur.UserId)
+            .Distinct()
+            .ToListAsync();
+    }
 }

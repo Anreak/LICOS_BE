@@ -1,7 +1,9 @@
 ﻿using licos_be.DTOs;
 using licos_be.DTOs.Score;
 using licos_be.Interfaces.IServices;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
@@ -12,6 +14,7 @@ namespace licos_be.Controllers
     public class ScoreController : ControllerBase
     {
         private readonly IScoreService _scoreService;
+        private const string RoleOrganizer = "ORGANIZER";
 
         public ScoreController(IScoreService scoreService)
         {
@@ -19,6 +22,7 @@ namespace licos_be.Controllers
         }
 
         [HttpGet("{submissionId}")]
+        [Authorize(Roles = RoleOrganizer)]
         public async Task<IActionResult> GetScore(Guid submissionId)
         {
             var judgeId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
@@ -30,15 +34,19 @@ namespace licos_be.Controllers
 
 
         [HttpPost("{submissionId}")]
+        [Authorize(Roles = RoleOrganizer)]
         public async Task<IActionResult> GradeSubmission(
         Guid submissionId,
         [FromBody] ScoreRequestDto request)
         {
             var judgeId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
-            await _scoreService.GradeSubmission(submissionId, judgeId, request);
+            var result = await _scoreService.GradeSubmission(submissionId, judgeId, request);
 
-            return Ok("Graded successfully");
+            return Ok(new
+            {
+                message = result
+            });
         }
     }
 }

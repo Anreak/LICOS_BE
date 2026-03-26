@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.SignalR;
+﻿using licos_be.Models;
+using Microsoft.AspNetCore.SignalR;
+using System.Security.Claims;
 
 namespace licos_be.Hubs
 {
@@ -6,14 +8,24 @@ namespace licos_be.Hubs
     {
         public override async Task OnConnectedAsync()
         {
-            var userId = Context.User?.FindFirst("id")?.Value;
+            var userId = GetUserId();
 
-            if (!string.IsNullOrEmpty(userId))
-            {
-                await Groups.AddToGroupAsync(Context.ConnectionId, userId);
-            }
+            await Groups.AddToGroupAsync(
+               Context.ConnectionId,
+               $"user_{userId}"
+           );
 
             await base.OnConnectedAsync();
+        }
+
+        private Guid GetUserId()
+        {
+            var userIdClaim = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrEmpty(userIdClaim))
+                throw new UnauthorizedAccessException();
+
+            return Guid.Parse(userIdClaim);
         }
     }
 }

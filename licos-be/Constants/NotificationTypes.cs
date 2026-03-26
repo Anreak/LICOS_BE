@@ -1,4 +1,4 @@
-﻿namespace licos_be.Common
+﻿namespace licos_be.Constants
 {
     public class NotificationTypes
     {
