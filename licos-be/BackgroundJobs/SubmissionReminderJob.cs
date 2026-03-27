@@ -1,17 +1,18 @@
 ﻿using licos_be.Interfaces.IServices;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace licos_be.BackgroundJobs
 {
     public class SubmissionReminderJob : BackgroundService
     {
-        private readonly INotificationService _notificationService;
+        private readonly IServiceScopeFactory _scopeFactory;
         private readonly TimeSpan _interval = TimeSpan.FromHours(1);
         private readonly TimeSpan _reminderWindow = TimeSpan.FromHours(24);
 
-        public SubmissionReminderJob(INotificationService notificationService)
+        public SubmissionReminderJob(IServiceScopeFactory scopeFactory)
         {
-            _notificationService = notificationService;
+            _scopeFactory = scopeFactory;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -20,7 +21,12 @@ namespace licos_be.BackgroundJobs
             {
                 try
                 {
-                    await _notificationService.SendSubmissionDeadlineRemindersAsync(_reminderWindow);
+                    using var scope = _scopeFactory.CreateScope();
+
+                    var notificationService = scope.ServiceProvider
+                        .GetRequiredService<INotificationService>();
+
+                    await notificationService.SendSubmissionDeadlineRemindersAsync(_reminderWindow);
                 }
                 catch (Exception ex)
                 {

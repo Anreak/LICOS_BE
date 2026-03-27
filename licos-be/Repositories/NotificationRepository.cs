@@ -13,12 +13,13 @@ public class NotificationRepository : INotificationRepository
         _context = context;
     }
 
-    public async Task<List<Notification>> GetUserNotificationsAsync(Guid userId)
+    public async Task<List<Notification>> GetUserNotificationsAsync(Guid userId, int page, int pageSize)
     {
         return await _context.Notifications
             .Where(n => n.ReceiverId == userId)
             .OrderByDescending(n => n.CreatedAt)
-            .Take(5)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync();
     }
 
@@ -46,6 +47,16 @@ public class NotificationRepository : INotificationRepository
     public async Task SaveChangesAsync()
     {
         await _context.SaveChangesAsync();
+    }
+
+    public async Task MarkAllAsReadAsync(Guid userId)
+    {
+        var list = await _context.Notifications
+            .Where(n => n.ReceiverId == userId && !n.IsRead)
+            .ToListAsync();
+
+        foreach (var n in list)
+            n.IsRead = true;
     }
 
     //UC-46: Notify Admins for Pending Access Requests

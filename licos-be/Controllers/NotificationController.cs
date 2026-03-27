@@ -1,11 +1,13 @@
 ﻿using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
 namespace licos_be.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class NotificationController : ControllerBase
@@ -20,12 +22,12 @@ namespace licos_be.Controllers
         // UC-12 View Notification History
         // GET: api/notification/GetMyNotifications
         [HttpGet("GetMyNotifications")]
-        public async Task<IActionResult> GetMyNotifications()
+        public async Task<IActionResult> GetMyNotifications(int page = 1, int pageSize = 10)
         {
             try
             {
                 var userId = GetUserId();
-                var notifications = await _notificationService.GetMyNotificationsAsync(userId);
+                var notifications = await _notificationService.GetMyNotificationsAsync(userId, page, pageSize);
 
                 return Ok(notifications);
             }
@@ -54,8 +56,18 @@ namespace licos_be.Controllers
         [HttpPut("{id}/read")]
         public async Task<IActionResult> MarkAsRead(Guid id)
         {
+            var userId = GetUserId();
             await _notificationService.MarkAsReadAsync(id);
             return Ok(new { message = "Marked as read" });
+        }
+
+        // PUT: api/notification/read-all
+        [HttpPut("read-all")]
+        public async Task<IActionResult> ReadAll()
+        {
+            var userId = GetUserId();
+            await _notificationService.MarkAllAsReadAsync(userId);
+            return Ok();
         }
 
         private Guid GetUserId()

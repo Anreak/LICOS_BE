@@ -8,12 +8,19 @@ namespace licos_be.Hubs
     {
         public override async Task OnConnectedAsync()
         {
-            var userId = GetUserId();
+            try
+            {
+                var userId = GetUserId();
 
-            await Groups.AddToGroupAsync(
-               Context.ConnectionId,
-               $"user_{userId}"
-           );
+                await Groups.AddToGroupAsync(
+                    Context.ConnectionId,
+                    $"user_{userId}"
+                );
+            }
+            catch
+            {
+                Context.Abort(); 
+            }
 
             await base.OnConnectedAsync();
         }

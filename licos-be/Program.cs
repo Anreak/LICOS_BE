@@ -74,6 +74,18 @@ var jwtKey = jwtSection["Key"]!;
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                // Kiểm tra cookie "access_token"
+                if (context.Request.Cookies.ContainsKey("access_token"))
+                {
+                    context.Token = context.Request.Cookies["access_token"];
+                }
+                return Task.CompletedTask;
+            }
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -121,7 +133,9 @@ builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<INotificationTemplateService, NotificationTemplateService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+// Notification Background Jobs
 builder.Services.AddHostedService<SubmissionReminderJob>();
+builder.Services.AddHostedService<CompetitionReminderJob>();
 
 // Finalize
 builder.Services.AddScoped<IFinalizeCompetitionService, FinalizeCompetitionService>();
