@@ -1,4 +1,5 @@
-﻿using licos_be.Configuration;
+﻿using licos_be.BackgroundJobs;
+using licos_be.Configuration;
 using licos_be.Hubs;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
@@ -97,7 +98,6 @@ builder.Services.AddScoped<IAppealCaseService, licos_be.Services.AppealCaseServi
 
 builder.Services.AddScoped<ITeamRepository, TeamRepository>();
 builder.Services.AddScoped<ICompetitionRepository, CompetitionRepository>();
-builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ITeamService, TeamService>();
 builder.Services.AddScoped<ICompetitionService, CompetitionService>();
@@ -117,11 +117,11 @@ builder.Services.AddScoped<IOfficialScoreRepository, OfficialScoreRepository>();
 builder.Services.AddScoped<ISubmissionLikeRepository, SubmissionLikeRepository>();
 
 // Notification
-builder.Services.AddScoped<IUserRepository, UserRepository>();
-//builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
+builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<INotificationTemplateService, NotificationTemplateService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddHostedService<SubmissionReminderJob>();
 
 // Finalize
 builder.Services.AddScoped<IFinalizeCompetitionService, FinalizeCompetitionService>();

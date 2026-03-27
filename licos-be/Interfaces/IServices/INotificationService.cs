@@ -23,5 +23,9 @@ namespace licos_be.Interfaces.IServices
         //UC-46: Notify Admins for Pending Access Requests
         Task NotifyAdminsNewAccessRequestAsync(User user);
         Task NotifyUserAccessApprovedAsync(User user);
+
+        // UC-47: Submission deadline reminders
+        Task SendSubmissionDeadlineRemindersAsync(TimeSpan reminderWindow);
+        Task SendReminder(Guid userId, string userName, string competitionName, DateTime deadline);
     }
 }

@@ -3,10 +3,12 @@ using licos_be.Hubs;
 using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
 using licos_be.Models;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.SignalR;
 
 public class NotificationService : INotificationService
 {
+    private readonly LicosDbContext _context;
     private readonly INotificationRepository _notificationRepository;
     private readonly IUserRepository _userRepository;
     private readonly IEmailService _emailService;
@@ -14,12 +16,14 @@ public class NotificationService : INotificationService
     private readonly IHubContext<NotificationHub> _hub;
 
     public NotificationService(
+        LicosDbContext context,
         INotificationRepository notificationRepository,
         IUserRepository userRepository,
         IEmailService emailService,
         INotificationTemplateService templateService,
         IHubContext<NotificationHub> hub)
     {
+        _context = context;
         _notificationRepository = notificationRepository;
         _userRepository = userRepository;
         _emailService = emailService;
@@ -192,4 +196,81 @@ public class NotificationService : INotificationService
             sendEmail: true
         );
     }
+
+    // UC-47: Send Submission Deadline Reminders
+    public async Task SendSubmissionDeadlineRemindersAsync(TimeSpan reminderWindow)
+    {
+        var now = DateTime.UtcNow;
+        var upperLimit = now.Add(reminderWindow);
+
+        // Load competitions + participants + teams + members 
+        var competitions = await _context.Competitions
+            .Where(c => c.SubmissionCloseAt > now && c.SubmissionCloseAt <= upperLimit)
+            .Include(c => c.CompetitionParticipants)
+                .ThenInclude(p => p.User)
+            .Include(c => c.Teams)
+            .ToListAsync();
+
+        var reminders = new List<(Guid userId, string userName, string competitionName, DateTime deadline)>();
+
+        foreach (var competition in competitions)
+        {
+            if (competition.ParticipationModeCode == "INDIVIDUAL")
+            {
+                // select participants not submit
+                var participantsNotSubmitted = competition.CompetitionParticipants
+                .Where(p => !_context.Submissions
+                    .Any(s => s.CompetitionId == competition.CompetitionId && s.ParticipantId == p.ParticipantId))
+                .Select(p => (p.User.UserId, p.User.FullName))
+                .ToList();
+
+                reminders.AddRange(participantsNotSubmitted.Select(p => (p.UserId, p.FullName, competition.Title, competition.SubmissionCloseAt)));
+            }
+            else if (competition.ParticipationModeCode == "TEAM")
+            {
+                foreach (var team in competition.Teams)
+                {
+                    var hasSubmitted = _context.Submissions
+                        .Any(s => s.CompetitionId == competition.CompetitionId && s.TeamId == team.TeamId);
+
+                    if (!hasSubmitted)
+                    {
+                        var teamMembers = team.TeamMembers
+                           .Select(tm => (tm.User.UserId, tm.User.FullName))
+                           .ToList();
+                        reminders.AddRange(teamMembers.Select(tm => (tm.UserId, tm.FullName, competition.Title, competition.SubmissionCloseAt)));
+                    }
+                }
+            }
+        }
+
+        // Send reminders, tranh gui nhieu lan cho cung 1 user
+        foreach (var r in reminders.DistinctBy(r => r.userId))
+        {
+            await SendReminder(r.userId, r.userName, r.competitionName, r.deadline);
+        }
+    }
+
+    public async Task SendReminder(Guid userId, string userName, string competitionName, DateTime deadline)
+    {
+        var data = new Dictionary<string, string>
+        {
+            ["UserName"] = userName,
+            ["CompetitionName"] = competitionName,
+            ["Deadline"] = deadline.ToString("yyyy-MM-dd HH:mm UTC"),
+            ["title"] = "Submission Deadline Reminder",
+            ["message"] = $"Dear {userName}, your submission for {competitionName} closes at {deadline:yyyy-MM-dd HH:mm} UTC."
+        };
+
+        try
+        {
+            await NotifyAsync(userId, "SUBMISSION_DEADLINE_REMINDER", data);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Reminder ERROR for user {userId}: {ex.Message}");
+        }
+    }
+
+    //UC-48
 }
