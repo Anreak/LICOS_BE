@@ -19,6 +19,7 @@ public interface ICertificateRepository
     // Issued Certificates
     Task<IssuedCertificate?> GetIssuedCertificateByIdAsync(Guid issuedCertificateId);
     Task<IssuedCertificate?> GetIssuedCertificateByUuidAsync(string certificateCode);
+    Task<IEnumerable<IssuedCertificate>> GetIssuedCertificatesByUserIdAsync(Guid userId);
     Task AddIssuedCertificatesBatchAsync(IEnumerable<IssuedCertificate> certificates);
 
     // Prize Awards

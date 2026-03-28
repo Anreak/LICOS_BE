@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
+using System.Net.Http;
 
 namespace licos_be.Services;
 
@@ -16,6 +17,7 @@ public class MediaService : IMediaService
 {
     private readonly Cloudinary _cloudinary;
     private readonly LicosDbContext _dbContext;
+    private static readonly HttpClient _httpClient = new HttpClient();
 
     public MediaService(IOptions<CloudinarySettings> cloudinaryConfig, LicosDbContext dbContext)
     {
@@ -442,6 +444,16 @@ public class MediaService : IMediaService
         }
         
         return url; // fallback
+    }
+
+    public async Task<Stream> GetMediaStreamAsync(string url)
+    {
+        if (string.IsNullOrEmpty(url))
+        {
+            throw new ArgumentException("URL cannot be null or empty", nameof(url));
+        }
+
+        return await _httpClient.GetStreamAsync(url);
     }
 }
 
