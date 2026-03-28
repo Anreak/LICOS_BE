@@ -17,9 +17,13 @@ public partial class User
 
     public string Status { get; set; } = null!;
 
+    public string? Contact { get; set; }
+
     public string? GoogleSub { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    public bool IsContactPublic { get; set; }
 
     [System.ComponentModel.DataAnnotations.Timestamp]
     public byte[] RowVersion { get; set; } = null!;

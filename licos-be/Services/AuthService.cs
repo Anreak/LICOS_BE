@@ -88,10 +88,13 @@ public class AuthService : IAuthService
         }
 
         // 5) Sync profile
-        if (!string.IsNullOrWhiteSpace(g.Name))
-            user.FullName = g.Name!;
-        else if (string.IsNullOrWhiteSpace(user.FullName))
-            user.FullName = user.Email;
+        if (string.IsNullOrWhiteSpace(user.FullName))
+        {
+            if (!string.IsNullOrWhiteSpace(g.Name))
+                user.FullName = g.Name!;
+            else
+                user.FullName = user.Email;
+        }
 
         user.AvatarUrl = g.Picture;
         user.Email = emailNorm;
@@ -162,16 +165,19 @@ public class AuthService : IAuthService
     {
         var hash = HashToken(refreshToken);
 
-        var session = await _db.Sessions
-            .FirstOrDefaultAsync(s =>
-                s.UserId == userId
-                && s.RefreshTokenHash == hash
-                && s.RevokedAt == null);
+        // Fetch all active sessions for this user (logs them out of all devices/ghost sessions)
+        var sessions = await _db.Sessions
+            .Where(s => s.UserId == userId && s.RevokedAt == null)
+            .ToListAsync();
 
-        if (session != null)
+        if (sessions.Any())
         {
-            session.RevokedAt = DateTime.UtcNow;
-            session.RevokeReason = "USER_LOGOUT";
+            var now = DateTime.UtcNow;
+            foreach (var session in sessions)
+            {
+                session.RevokedAt = now;
+                session.RevokeReason = session.RefreshTokenHash == hash ? "USER_LOGOUT" : "USER_LOGGED_OUT_ALL";
+            }
             await _db.SaveChangesAsync();
         }
     }
