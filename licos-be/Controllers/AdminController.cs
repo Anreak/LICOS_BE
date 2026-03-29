@@ -148,20 +148,54 @@ public class AdminController : ControllerBase
         return Ok(new { message = "Rejected." });
     }
 
-    // GET /api/admin/all-users?page=1&pageSize=10
+    // GET /api/admin/all-users?page=1&pageSize=10&search=...&dateFrom=...&dateTo=...&role=...&status=...
     [HttpGet("all-users")]
-    public async Task<IActionResult> AllUsers([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+    public async Task<IActionResult> AllUsers(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string? search = null,
+        [FromQuery] DateTime? dateFrom = null,
+        [FromQuery] DateTime? dateTo = null,
+        [FromQuery] string? role = null,
+        [FromQuery] string? status = null)
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 10;
         if (pageSize > 100) pageSize = 100;
 
-        var query = _db.Users.OrderByDescending(u => u.CreatedAt);
+        IQueryable<User> query = _db.Users;
 
-        var totalCount = await query.CountAsync();
+        // Filter by search (name or email)
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim().ToLower();
+            query = query.Where(u => (u.FullName != null && u.FullName.ToLower().Contains(s))
+                                     || u.Email.ToLower().Contains(s));
+        }
+
+        // Filter by date range
+        if (dateFrom.HasValue)
+            query = query.Where(u => u.CreatedAt >= dateFrom.Value);
+        if (dateTo.HasValue)
+        {
+            var endOfDay = dateTo.Value.Date.AddDays(1);
+            query = query.Where(u => u.CreatedAt < endOfDay);
+        }
+
+        // Filter by status
+        if (!string.IsNullOrWhiteSpace(status))
+            query = query.Where(u => u.Status == status.ToUpper());
+
+        // Filter by role
+        if (!string.IsNullOrWhiteSpace(role))
+            query = query.Where(u => u.UserSystemRoleUsers.Any(ur => ur.IsActive && ur.Role.RoleCode == role.ToUpper()));
+
+        var ordered = query.OrderByDescending(u => u.CreatedAt);
+
+        var totalCount = await ordered.CountAsync();
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
-        var users = await query
+        var users = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(u => new
@@ -185,9 +219,9 @@ public class AdminController : ControllerBase
     [HttpPost("users/{id:guid}/set-status")]
     public async Task<IActionResult> SetStatus(Guid id, [FromBody] SetStatusDto dto)
     {
-        var allowed = new[] { "REJECTED", "PROHIBITED", "ACTIVE" };
+        var allowed = new[] { "REJECTED", "PROHIBITED", "ACTIVE", "PENDING" };
         if (dto == null || !allowed.Contains(dto.Status?.ToUpperInvariant()))
-            return BadRequest(new { message = "Status must be 'REJECTED', 'PROHIBITED', or 'ACTIVE'." });
+            return BadRequest(new { message = "Status must be 'REJECTED', 'PROHIBITED', 'ACTIVE', or 'PENDING'." });
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.UserId == id);
         if (user == null) return NotFound(new { message = "User not found." });
@@ -217,6 +251,88 @@ public class AdminController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok(new { message = $"Status changed to {user.Status}." });
+    }
+
+    // POST /api/admin/users/{id}/set-roles
+    [HttpPost("users/{id:guid}/set-roles")]
+    public async Task<IActionResult> SetRoles(Guid id, [FromBody] SetRolesDto dto)
+    {
+        var validRoles = new[] { "ADMIN", "ORGANIZER", "MENTOR", "MEMBER" };
+
+        if (dto?.Roles == null || dto.Roles.Count == 0)
+            return BadRequest(new { message = "User must have at least 1 role." });
+
+        var normalized = dto.Roles
+            .Select(r => r.Trim().ToUpperInvariant())
+            .Where(r => validRoles.Contains(r))
+            .Distinct()
+            .ToList();
+
+        if (normalized.Count == 0)
+            return BadRequest(new { message = "No valid roles provided. Valid roles: ADMIN, ORGANIZER, MENTOR, MEMBER." });
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.UserId == id);
+        if (user == null) return NotFound(new { message = "User not found." });
+
+        // Safety: if removing ADMIN role, ensure at least 1 other active admin remains
+        var currentRoles = await _db.UserSystemRoles
+            .Where(ur => ur.UserId == id && ur.IsActive)
+            .Include(ur => ur.Role)
+            .ToListAsync();
+
+        var hadAdmin = currentRoles.Any(ur => ur.Role.RoleCode == "ADMIN");
+        var willHaveAdmin = normalized.Contains("ADMIN");
+
+        if (hadAdmin && !willHaveAdmin)
+        {
+            var activeAdminCount = await _db.UserSystemRoles
+                .CountAsync(ur => ur.IsActive
+                    && ur.Role.RoleCode == "ADMIN"
+                    && ur.User.Status == "ACTIVE");
+
+            if (activeAdminCount <= 1 && user.Status == "ACTIVE")
+                return StatusCode(403, new { message = "Cannot remove ADMIN role. At least one ADMIN must remain ACTIVE in the system." });
+        }
+
+        // Get or create all needed roles
+        var roleMap = await GetOrCreateRolesAsync(normalized);
+
+        // Deactivate roles that are no longer assigned
+        foreach (var ur in currentRoles)
+        {
+            if (!normalized.Contains(ur.Role.RoleCode))
+                ur.IsActive = false;
+        }
+
+        // Add or reactivate roles
+        var existingUserRoles = await _db.UserSystemRoles
+            .Where(ur => ur.UserId == id)
+            .Include(ur => ur.Role)
+            .ToListAsync();
+
+        foreach (var roleCode in normalized)
+        {
+            var existing = existingUserRoles.FirstOrDefault(ur => ur.Role.RoleCode == roleCode);
+            if (existing != null)
+            {
+                existing.IsActive = true;
+            }
+            else
+            {
+                _db.UserSystemRoles.Add(new UserSystemRole
+                {
+                    UserSystemRoleId = Guid.NewGuid(),
+                    UserId = id,
+                    RoleId = roleMap[roleCode].RoleId,
+                    GrantedAt = DateTime.UtcNow,
+                    IsActive = true,
+                });
+            }
+        }
+
+        await _db.SaveChangesAsync();
+
+        return Ok(new { message = "Roles updated.", roles = normalized });
     }
 
     // POST /api/admin/import-users  (multipart/form-data)
