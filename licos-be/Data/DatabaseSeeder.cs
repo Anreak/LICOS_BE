@@ -24,6 +24,10 @@ namespace licos_be.Data
 
             // 2. Competitions (Basis for most other entities)
             var competitions = GetCompetitions();
+            // Store original banner IDs to update later, add comps with null banners first to break circular dependency
+            var bannerMap = competitions.Where(c => c.BannerId != null).ToDictionary(c => c.CompetitionId, c => c.BannerId);
+            foreach (var c in competitions) c.BannerId = null; 
+
             if (!await dbContext.Competitions.AnyAsync()) { await dbContext.Competitions.AddRangeAsync(competitions); await dbContext.SaveChangesAsync(); }
             
             // 3. Templates (Basis for certificates)
@@ -33,9 +37,14 @@ namespace licos_be.Data
             var fields = GetCertTemplateFields();
             if (!await dbContext.CertTemplateFields.AnyAsync()) { await dbContext.CertTemplateFields.AddRangeAsync(fields); await dbContext.SaveChangesAsync(); }
 
-            // 4. Competition Dependencies
+            // 4. Media (Parent of Competition Banner)
             var media = GetMedia();
             if (!await dbContext.Media.AnyAsync()) { await dbContext.Media.AddRangeAsync(media); await dbContext.SaveChangesAsync(); }
+
+            // 4b. Post-update Competition Banners
+            var dbComps = await dbContext.Competitions.Where(c => bannerMap.Keys.Contains(c.CompetitionId)).ToListAsync();
+            foreach (var dbComp in dbComps) { dbComp.BannerId = bannerMap[dbComp.CompetitionId]; }
+            await dbContext.SaveChangesAsync();
 
             var criteria = GetScoringCriteria();
             if (!await dbContext.ScoringCriteria.AnyAsync()) { await dbContext.ScoringCriteria.AddRangeAsync(criteria); await dbContext.SaveChangesAsync(); }
@@ -170,6 +179,29 @@ namespace licos_be.Data
         public static readonly Guid subVoting2 = Guid.Parse("40000000-0000-0000-0000-000000000007");
         public static readonly Guid subOpenIndividual = Guid.Parse("40000000-0000-0000-0000-000000000008");
 
+        public static readonly Guid subVersionGrading1 = Guid.Parse("D0000000-0000-0000-0000-000000000001");
+        public static readonly Guid subVersionFinalized1 = Guid.Parse("D0000000-0000-0000-0000-000000000002");
+        public static readonly Guid subVersionVoting1 = Guid.Parse("D0000000-0000-0000-0000-000000000003");
+
+        public static readonly Guid critTech = Guid.Parse("C0000000-0000-0000-0000-000000000001");
+        public static readonly Guid critPresent = Guid.Parse("C0000000-0000-0000-0000-000000000002");
+        public static readonly Guid critOriginal = Guid.Parse("C0000000-0000-0000-0000-000000000003");
+        public static readonly Guid critImpact = Guid.Parse("C0000000-0000-0000-0000-000000000004");
+
+        public static readonly Guid prizeGrand = Guid.Parse("E0000000-0000-0000-0000-000000000001");
+        public static readonly Guid prizeRunnerUp = Guid.Parse("E0000000-0000-0000-0000-000000000002");
+
+        public static readonly Guid partOpenTeam1 = Guid.Parse("B0000000-0000-0000-0000-000000000001");
+        public static readonly Guid partOpenTeam2 = Guid.Parse("B0000000-0000-0000-0000-000000000002");
+        public static readonly Guid partGrading1 = Guid.Parse("B0000000-0000-0000-0000-000000000003");
+        public static readonly Guid partGrading2 = Guid.Parse("B0000000-0000-0000-0000-000000000004");
+        public static readonly Guid partGrading3 = Guid.Parse("B0000000-0000-0000-0000-000000000005");
+        public static readonly Guid partFinalized1 = Guid.Parse("B0000000-0000-0000-0000-000000000006");
+        public static readonly Guid partVoting1 = Guid.Parse("B0000000-0000-0000-0000-000000000007");
+        public static readonly Guid partClosed1 = Guid.Parse("B0000000-0000-0000-0000-000000000008");
+
+        public static readonly Guid certTemplateId1 = Guid.Parse("A0000000-0000-0000-0000-000000000001");
+
         private static List<SystemRole> GetSystemRoles() => new()
         {
             new SystemRole { RoleId = AdminRoleId, RoleName = "Admin", RoleCode = "ADMIN", IsAssignable = false },
@@ -214,7 +246,7 @@ namespace licos_be.Data
 
         private static List<Competition> GetCompetitions() => new()
         {
-            new Competition { CompetitionId = compOpenTeam, CompetitionCode = "COMP01", Title = "Startup Weekend: EdTech", MinTeamMembers = 2, MaxTeamMembers = 4, RegistrationOpenAt = DateTime.UtcNow.AddDays(-5), RegistrationCloseAt = DateTime.UtcNow.AddDays(5), SubmissionOpenAt = DateTime.UtcNow.AddDays(6), SubmissionCloseAt = DateTime.UtcNow.AddDays(10), StatusCode = CompetitionStatusCode.Open, ParticipationModeCode = "TEAM", EvaluationModeCode = "JUDGE", CreatedByUserId = organizerUser, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new Competition { CompetitionId = compOpenTeam, CompetitionCode = "COMP01", Title = "Startup Weekend: EdTech", MinTeamMembers = 2, MaxTeamMembers = 10, RegistrationOpenAt = DateTime.UtcNow.AddDays(-5), RegistrationCloseAt = DateTime.UtcNow.AddDays(5), SubmissionOpenAt = DateTime.UtcNow.AddDays(6), SubmissionCloseAt = DateTime.UtcNow.AddDays(10), StatusCode = CompetitionStatusCode.Open, ParticipationModeCode = "TEAM", EvaluationModeCode = "JUDGE", CreatedByUserId = organizerUser, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, BannerId = Guid.Parse("90000000-0000-0000-0000-000000000001") },
             new Competition { CompetitionId = compOpenIndividual, CompetitionCode = "COMP02", Title = "AI Innovation Challenge", MinTeamMembers = 1, MaxTeamMembers = 1, RegistrationOpenAt = DateTime.UtcNow.AddDays(-5), RegistrationCloseAt = DateTime.UtcNow.AddDays(5), SubmissionOpenAt = DateTime.UtcNow.AddDays(6), SubmissionCloseAt = DateTime.UtcNow.AddDays(10), StatusCode = CompetitionStatusCode.Open, ParticipationModeCode = "ANY", EvaluationModeCode = "HYBRID", CreatedByUserId = organizerUser, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
             new Competition { CompetitionId = compGrading, CompetitionCode = "COMP03", Title = "Clean Code Championship", MinTeamMembers = 1, MaxTeamMembers = 4, RegistrationOpenAt = DateTime.UtcNow.AddDays(-20), RegistrationCloseAt = DateTime.UtcNow.AddDays(-10), SubmissionOpenAt = DateTime.UtcNow.AddDays(-9), SubmissionCloseAt = DateTime.UtcNow.AddDays(-1), StatusCode = CompetitionStatusCode.Grading, ParticipationModeCode = "TEAM", EvaluationModeCode = "JUDGE", CreatedByUserId = organizerUser, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
             new Competition { CompetitionId = compFinalized, CompetitionCode = "COMP04", Title = "FinTech Awards 2025", MinTeamMembers = 1, MaxTeamMembers = 4, RegistrationOpenAt = DateTime.UtcNow.AddDays(-30), RegistrationCloseAt = DateTime.UtcNow.AddDays(-20), SubmissionOpenAt = DateTime.UtcNow.AddDays(-19), SubmissionCloseAt = DateTime.UtcNow.AddDays(-10), ResultsPublishedAt = DateTime.UtcNow.AddDays(-1), StatusCode = CompetitionStatusCode.Finalized, ParticipationModeCode = "ANY", EvaluationModeCode = "JUDGE", CreatedByUserId = organizerUser, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
@@ -223,27 +255,27 @@ namespace licos_be.Data
             new Competition { CompetitionId = compPaused, CompetitionCode = "COMP07", Title = "Cloud Excellence Award", MinTeamMembers = 1, MaxTeamMembers = 4, RegistrationOpenAt = DateTime.UtcNow.AddDays(-5), RegistrationCloseAt = DateTime.UtcNow.AddDays(5), SubmissionOpenAt = DateTime.UtcNow.AddDays(6), SubmissionCloseAt = DateTime.UtcNow.AddDays(10), StatusCode = CompetitionStatusCode.Paused, PreviousStatusCode = CompetitionStatusCode.Open, PauseReason = "Reviewing requirements", ParticipationModeCode = "ANY", EvaluationModeCode = "JUDGE", CreatedByUserId = organizerUser, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
             new Competition { CompetitionId = compDraft, CompetitionCode = "COMP08", Title = "Open Source Month", MinTeamMembers = 1, MaxTeamMembers = 4, RegistrationOpenAt = DateTime.UtcNow.AddDays(10), RegistrationCloseAt = DateTime.UtcNow.AddDays(20), SubmissionOpenAt = DateTime.UtcNow.AddDays(21), SubmissionCloseAt = DateTime.UtcNow.AddDays(30), StatusCode = CompetitionStatusCode.Draft, ParticipationModeCode = "TEAM", EvaluationModeCode = "JUDGE", CreatedByUserId = organizerUser, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
             new Competition { CompetitionId = compClosed, CompetitionCode = "COMP09", Title = "Data Science Marathon", MinTeamMembers = 1, MaxTeamMembers = 4, RegistrationOpenAt = DateTime.UtcNow.AddDays(-40), RegistrationCloseAt = DateTime.UtcNow.AddDays(-30), SubmissionOpenAt = DateTime.UtcNow.AddDays(-29), SubmissionCloseAt = DateTime.UtcNow.AddDays(-20), StatusCode = CompetitionStatusCode.Closed, ParticipationModeCode = "ANY", EvaluationModeCode = "JUDGE", CreatedByUserId = organizerUser, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-            new Competition { CompetitionId = compCancelled, CompetitionCode = "COMP10", Title = "Blockchain Hackathon", MinTeamMembers = 1, MaxTeamMembers = 4, RegistrationOpenAt = DateTime.UtcNow.AddDays(-40), RegistrationCloseAt = DateTime.UtcNow.AddDays(-30), SubmissionOpenAt = DateTime.UtcNow.AddDays(-29), SubmissionCloseAt = DateTime.UtcNow.AddDays(-20), StatusCode = CompetitionStatusCode.Closed, ParticipationModeCode = "ANY", EvaluationModeCode = "JUDGE", CreatedByUserId = organizerUser, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
+            new Competition { CompetitionId = compCancelled, CompetitionCode = "COMP10", Title = "Blockchain Hackathon", MinTeamMembers = 1, MaxTeamMembers = 4, RegistrationOpenAt = DateTime.UtcNow.AddDays(-40), RegistrationCloseAt = DateTime.UtcNow.AddDays(-30), SubmissionOpenAt = DateTime.UtcNow.AddDays(-29), SubmissionCloseAt = DateTime.UtcNow.AddDays(-20), StatusCode = CompetitionStatusCode.Cancelled, ParticipationModeCode = "ANY", EvaluationModeCode = "JUDGE", CreatedByUserId = organizerUser, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
         };
 
         private static List<ScoringCriterion> GetScoringCriteria() => new()
         {
-            new ScoringCriterion { CriterionId = Guid.NewGuid(), CompetitionId = compGrading, CriterionCode = "TECH", CriterionName = "Technical", WeightPct = 50, MaxScore = 100, IsActive = true, CreatedAt = DateTime.UtcNow },
-            new ScoringCriterion { CriterionId = Guid.NewGuid(), CompetitionId = compFinalized, CriterionCode = "PRESENT", CriterionName = "Presentation", WeightPct = 40, MaxScore = 10, IsActive = true, CreatedAt = DateTime.UtcNow },
-            new ScoringCriterion { CriterionId = Guid.NewGuid(), CompetitionId = compFinalized, CriterionCode = "ORIGINAL", CriterionName = "Originality", WeightPct = 30, MaxScore = 10, IsActive = true, CreatedAt = DateTime.UtcNow },
-            new ScoringCriterion { CriterionId = Guid.NewGuid(), CompetitionId = compFinalized, CriterionCode = "IMPACT", CriterionName = "Impact", WeightPct = 30, MaxScore = 10, IsActive = true, CreatedAt = DateTime.UtcNow }
+            new ScoringCriterion { CriterionId = critTech, CompetitionId = compGrading, CriterionCode = "TECH", CriterionName = "Technical", WeightPct = 50, MaxScore = 100, IsActive = true, CreatedAt = DateTime.UtcNow },
+            new ScoringCriterion { CriterionId = critPresent, CompetitionId = compFinalized, CriterionCode = "PRESENT", CriterionName = "Presentation", WeightPct = 40, MaxScore = 10, IsActive = true, CreatedAt = DateTime.UtcNow },
+            new ScoringCriterion { CriterionId = critOriginal, CompetitionId = compFinalized, CriterionCode = "ORIGINAL", CriterionName = "Originality", WeightPct = 30, MaxScore = 10, IsActive = true, CreatedAt = DateTime.UtcNow },
+            new ScoringCriterion { CriterionId = critImpact, CompetitionId = compFinalized, CriterionCode = "IMPACT", CriterionName = "Impact", WeightPct = 30, MaxScore = 10, IsActive = true, CreatedAt = DateTime.UtcNow }
         };
 
         private static List<Prize> GetPrizes() => new()
         {
-            new Prize { PrizeId = Guid.NewGuid(), CompetitionId = compFinalized, PrizeName = "Grand Prize", MonetaryValue = 5000m, CreatedAt = DateTime.UtcNow },
-            new Prize { PrizeId = Guid.NewGuid(), CompetitionId = compFinalized, PrizeName = "Runner Up", MonetaryValue = 2000m, CreatedAt = DateTime.UtcNow }
+            new Prize { PrizeId = prizeGrand, CompetitionId = compFinalized, PrizeName = "Grand Prize", MonetaryValue = 5000m, CreatedAt = DateTime.UtcNow },
+            new Prize { PrizeId = prizeRunnerUp, CompetitionId = compFinalized, PrizeName = "Runner Up", MonetaryValue = 2000m, CreatedAt = DateTime.UtcNow }
         };
 
         private static List<Team> GetTeams() => new()
         {
-            new Team { TeamId = teamAlpha, CompetitionId = compOpenTeam, TeamName = "Alpha Squad", Status = 1, CreatedAt = DateTime.UtcNow },
-            new Team { TeamId = teamBeta, CompetitionId = compOpenTeam, TeamName = "Beta Force", Status = 1, CreatedAt = DateTime.UtcNow },
+            new Team { TeamId = teamAlpha, CompetitionId = compGrading, TeamName = "Alpha Squad", Status = 1, CreatedAt = DateTime.UtcNow },
+            new Team { TeamId = teamBeta, CompetitionId = compGrading, TeamName = "Beta Force", Status = 1, CreatedAt = DateTime.UtcNow },
             new Team { TeamId = teamGrading, CompetitionId = compGrading, TeamName = "Code Wizards", Status = 1, CreatedAt = DateTime.UtcNow },
             new Team { TeamId = teamMinSize, CompetitionId = compOpenTeam, TeamName = "Tiny Team", Status = 1, CreatedAt = DateTime.UtcNow },
             new Team { TeamId = teamDeleted, CompetitionId = compClosed, TeamName = "Ghost Team", Status = 255, CreatedAt = DateTime.UtcNow },
@@ -273,14 +305,17 @@ namespace licos_be.Data
 
         private static List<CompetitionParticipant> GetCompetitionParticipants() => new()
         {
-            new CompetitionParticipant { ParticipantId = Guid.NewGuid(), CompetitionId = compOpenTeam, UserId = memberUser1, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
-            new CompetitionParticipant { ParticipantId = Guid.NewGuid(), CompetitionId = compOpenTeam, UserId = memberUser2, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
-            new CompetitionParticipant { ParticipantId = Guid.NewGuid(), CompetitionId = compOpenTeam, UserId = memberUser5, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
-            new CompetitionParticipant { ParticipantId = Guid.NewGuid(), CompetitionId = compOpenIndividual, UserId = memberUser3, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
-            new CompetitionParticipant { ParticipantId = Guid.NewGuid(), CompetitionId = compGrading, UserId = randomUser2, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
-            new CompetitionParticipant { ParticipantId = Guid.NewGuid(), CompetitionId = compFinalized, UserId = memberUser1, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
-            new CompetitionParticipant { ParticipantId = Guid.NewGuid(), CompetitionId = compVoting, UserId = memberUser3, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
-            new CompetitionParticipant { ParticipantId = Guid.NewGuid(), CompetitionId = compClosed, UserId = memberUser1, RegistrationStatusCode = "WITHDRAWN", RegisteredAt = DateTime.UtcNow }
+            new CompetitionParticipant { ParticipantId = partOpenTeam1, CompetitionId = compOpenTeam, UserId = memberUser1, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
+            new CompetitionParticipant { ParticipantId = partOpenTeam2, CompetitionId = compOpenTeam, UserId = memberUser2, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
+            new CompetitionParticipant { ParticipantId = Guid.Parse("B0000000-0000-0000-0000-000000000009"), CompetitionId = compGrading, UserId = memberUser1, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
+            new CompetitionParticipant { ParticipantId = partGrading2, CompetitionId = compGrading, UserId = randomUser2, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
+            new CompetitionParticipant { ParticipantId = partGrading3, CompetitionId = compGrading, UserId = memberUser2, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
+            new CompetitionParticipant { ParticipantId = Guid.Parse("B0000000-0000-0000-0000-000000000010"), CompetitionId = compGrading, UserId = memberUser5, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
+            new CompetitionParticipant { ParticipantId = Guid.Parse("B0000000-0000-0000-0000-000000000011"), CompetitionId = compGrading, UserId = randomUser0, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
+            new CompetitionParticipant { ParticipantId = Guid.Parse("B0000000-0000-0000-0000-000000000012"), CompetitionId = compGrading, UserId = randomUser1, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
+            new CompetitionParticipant { ParticipantId = partFinalized1, CompetitionId = compFinalized, UserId = memberUser1, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
+            new CompetitionParticipant { ParticipantId = partVoting1, CompetitionId = compVoting, UserId = memberUser3, RegistrationStatusCode = "REGISTERED", RegisteredAt = DateTime.UtcNow },
+            new CompetitionParticipant { ParticipantId = partClosed1, CompetitionId = compClosed, UserId = memberUser1, RegistrationStatusCode = "WITHDRAWN", RegisteredAt = DateTime.UtcNow }
         };
 
         private static List<Submission> GetSubmissions() => new()
@@ -288,45 +323,45 @@ namespace licos_be.Data
             new Submission { SubmissionId = subGrading1, CompetitionId = compGrading, ParticipantId = null, TeamId = teamGrading, OwnerTypeCode = "TEAM", Title = "Tech Sol", StatusCode = SubmissionStatus.Submitted, LatestSubmittedAt = DateTime.UtcNow, CreatedByUserId = randomUser2, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
             new Submission { SubmissionId = subGrading2, CompetitionId = compGrading, ParticipantId = null, TeamId = teamBeta, OwnerTypeCode = "TEAM", Title = "Weak Sol", StatusCode = SubmissionStatus.Submitted, LatestSubmittedAt = DateTime.UtcNow, CreatedByUserId = randomUser0, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
             new Submission { SubmissionId = subGrading3, CompetitionId = compGrading, ParticipantId = null, TeamId = teamAlpha, OwnerTypeCode = "TEAM", Title = "Old Sol", StatusCode = SubmissionStatus.Graded, LatestSubmittedAt = DateTime.UtcNow, CreatedByUserId = memberUser2, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-            new Submission { SubmissionId = subFinalized1, CompetitionId = compFinalized, ParticipantId = null, TeamId = null, OwnerTypeCode = "INDIVIDUAL", Title = "Final Sol", StatusCode = SubmissionStatus.Finalized, LatestSubmittedAt = DateTime.UtcNow, CreatedByUserId = memberUser1, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new Submission { SubmissionId = subFinalized1, CompetitionId = compFinalized, ParticipantId = partFinalized1, TeamId = null, OwnerTypeCode = "INDIVIDUAL", Title = "Final Sol", StatusCode = SubmissionStatus.Finalized, LatestSubmittedAt = DateTime.UtcNow, CreatedByUserId = memberUser1, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
             new Submission { SubmissionId = subFinalized2, CompetitionId = compFinalized, ParticipantId = null, TeamId = null, OwnerTypeCode = "INDIVIDUAL", Title = "Final Sol 2", StatusCode = SubmissionStatus.Finalized, LatestSubmittedAt = DateTime.UtcNow, CreatedByUserId = memberUser3, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-            new Submission { SubmissionId = subVoting1, CompetitionId = compVoting, ParticipantId = null, TeamId = null, OwnerTypeCode = "INDIVIDUAL", Title = "Vote Sol 1", StatusCode = SubmissionStatus.Submitted, LatestSubmittedAt = DateTime.UtcNow, CreatedByUserId = memberUser3, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new Submission { SubmissionId = subVoting1, CompetitionId = compVoting, ParticipantId = partVoting1, TeamId = null, OwnerTypeCode = "INDIVIDUAL", Title = "Vote Sol 1", StatusCode = SubmissionStatus.Submitted, LatestSubmittedAt = DateTime.UtcNow, CreatedByUserId = memberUser3, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
             new Submission { SubmissionId = subVoting2, CompetitionId = compVoting, ParticipantId = null, TeamId = null, OwnerTypeCode = "INDIVIDUAL", Title = "Vote Sol 2", StatusCode = SubmissionStatus.Submitted, LatestSubmittedAt = DateTime.UtcNow, CreatedByUserId = memberUser1, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
             new Submission { SubmissionId = subOpenIndividual, CompetitionId = compOpenIndividual, ParticipantId = null, TeamId = null, OwnerTypeCode = "INDIVIDUAL", Title = "AI Sol", StatusCode = SubmissionStatus.Submitted, LatestSubmittedAt = DateTime.UtcNow, CreatedByUserId = memberUser3, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
         };
 
         private static List<SubmissionVersion> GetSubmissionVersions() => new()
         {
-            new SubmissionVersion { SubmissionVersionId = Guid.NewGuid(), SubmissionId = subGrading1, VersionNumber = 1, SubmittedByUserId = randomUser2, VersionLabel = "v1", Title = "Tech Sol", IsValid = true, CreatedAt = DateTime.UtcNow, SubmittedAt = DateTime.UtcNow },
-            new SubmissionVersion { SubmissionVersionId = Guid.NewGuid(), SubmissionId = subFinalized1, VersionNumber = 1, SubmittedByUserId = memberUser1, VersionLabel = "v1", Title = "Final Sol", IsValid = true, CreatedAt = DateTime.UtcNow, SubmittedAt = DateTime.UtcNow },
-            new SubmissionVersion { SubmissionVersionId = Guid.NewGuid(), SubmissionId = subVoting1, VersionNumber = 1, SubmittedByUserId = memberUser3, VersionLabel = "v1", Title = "Vote Sol 1", IsValid = true, CreatedAt = DateTime.UtcNow, SubmittedAt = DateTime.UtcNow }
+            new SubmissionVersion { SubmissionVersionId = subVersionGrading1, SubmissionId = subGrading1, VersionNumber = 1, SubmittedByUserId = randomUser2, VersionLabel = "v1", Title = "Tech Sol", IsValid = true, CreatedAt = DateTime.UtcNow, SubmittedAt = DateTime.UtcNow },
+            new SubmissionVersion { SubmissionVersionId = subVersionFinalized1, SubmissionId = subFinalized1, VersionNumber = 1, SubmittedByUserId = memberUser1, VersionLabel = "v1", Title = "Final Sol", IsValid = true, CreatedAt = DateTime.UtcNow, SubmittedAt = DateTime.UtcNow },
+            new SubmissionVersion { SubmissionVersionId = subVersionVoting1, SubmissionId = subVoting1, VersionNumber = 1, SubmittedByUserId = memberUser3, VersionLabel = "v1", Title = "Vote Sol 1", IsValid = true, CreatedAt = DateTime.UtcNow, SubmittedAt = DateTime.UtcNow }
         };
 
         private static List<SubmissionLike> GetSubmissionLikes() => new()
         {
-            new SubmissionLike { SubmissionLikeId = Guid.NewGuid(), SubmissionId = subVoting1, LikedByUserId = memberUser1, LikedAt = DateTime.UtcNow },
-            new SubmissionLike { SubmissionLikeId = Guid.NewGuid(), SubmissionId = subVoting1, LikedByUserId = randomUser9, LikedAt = DateTime.UtcNow },
-            new SubmissionLike { SubmissionLikeId = Guid.NewGuid(), SubmissionId = subVoting2, LikedByUserId = randomUser8, LikedAt = DateTime.UtcNow }
+            new SubmissionLike { SubmissionLikeId = Guid.NewGuid(), CompetitionId = compVoting, SubmissionId = subVoting1, LikedByUserId = memberUser1, LikedAt = DateTime.UtcNow },
+            new SubmissionLike { SubmissionLikeId = Guid.NewGuid(), CompetitionId = compVoting, SubmissionId = subVoting1, LikedByUserId = randomUser9, LikedAt = DateTime.UtcNow },
+            new SubmissionLike { SubmissionLikeId = Guid.NewGuid(), CompetitionId = compVoting, SubmissionId = subVoting2, LikedByUserId = randomUser8, LikedAt = DateTime.UtcNow }
         };
 
         private static List<JudgeScoreSheet> GetJudgeScoreSheets() => new()
         {
-            new JudgeScoreSheet { JudgeScoreSheetId = Guid.Parse("50000000-0000-0000-0000-000000000001"), CompetitionId = compFinalized, SubmissionId = subFinalized1, JudgeUserId = explicitUser, RawTotalScore = 85.5m, NormalizedScore = 85.50m, IsFinalized = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-            new JudgeScoreSheet { JudgeScoreSheetId = Guid.Parse("50000000-0000-0000-0000-000000000002"), CompetitionId = compFinalized, SubmissionId = subFinalized2, JudgeUserId = explicitUser, RawTotalScore = 72.3m, NormalizedScore = 72.3m, IsFinalized = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-            new JudgeScoreSheet { JudgeScoreSheetId = Guid.Parse("50000000-0000-0000-0000-000000000003"), CompetitionId = compGrading, SubmissionId = subGrading3, JudgeUserId = explicitUser, RawTotalScore = 90.0m, NormalizedScore = 90.0m, IsFinalized = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
+            new JudgeScoreSheet { JudgeScoreSheetId = Guid.Parse("50000000-0000-0000-0000-000000000001"), CompetitionId = compFinalized, SubmissionId = subFinalized1, ScoredVersionId = subVersionFinalized1, JudgeUserId = explicitUser, RawTotalScore = 85.5m, NormalizedScore = 85.50m, IsFinalized = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new JudgeScoreSheet { JudgeScoreSheetId = Guid.Parse("50000000-0000-0000-0000-000000000002"), CompetitionId = compFinalized, SubmissionId = subFinalized2, ScoredVersionId = subVersionFinalized1, JudgeUserId = explicitUser, RawTotalScore = 72.3m, NormalizedScore = 72.3m, IsFinalized = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new JudgeScoreSheet { JudgeScoreSheetId = Guid.Parse("50000000-0000-0000-0000-000000000003"), CompetitionId = compGrading, SubmissionId = subGrading3, ScoredVersionId = subVersionGrading1, JudgeUserId = explicitUser, RawTotalScore = 90.0m, NormalizedScore = 90.0m, IsFinalized = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
         };
 
         private static List<JudgeScoreItem> GetJudgeScoreItems() => new()
         {
-            new JudgeScoreItem { JudgeScoreItemId = Guid.NewGuid(), JudgeScoreSheetId = Guid.Parse("50000000-0000-0000-0000-000000000001"), CriterionId = GetScoringCriteria()[0].CriterionId, RawScore = 45m, Comment = "Good Job", CreatedAt = DateTime.UtcNow },
-            new JudgeScoreItem { JudgeScoreItemId = Guid.NewGuid(), JudgeScoreSheetId = Guid.Parse("50000000-0000-0000-0000-000000000002"), CriterionId = GetScoringCriteria()[0].CriterionId, RawScore = 32m, Comment = "Needs improvement", CreatedAt = DateTime.UtcNow },
-            new JudgeScoreItem { JudgeScoreItemId = Guid.NewGuid(), JudgeScoreSheetId = Guid.Parse("50000000-0000-0000-0000-000000000003"), CriterionId = GetScoringCriteria()[0].CriterionId, RawScore = 50m, Comment = "Perfect tech", CreatedAt = DateTime.UtcNow }
+            new JudgeScoreItem { JudgeScoreItemId = Guid.NewGuid(), JudgeScoreSheetId = Guid.Parse("50000000-0000-0000-0000-000000000001"), CriterionId = critTech, RawScore = 45m, Comment = "Good Job", CreatedAt = DateTime.UtcNow },
+            new JudgeScoreItem { JudgeScoreItemId = Guid.NewGuid(), JudgeScoreSheetId = Guid.Parse("50000000-0000-0000-0000-000000000002"), CriterionId = critTech, RawScore = 32m, Comment = "Needs improvement", CreatedAt = DateTime.UtcNow },
+            new JudgeScoreItem { JudgeScoreItemId = Guid.NewGuid(), JudgeScoreSheetId = Guid.Parse("50000000-0000-0000-0000-000000000003"), CriterionId = critTech, RawScore = 50m, Comment = "Perfect tech", CreatedAt = DateTime.UtcNow }
         };
 
         private static List<OfficialScore> GetOfficialScores() => new()
         {
-            new OfficialScore { OfficialScoreId = Guid.NewGuid(), CompetitionId = compFinalized, SubmissionId = subFinalized1, OrganizerRawScore = 85.5m, FinalScore = 85.5m, RankNumber = 1, IsPublished = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-            new OfficialScore { OfficialScoreId = Guid.NewGuid(), CompetitionId = compFinalized, SubmissionId = subFinalized2, OrganizerRawScore = 72.3m, FinalScore = 72.3m, RankNumber = 2, IsPublished = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
+            new OfficialScore { OfficialScoreId = Guid.NewGuid(), CompetitionId = compFinalized, SubmissionId = subFinalized1, ScoredVersionId = subVersionFinalized1, OrganizerRawScore = 85.5m, FinalScore = 85.5m, RankNumber = 1, IsPublished = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new OfficialScore { OfficialScoreId = Guid.NewGuid(), CompetitionId = compFinalized, SubmissionId = subFinalized2, ScoredVersionId = subVersionFinalized1, OrganizerRawScore = 72.3m, FinalScore = 72.3m, RankNumber = 2, IsPublished = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
         };
 
         private static List<Conversation> GetConversations() => new()
@@ -361,23 +396,23 @@ namespace licos_be.Data
 
         private static List<PrizeReward> GetPrizeRewards() => new()
         {
-            new PrizeReward { PrizeRewardId = Guid.NewGuid(), PrizeId = GetPrizes()[0].PrizeId, RewardName = "Gold Trophy", Description = "1st Place", Quantity = 1 }
+            new PrizeReward { PrizeRewardId = Guid.NewGuid(), PrizeId = prizeGrand, RewardName = "Gold Trophy", Description = "1st Place", Quantity = 1 }
         };
 
         private static List<PrizeAward> GetPrizeAwards() => new()
         {
-            new PrizeAward { PrizeAwardId = Guid.Parse("80000000-0000-0000-0000-000000000001"), CompetitionId = compFinalized, PrizeId = GetPrizes()[0].PrizeId, UserId = memberUser1, SubmissionId = subFinalized1, TeamId = null, AwardNote = "Winner", AwardedByUserId = organizerUser, AwardedAt = DateTime.UtcNow }
+            new PrizeAward { PrizeAwardId = Guid.Parse("80000000-0000-0000-0000-000000000001"), CompetitionId = compFinalized, PrizeId = prizeGrand, UserId = memberUser1, SubmissionId = subFinalized1, TeamId = null, AwardNote = "Winner", AwardedByUserId = organizerUser, AwardedAt = DateTime.UtcNow }
         };
 
         private static List<IssuedCertificate> GetIssuedCertificates() => new()
         {
-            new IssuedCertificate { IssuedCertificateId = Guid.NewGuid(), CertificateCode = "CERT-001", FileUrl = "http://cert/1", IssuedToName = "Member Alpha", RecipientTypeCode = "USER", CompetitionId = compFinalized, UserId = memberUser1, SubmissionId = subFinalized1, PrizeAwardId = Guid.Parse("80000000-0000-0000-0000-000000000001"), IssuedByUserId = organizerUser, IssuedAt = DateTime.UtcNow }
+            new IssuedCertificate { IssuedCertificateId = Guid.NewGuid(), CertificateCode = "CERT-001", FileUrl = "http://cert/1", IssuedToName = "Member Alpha", RecipientTypeCode = "USER", CompetitionId = compFinalized, CertificateTemplateId = certTemplateId1, UserId = memberUser1, SubmissionId = subFinalized1, PrizeAwardId = Guid.Parse("80000000-0000-0000-0000-000000000001"), IssuedByUserId = organizerUser, IssuedAt = DateTime.UtcNow }
         };
 
         private static List<AuditLog> GetAuditLogs() => new()
         {
-            new AuditLog { AuditLogId = Guid.NewGuid(), ActorUserId = explicitUser, ActionCode = "COMPETITION_CREATED", EntityTypeCode = "COMPETITION", OccurredAt = DateTime.UtcNow, DetailsJson = "{}" },
-            new AuditLog { AuditLogId = Guid.NewGuid(), ActorUserId = memberUser2, ActionCode = "PARTICIPANT_REGISTERED", EntityTypeCode = "PARTICIPANT", OccurredAt = DateTime.UtcNow, DetailsJson = "{}" }
+            new AuditLog { AuditLogId = Guid.NewGuid(), ActorUserId = explicitUser, ActionCode = "COMPETITION_CREATED", EntityTypeCode = "COMPETITION", CompetitionId = compOpenTeam, OccurredAt = DateTime.UtcNow, DetailsJson = "{}" },
+            new AuditLog { AuditLogId = Guid.NewGuid(), ActorUserId = memberUser2, ActionCode = "PARTICIPANT_REGISTERED", EntityTypeCode = "PARTICIPANT", CompetitionId = compOpenTeam, OccurredAt = DateTime.UtcNow, DetailsJson = "{}" }
         };
 
         private static List<Media> GetMedia() => new()
@@ -387,12 +422,12 @@ namespace licos_be.Data
 
         private static List<CertificateTemplate> GetCertificateTemplates() => new()
         {
-            new CertificateTemplate { CertificateTemplateId = Guid.Parse("A0000000-0000-0000-0000-000000000001"), TemplateCode = "ACHIEVEMENT_01", TemplateName = "Achievement Certificate", IsActive = true, CreatedByUserId = organizerUser, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
+            new CertificateTemplate { CertificateTemplateId = certTemplateId1, TemplateCode = "ACHIEVEMENT_01", TemplateName = "Achievement Certificate", IsActive = true, CreatedByUserId = organizerUser, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
         };
 
         private static List<CertTemplateField> GetCertTemplateFields() => new()
         {
-            new CertTemplateField { FieldId = Guid.NewGuid(), TemplateId = Guid.Parse("A0000000-0000-0000-0000-000000000001"), FieldName = "RecipientName", Style = "bold" }
+            new CertTemplateField { FieldId = Guid.NewGuid(), TemplateId = certTemplateId1, FieldName = "RecipientName", Style = "bold" }
         };
 
         private static List<Notification> GetNotifications() => new()
