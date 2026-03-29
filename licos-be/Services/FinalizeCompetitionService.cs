@@ -35,6 +35,7 @@ namespace licos_be.Services
                 .Where(x => x.CompetitionId == competitionId)
                 .Include(x => x.Team)
                 .Include(x => x.CompetitionParticipant)
+                    .ThenInclude(cp => cp.User)
                 .ToListAsync();
 
             var totalSubmissions = submissions.Count;
@@ -127,13 +128,6 @@ namespace licos_be.Services
 
                 if (competition == null)
                     throw new Exception("Competition not found");
-
-                //// CHECK STATUS
-                //if (competition.StatusCode == CompetitionStatusCode.Finalized)
-                //    throw new Exception("Competition has already been finalized");
-
-                //if (competition.StatusCode == "RESULTS_PUBLISHED")
-                //    throw new Exception("Cannot finalize a published competition");
 
                 // 2. AUTHORIZATION
                 if (competition.CreatedByUserId != userId)

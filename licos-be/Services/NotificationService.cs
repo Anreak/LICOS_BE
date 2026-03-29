@@ -1,15 +1,17 @@
-﻿using licos_be.DTOs.Notification;
+﻿using licos_be.Constants;
+using licos_be.DTOs.Notification;
 using licos_be.Hubs;
+using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
 using licos_be.Models;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.SignalR;
-using licos_be.Constants;
+using Microsoft.EntityFrameworkCore;
 
 public class NotificationService : INotificationService
 {
     private readonly LicosDbContext _context;
+    private readonly IFinalizeRepository _finalizeRepository;
     private readonly INotificationRepository _notificationRepository;
     private readonly IUserRepository _userRepository;
     private readonly IEmailService _emailService;
@@ -18,6 +20,7 @@ public class NotificationService : INotificationService
 
     public NotificationService(
         LicosDbContext context,
+        IFinalizeRepository finalizeRepository,
         INotificationRepository notificationRepository,
         IUserRepository userRepository,
         IEmailService emailService,
@@ -25,6 +28,7 @@ public class NotificationService : INotificationService
         IHubContext<NotificationHub> hub)
     {
         _context = context;
+        _finalizeRepository = finalizeRepository;
         _notificationRepository = notificationRepository;
         _userRepository = userRepository;
         _emailService = emailService;
@@ -429,5 +433,57 @@ public class NotificationService : INotificationService
             // BULK gui 1 lan
             await NotifyBulkAsync(payloads, NotificationTypes.CompetitionReminder);
         }
+    }
+
+    //UC-48
+    public async Task NotifyScoreChangedAsync(Submission submission, decimal previousTotalScore, decimal newTotalScore)
+    {
+        if (submission == null) return;
+
+        var competition = await _finalizeRepository.GetByIdAsync(submission.CompetitionId);
+        if (competition == null) return;
+
+        // Chỉ notify khi competition đã publish và điểm thực sự thay đổi
+        if (competition.StatusCode != CompetitionStatusCode.Result_Published.ToString() ||
+            previousTotalScore == newTotalScore)
+            return;
+
+        var judgeName = submission.JudgeScoreSheets
+          .OrderByDescending(s => s.UpdatedAt)
+          .FirstOrDefault()?.JudgeUser?.FullName ?? "Judge";
+
+        // Build danh sách userId cần notify
+        List<(Guid userId, string fullName)> affectedUsers = new();
+
+        if (competition.ParticipationModeCode == "INDIVIDUAL" && submission.ParticipantId.HasValue)
+        {
+            affectedUsers.Add((submission.ParticipantId.Value, submission.CompetitionParticipant?.User.FullName ?? "Participant"));
+        }
+        else if (competition.ParticipationModeCode == "TEAM" && submission.Team != null)
+        {
+            affectedUsers.AddRange(submission.Team.TeamMembers
+                .Select(tm => (tm.UserId, tm.User.FullName ?? "Participant")));
+        }
+
+        if (!affectedUsers.Any()) return;
+
+        // Build payloads để gọi NotifyBulkAsync
+        var payloads = affectedUsers.Select(u => (
+            u.userId,
+            new Dictionary<string, string>
+            {
+                ["UserName"] = u.fullName,
+                ["CompetitionName"] = competition.Title,
+                ["Score"] = newTotalScore.ToString("0.##"),
+                ["PreviousScore"] = previousTotalScore.ToString("0.##"),
+                ["UpdatedBy"] = judgeName,
+                ["UpdatedAt"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm UTC"),
+                ["title"] = "Score Updated",
+                ["message"] = $"Your score for {competition.Title} has changed from {previousTotalScore:0.##} to {newTotalScore:0.##}."
+            }
+        )).ToList();
+
+        // Gọi bulk notification
+        await NotifyBulkAsync(payloads, NotificationTypes.ScoreChanged);
     }
 }

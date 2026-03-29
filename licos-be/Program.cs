@@ -147,6 +147,10 @@ builder.Services.AddScoped<IFinalizeCompetitionService, FinalizeCompetitionServi
 // Score
 builder.Services.AddScoped<IScoreService, ScoreService>();
 
+// Chat
+builder.Services.AddScoped<IChatService, ChatService>();
+builder.Services.AddScoped<IChatRepository, ChatRepository>();
+
 // Media
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
 builder.Services.Configure<CompetitionStatusUpdateOptions>(builder.Configuration.GetSection("CompetitionStatusUpdate"));
@@ -192,6 +196,9 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// SignalR 
 app.MapHub<NotificationHub>("/notificationHub");
+app.MapHub<ChatHub>("/chatHub");
+
 app.MapControllers();
 app.Run();

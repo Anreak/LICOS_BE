@@ -44,9 +44,18 @@ namespace licos_be.Services
                     );
 
                 case NotificationTypes.ScoreChanged:
+                    string previousScore = data.ContainsKey("PreviousScore") ? data["PreviousScore"] : "N/A";
+                    string updatedBy = data.ContainsKey("UpdatedBy") ? data["UpdatedBy"] : "Judge";
+                    string updatedAt = data.ContainsKey("UpdatedAt") ? data["UpdatedAt"] : DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm UTC");
+
                     return (
-                        $"Score Updated",
-                        $"Your score for <b>{data["CompetitionName"]}</b> has been updated to <b>{data["Score"]}</b>."
+                        "Score Updated",
+                        $"Dear {data["UserName"]},<br/>" +
+                        $"Your score for <b>{data["CompetitionName"]}</b> has been updated.<br/>" +
+                        $"<b>Previous Score:</b> {previousScore}<br/>" +
+                        $"<b>New Score:</b> {data["Score"]}<br/>" +
+                        $"<b>Updated By:</b> {updatedBy}<br/>" +
+                        $"<b>Updated At:</b> {updatedAt}<br/>"
                     );
                 case NotificationTypes.AccessApproved:
                     return (

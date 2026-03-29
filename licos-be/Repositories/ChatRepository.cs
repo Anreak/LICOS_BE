@@ -1,0 +1,44 @@
+﻿using licos_be.Interfaces.IRepositories;
+using licos_be.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace licos_be.Repositories
+{
+    public class ChatRepository : IChatRepository
+    {
+        private readonly LicosDbContext _context;
+
+        public ChatRepository(LicosDbContext context)
+        {
+            _context = context;
+        }
+
+        public async Task<List<Conversation>> GetUserConversationsAsync(Guid userId)
+        {
+            return await _context.Conversations
+                .Include(c => c.Messages)
+                .Include(c => c.ConversationParticipants)
+                .Where(c => c.ConversationParticipants.Any(p => p.UserId == userId))
+                .OrderByDescending(c => c.LastMessageAt)
+                .ToListAsync();
+        }
+
+        public async Task<Conversation?> GetByIdAsync(Guid conversationId)
+        {
+            return await _context.Conversations
+                .Include(c => c.Messages)
+                .Include(c => c.ConversationParticipants)
+                .FirstOrDefaultAsync(c => c.ConversationId == conversationId);
+        }
+
+        public async Task AddMessageAsync(Message message)
+        {
+            await _context.Messages.AddAsync(message);
+        }
+
+        public async Task SaveChangesAsync()
+        {
+            await _context.SaveChangesAsync();
+        }
+    }
+}

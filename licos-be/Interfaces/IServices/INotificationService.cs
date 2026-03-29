@@ -37,5 +37,8 @@ namespace licos_be.Interfaces.IServices
 
         //UC-24: Receive Competition Reminder
         Task SendCompetitionRemindersAsync(TimeSpan reminderWindow);
+
+        //UC-48
+        Task NotifyScoreChangedAsync(Submission submission, decimal previousTotalScore, decimal newTotalScore);
     }
 }
