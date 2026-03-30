@@ -16,6 +16,10 @@ public sealed class CompetitionUpsertRequest
 
     public required string EvaluationModeCode { get; init; }
 
+    public required string FundingSourceCode { get; init; }
+
+    public decimal TotalBudgetVnd { get; init; }
+
     public decimal OrganizerWeightPct { get; init; }
 
     public decimal LikeWeightPct { get; init; }
@@ -98,6 +102,10 @@ public sealed class CompetitionResponse
 
     public required string EvaluationModeCode { get; init; }
 
+    public required string FundingSourceCode { get; init; }
+
+    public decimal TotalBudgetVnd { get; init; }
+
     public decimal OrganizerWeightPct { get; init; }
 
     public decimal LikeWeightPct { get; init; }
@@ -125,6 +133,18 @@ public sealed class CompetitionResponse
     public DateTime? ApprovedAt { get; init; }
 
     public Guid? ApprovedByUserId { get; init; }
+
+    public required string MentorReviewStatusCode { get; init; }
+
+    public DateTime? MentorReviewRequestedAt { get; init; }
+
+    public Guid? MentorReviewRequestedByUserId { get; init; }
+
+    public DateTime? MentorReviewedAt { get; init; }
+
+    public Guid? MentorReviewedByUserId { get; init; }
+
+    public string? MentorReviewNote { get; init; }
 
     public required Guid CreatedByUserId { get; init; }
 
@@ -196,6 +216,10 @@ public sealed class AuthCompetitionSummaryResponse
 
     public required string EvaluationModeCode { get; init; }
 
+    public required string FundingSourceCode { get; init; }
+
+    public decimal TotalBudgetVnd { get; init; }
+
     public DateTime RegistrationOpenAt { get; init; }
 
     public DateTime RegistrationCloseAt { get; init; }
@@ -229,6 +253,10 @@ public sealed class AuthCompetitionDetailResponse
 
     public required string EvaluationModeCode { get; init; }
 
+    public required string FundingSourceCode { get; init; }
+
+    public decimal TotalBudgetVnd { get; init; }
+
     public decimal OrganizerWeightPct { get; init; }
 
     public decimal LikeWeightPct { get; init; }
@@ -254,6 +282,10 @@ public sealed class AuthCompetitionDetailResponse
     public DateTime? AppealCloseAt { get; init; }
 
     public DateTime? ClosedAt { get; init; }
+
+    public required string MentorReviewStatusCode { get; init; }
+
+    public DateTime? MentorReviewRequestedAt { get; init; }
 
     public string? BannerUrl { get; init; }
 

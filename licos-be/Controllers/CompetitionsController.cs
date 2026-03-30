@@ -45,6 +45,15 @@ public sealed class CompetitionsController(
         return Ok(competitions);
     }
 
+    [HttpGet("mentor-review-queue")]
+    [Authorize(Roles = RoleMentor)]
+    public async Task<ActionResult<IReadOnlyCollection<CompetitionResponse>>> GetMentorReviewQueueAsync(
+        CancellationToken cancellationToken)
+    {
+        var queue = await _competitionService.GetMentorReviewQueueAsync(cancellationToken);
+        return Ok(queue);
+    }
+
     [HttpGet("{competitionId:guid}", Name = "GetCompetitionById")]
     [Authorize(Roles = RoleOrganizer + "," + RoleMentor)]
     public async Task<ActionResult<CompetitionResponse>> GetByIdAsync(

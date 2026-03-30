@@ -14,6 +14,9 @@ public interface ICompetitionRepository
         Guid currentUserId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<CompetitionResponse>> GetMentorReviewQueueAsync(
+        CancellationToken cancellationToken);
+
     Task<CompetitionResponse?> GetByIdAsync(
         Guid competitionId,
         CancellationToken cancellationToken);

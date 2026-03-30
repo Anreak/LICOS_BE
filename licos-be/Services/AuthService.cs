@@ -32,7 +32,10 @@ public class AuthService : IAuthService
 
     // ───────── Google Login ─────────
     public async Task<LoginResponseDto> LoginWithGoogleAsync(
-        string idToken, string? clientIp, string? userAgent)
+        string idToken,
+        string? clientIp,
+        string? userAgent,
+        string? timeZoneId)
     {
         var g = await _googleVerifier.VerifyAsync(idToken);
 
@@ -50,6 +53,7 @@ public class AuthService : IAuthService
         // 2) Not in DB => create PENDING user + assign MEMBER role, then reject
         if (user == null)
         {
+            var requestedTimeZoneId = ResolveTimeZoneId(null, timeZoneId);
             user = new User
             {
                 UserId = Guid.NewGuid(),
@@ -59,6 +63,8 @@ public class AuthService : IAuthService
                 Status = "PENDING",
                 CreatedAt = DateTime.UtcNow,
                 GoogleSub = g.Sub,
+                TimeZoneId = requestedTimeZoneId,
+                TimeZoneUpdatedAt = DateTime.UtcNow
             };
             _db.Users.Add(user);
 
@@ -95,6 +101,12 @@ public class AuthService : IAuthService
 
         user.AvatarUrl = g.Picture;
         user.Email = emailNorm;
+        var resolvedTimeZoneId = ResolveTimeZoneId(user.TimeZoneId, timeZoneId);
+        if (string.IsNullOrWhiteSpace(user.TimeZoneId))
+        {
+            user.TimeZoneId = resolvedTimeZoneId;
+            user.TimeZoneUpdatedAt = DateTime.UtcNow;
+        }
 
         await _db.SaveChangesAsync();
 
@@ -102,12 +114,12 @@ public class AuthService : IAuthService
         var roleCodes = await GetUserRoleCodesAsync(user.UserId);
 
         // 7) Create tokens + session
-        var (accessToken, expiresAt) = _tokenService.CreateAccessToken(user, roleCodes);
+        var (accessToken, expiresAt) = _tokenService.CreateAccessToken(user, roleCodes, resolvedTimeZoneId);
         var refreshToken = _tokenService.GenerateRefreshToken();
 
         await CreateSessionAsync(user.UserId, refreshToken, clientIp, userAgent);
 
-        return new LoginResponseDto(accessToken, expiresAt, refreshToken, roleCodes);
+        return new LoginResponseDto(accessToken, expiresAt, refreshToken, roleCodes, resolvedTimeZoneId);
     }
 
     // ───────── Refresh ─────────
@@ -152,9 +164,10 @@ public class AuthService : IAuthService
 
         var user = session.User;
         var roleCodes = await GetUserRoleCodesAsync(user.UserId);
-        var (accessToken, expiresAt) = _tokenService.CreateAccessToken(user, roleCodes);
+        var resolvedTimeZoneId = ResolveTimeZoneId(user.TimeZoneId, null);
+        var (accessToken, expiresAt) = _tokenService.CreateAccessToken(user, roleCodes, resolvedTimeZoneId);
 
-        return new LoginResponseDto(accessToken, expiresAt, newRefreshToken, roleCodes);
+        return new LoginResponseDto(accessToken, expiresAt, newRefreshToken, roleCodes, resolvedTimeZoneId);
     }
 
     // ───────── Logout ─────────
@@ -174,6 +187,36 @@ public class AuthService : IAuthService
             session.RevokeReason = "USER_LOGOUT";
             await _db.SaveChangesAsync();
         }
+    }
+
+    public async Task<string> GetUserTimeZoneAsync(Guid userId)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(x => x.UserId == userId);
+        if (user is null)
+        {
+            throw new UnauthorizedAccessException("User not found.");
+        }
+
+        return ResolveTimeZoneId(user.TimeZoneId, null);
+    }
+
+    public async Task<string> UpdateUserTimeZoneAsync(Guid userId, string? timeZoneId)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(x => x.UserId == userId);
+        if (user is null)
+        {
+            throw new UnauthorizedAccessException("User not found.");
+        }
+
+        var resolvedTimeZoneId = NormalizeTimeZoneId(timeZoneId) ?? "UTC";
+        if (!string.Equals(user.TimeZoneId, resolvedTimeZoneId, StringComparison.Ordinal))
+        {
+            user.TimeZoneId = resolvedTimeZoneId;
+            user.TimeZoneUpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+        }
+
+        return resolvedTimeZoneId;
     }
 
     // ───────── Helpers ─────────
@@ -241,5 +284,77 @@ public class AuthService : IAuthService
     {
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
         return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+    }
+
+    private static string ResolveTimeZoneId(string? storedTimeZoneId, string? requestedTimeZoneId)
+    {
+        var normalizedStored = NormalizeTimeZoneId(storedTimeZoneId);
+        if (!string.IsNullOrWhiteSpace(normalizedStored))
+        {
+            return normalizedStored;
+        }
+
+        var normalizedRequested = NormalizeTimeZoneId(requestedTimeZoneId);
+        return string.IsNullOrWhiteSpace(normalizedRequested) ? "UTC" : normalizedRequested;
+    }
+
+    private static string? NormalizeTimeZoneId(string? timeZoneId)
+    {
+        if (string.IsNullOrWhiteSpace(timeZoneId))
+        {
+            return null;
+        }
+
+        var candidate = timeZoneId.Trim();
+        if (TryResolveTimeZoneInfo(candidate, out var resolved))
+        {
+            return resolved.Id;
+        }
+
+        return null;
+    }
+
+    private static bool TryResolveTimeZoneInfo(string timeZoneId, out TimeZoneInfo resolved)
+    {
+        try
+        {
+            resolved = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            return true;
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            if (TimeZoneInfo.TryConvertIanaIdToWindowsId(timeZoneId, out var windowsId))
+            {
+                try
+                {
+                    resolved = TimeZoneInfo.FindSystemTimeZoneById(windowsId);
+                    return true;
+                }
+                catch (TimeZoneNotFoundException)
+                {
+                    // Continue to other fallbacks.
+                }
+            }
+
+            if (TimeZoneInfo.TryConvertWindowsIdToIanaId(timeZoneId, out var ianaId))
+            {
+                try
+                {
+                    resolved = TimeZoneInfo.FindSystemTimeZoneById(ianaId);
+                    return true;
+                }
+                catch (TimeZoneNotFoundException)
+                {
+                    // Continue to the final fallback.
+                }
+            }
+        }
+        catch (InvalidTimeZoneException)
+        {
+            // Ignore and fall through.
+        }
+
+        resolved = null!;
+        return false;
     }
 }

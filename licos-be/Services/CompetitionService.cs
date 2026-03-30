@@ -14,6 +14,7 @@ public sealed class CompetitionService(
     private const string StatusDraft = "DRAFT";
     private const string StatusPendingMentorReview = "PENDING_MENTOR_REVIEW";
     private const string StatusRegistrationOpen = "REGISTRATION_OPEN";
+    private const string StatusPaused = "PAUSED";
     private const string StatusResultsPublished = "RESULTS_PUBLISHED";
     private const string StatusAppealOpen = "APPEAL_OPEN";
     private const string StatusAwarding = "AWARDING";
@@ -26,6 +27,14 @@ public sealed class CompetitionService(
     private const string EvaluationOrganizerOnly = "ORGANIZER_ONLY";
     private const string EvaluationLikeOnly = "LIKE_ONLY";
     private const string EvaluationWeighted = "WEIGHTED";
+
+    private const string FundingLab = "LAB";
+    private const string FundingSelfRaised = "SELF_RAISED";
+
+    private const string MentorReviewNotRequested = "NOT_REQUESTED";
+    private const string MentorReviewPending = "PENDING";
+    private const string MentorReviewApproved = "APPROVED";
+    private const string MentorReviewRejected = "REJECTED";
 
     private readonly ICompetitionRepository _competitionRepository = competitionRepository;
     private readonly ILogger<CompetitionService> _logger = logger;
@@ -51,6 +60,12 @@ public sealed class CompetitionService(
         }
 
         return competition;
+    }
+
+    public async Task<IReadOnlyCollection<CompetitionResponse>> GetMentorReviewQueueAsync(
+        CancellationToken cancellationToken)
+    {
+        return await _competitionRepository.GetMentorReviewQueueAsync(cancellationToken);
     }
 
     public async Task<AuthCompetitionGroupedListResponse> GetAuthCompetitionListAsync(
@@ -297,6 +312,8 @@ public sealed class CompetitionService(
             PreviousStatusCode = null,
             ParticipationModeCode = normalized.ParticipationModeCode,
             EvaluationModeCode = normalized.EvaluationModeCode,
+            FundingSourceCode = normalized.FundingSourceCode,
+            TotalBudgetVnd = normalized.TotalBudgetVnd,
             OrganizerWeightPct = normalized.OrganizerWeightPct,
             LikeWeightPct = normalized.LikeWeightPct,
             MinTeamMembers = normalized.MinTeamMembers,
@@ -313,6 +330,12 @@ public sealed class CompetitionService(
             ClosedAt = null,
             ApprovedAt = null,
             ApprovedByUserId = null,
+            MentorReviewStatusCode = MentorReviewNotRequested,
+            MentorReviewRequestedAt = null,
+            MentorReviewRequestedByUserId = null,
+            MentorReviewedAt = null,
+            MentorReviewedByUserId = null,
+            MentorReviewNote = null,
             CreatedByUserId = currentUserId,
             UpdatedByUserId = currentUserId,
             PausedAt = null,
@@ -370,6 +393,8 @@ public sealed class CompetitionService(
         competition.RulesText = normalized.RulesText;
         competition.ParticipationModeCode = normalized.ParticipationModeCode;
         competition.EvaluationModeCode = normalized.EvaluationModeCode;
+        competition.FundingSourceCode = normalized.FundingSourceCode;
+        competition.TotalBudgetVnd = normalized.TotalBudgetVnd;
         competition.OrganizerWeightPct = normalized.OrganizerWeightPct;
         competition.LikeWeightPct = normalized.LikeWeightPct;
         competition.MinTeamMembers = normalized.MinTeamMembers;
@@ -462,6 +487,8 @@ public sealed class CompetitionService(
             competition.RulesText = normalized.RulesText;
             competition.ParticipationModeCode = normalized.ParticipationModeCode;
             competition.EvaluationModeCode = normalized.EvaluationModeCode;
+            competition.FundingSourceCode = normalized.FundingSourceCode;
+            competition.TotalBudgetVnd = normalized.TotalBudgetVnd;
             competition.OrganizerWeightPct = normalized.OrganizerWeightPct;
             competition.LikeWeightPct = normalized.LikeWeightPct;
             competition.MinTeamMembers = normalized.MinTeamMembers;
@@ -632,17 +659,38 @@ public sealed class CompetitionService(
             }
         }
 
-        competition.StatusCode = StatusPendingMentorReview;
+        var normalizedNote = NullIfWhiteSpace(note);
+        var now = DateTime.UtcNow;
+        var isSelfRaised = string.Equals(competition.FundingSourceCode, FundingSelfRaised, StringComparison.OrdinalIgnoreCase);
+
+        competition.StatusCode = isSelfRaised
+            ? StatusRegistrationOpen
+            : StatusPendingMentorReview;
         competition.PreviousStatusCode = null;
+        competition.PausedAt = null;
+        competition.PausedByUserId = null;
+        competition.PauseReason = null;
+        competition.MentorReviewStatusCode = MentorReviewPending;
+        competition.MentorReviewRequestedAt = now;
+        competition.MentorReviewRequestedByUserId = currentUserId;
+        competition.MentorReviewedAt = null;
+        competition.MentorReviewedByUserId = null;
+        competition.MentorReviewNote = normalizedNote;
         competition.UpdatedByUserId = currentUserId;
-        competition.UpdatedAt = DateTime.UtcNow;
+        competition.UpdatedAt = now;
 
         _competitionRepository.AddAuditLog(BuildAuditLog(
             actorUserId: currentUserId,
             actionCode: "COMPETITION_SUBMITTED_FOR_MENTOR_REVIEW",
             entityId: competition.CompetitionId,
             competitionId: competition.CompetitionId,
-            details: new { Note = NullIfWhiteSpace(note) }));
+            details: new
+            {
+                competition.FundingSourceCode,
+                NewStatus = competition.StatusCode,
+                MentorReviewStatus = competition.MentorReviewStatusCode,
+                Note = normalizedNote
+            }));
 
         await _competitionRepository.SaveChangesAsync(cancellationToken);
         return MapCompetition(competition);
@@ -660,23 +708,33 @@ public sealed class CompetitionService(
             throw new CompetitionServiceException(StatusCodes.Status404NotFound);
         }
 
-        if (!string.Equals(competition.StatusCode, StatusPendingMentorReview, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(competition.MentorReviewStatusCode, MentorReviewPending, StringComparison.OrdinalIgnoreCase))
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Only competitions in PENDING_MENTOR_REVIEW can be approved.");
+                "Only competitions with pending mentor review can be approved.");
         }
 
         var now = DateTime.UtcNow;
-        competition.StatusCode = StatusRegistrationOpen;
-        competition.PreviousStatusCode = null;
+        var isLabFunded = string.Equals(competition.FundingSourceCode, FundingLab, StringComparison.OrdinalIgnoreCase);
+        var previousStatus = competition.StatusCode;
+        if (isLabFunded)
+        {
+            competition.StatusCode = StatusRegistrationOpen;
+            competition.PreviousStatusCode = null;
+            competition.PausedAt = null;
+            competition.PausedByUserId = null;
+            competition.PauseReason = null;
+        }
+
         competition.ApprovedAt = now;
         competition.ApprovedByUserId = currentUserId;
+        competition.MentorReviewStatusCode = MentorReviewApproved;
+        competition.MentorReviewedAt = now;
+        competition.MentorReviewedByUserId = currentUserId;
+        competition.MentorReviewNote = NullIfWhiteSpace(note);
         competition.UpdatedByUserId = currentUserId;
         competition.UpdatedAt = now;
-        competition.PausedAt = null;
-        competition.PausedByUserId = null;
-        competition.PauseReason = null;
 
         _competitionRepository.AddAuditLog(BuildAuditLog(
             actorUserId: currentUserId,
@@ -685,7 +743,9 @@ public sealed class CompetitionService(
             competitionId: competition.CompetitionId,
             details: new
             {
+                PreviousStatus = previousStatus,
                 NewStatus = competition.StatusCode,
+                MentorReviewStatus = competition.MentorReviewStatusCode,
                 Note = NullIfWhiteSpace(note)
             }));
 
@@ -711,18 +771,42 @@ public sealed class CompetitionService(
             throw new CompetitionServiceException(StatusCodes.Status404NotFound);
         }
 
-        if (!string.Equals(competition.StatusCode, StatusPendingMentorReview, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(competition.MentorReviewStatusCode, MentorReviewPending, StringComparison.OrdinalIgnoreCase))
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Only competitions in PENDING_MENTOR_REVIEW can be rejected.");
+                "Only competitions with pending mentor review can be rejected.");
         }
 
         var now = DateTime.UtcNow;
-        competition.StatusCode = StatusDraft;
-        competition.PreviousStatusCode = null;
-        competition.ApprovedAt = null;
-        competition.ApprovedByUserId = null;
+        var isSelfRaised = string.Equals(competition.FundingSourceCode, FundingSelfRaised, StringComparison.OrdinalIgnoreCase);
+        var previousStatus = competition.StatusCode;
+        if (isSelfRaised)
+        {
+            var pausePreviousStatus = string.Equals(previousStatus, StatusPaused, StringComparison.OrdinalIgnoreCase)
+                ? competition.PreviousStatusCode ?? StatusRegistrationOpen
+                : previousStatus;
+            competition.StatusCode = StatusPaused;
+            competition.PreviousStatusCode = pausePreviousStatus;
+            competition.PausedAt = now;
+            competition.PausedByUserId = currentUserId;
+            competition.PauseReason = rejectionReason;
+        }
+        else
+        {
+            competition.StatusCode = StatusDraft;
+            competition.PreviousStatusCode = null;
+            competition.PausedAt = null;
+            competition.PausedByUserId = null;
+            competition.PauseReason = null;
+            competition.ApprovedAt = null;
+            competition.ApprovedByUserId = null;
+        }
+
+        competition.MentorReviewStatusCode = MentorReviewRejected;
+        competition.MentorReviewedAt = now;
+        competition.MentorReviewedByUserId = currentUserId;
+        competition.MentorReviewNote = rejectionReason;
         competition.UpdatedByUserId = currentUserId;
         competition.UpdatedAt = now;
 
@@ -733,7 +817,9 @@ public sealed class CompetitionService(
             competitionId: competition.CompetitionId,
             details: new
             {
+                PreviousStatus = previousStatus,
                 NewStatus = competition.StatusCode,
+                MentorReviewStatus = competition.MentorReviewStatusCode,
                 Reason = rejectionReason
             }));
 
@@ -753,6 +839,7 @@ public sealed class CompetitionService(
         var title = NullIfWhiteSpace(request.Title);
         var participationModeCode = NullIfWhiteSpace(request.ParticipationModeCode)?.ToUpperInvariant();
         var evaluationModeCode = NullIfWhiteSpace(request.EvaluationModeCode)?.ToUpperInvariant();
+        var fundingSourceCode = NullIfWhiteSpace(request.FundingSourceCode)?.ToUpperInvariant();
 
         if (competitionCode is null)
         {
@@ -792,6 +879,18 @@ public sealed class CompetitionService(
         if (evaluationModeCode is not EvaluationOrganizerOnly and not EvaluationLikeOnly and not EvaluationWeighted)
         {
             validationError = "EvaluationModeCode must be ORGANIZER_ONLY, LIKE_ONLY, or WEIGHTED.";
+            return false;
+        }
+
+        if (fundingSourceCode is not FundingLab and not FundingSelfRaised)
+        {
+            validationError = "FundingSourceCode must be LAB or SELF_RAISED.";
+            return false;
+        }
+
+        if (request.TotalBudgetVnd < 0m)
+        {
+            validationError = "TotalBudgetVnd must be greater than or equal to 0.";
             return false;
         }
 
@@ -884,6 +983,8 @@ public sealed class CompetitionService(
             RulesText: NullIfWhiteSpace(request.RulesText),
             ParticipationModeCode: participationModeCode,
             EvaluationModeCode: evaluationModeCode,
+            FundingSourceCode: fundingSourceCode,
+            TotalBudgetVnd: request.TotalBudgetVnd,
             OrganizerWeightPct: organizerWeightPct,
             LikeWeightPct: likeWeightPct,
             MinTeamMembers: minTeamMembers,
@@ -1025,6 +1126,8 @@ public sealed class CompetitionService(
             StatusCode = competition.StatusCode,
             ParticipationModeCode = competition.ParticipationModeCode,
             EvaluationModeCode = competition.EvaluationModeCode,
+            FundingSourceCode = competition.FundingSourceCode,
+            TotalBudgetVnd = competition.TotalBudgetVnd,
             OrganizerWeightPct = competition.OrganizerWeightPct,
             LikeWeightPct = competition.LikeWeightPct,
             MinTeamMembers = competition.MinTeamMembers,
@@ -1039,6 +1142,12 @@ public sealed class CompetitionService(
             AppealCloseAt = competition.AppealCloseAt,
             ApprovedAt = competition.ApprovedAt,
             ApprovedByUserId = competition.ApprovedByUserId,
+            MentorReviewStatusCode = competition.MentorReviewStatusCode,
+            MentorReviewRequestedAt = competition.MentorReviewRequestedAt,
+            MentorReviewRequestedByUserId = competition.MentorReviewRequestedByUserId,
+            MentorReviewedAt = competition.MentorReviewedAt,
+            MentorReviewedByUserId = competition.MentorReviewedByUserId,
+            MentorReviewNote = competition.MentorReviewNote,
             CreatedByUserId = competition.CreatedByUserId,
             UpdatedByUserId = competition.UpdatedByUserId,
             CreatedAt = competition.CreatedAt,
@@ -1185,6 +1294,8 @@ public sealed class CompetitionService(
         string? RulesText,
         string ParticipationModeCode,
         string EvaluationModeCode,
+        string FundingSourceCode,
+        decimal TotalBudgetVnd,
         decimal OrganizerWeightPct,
         decimal LikeWeightPct,
         byte? MinTeamMembers,

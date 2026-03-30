@@ -17,7 +17,7 @@ public class TokenService : ITokenService
         _config = config;
     }
 
-    public (string token, DateTime expiresAt) CreateAccessToken(User user, List<string> roleCodes)
+    public (string token, DateTime expiresAt) CreateAccessToken(User user, List<string> roleCodes, string timeZoneId)
     {
         var jwt = _config.GetSection("Jwt");
         var key = jwt["Key"];
@@ -41,6 +41,7 @@ public class TokenService : ITokenService
             new Claim(ClaimTypes.Email, user.Email),
             new Claim(ClaimTypes.Name, string.IsNullOrWhiteSpace(user.FullName) ? user.Email : user.FullName),
             new Claim("google_sub", user.GoogleSub ?? string.Empty),
+            new Claim("tz", string.IsNullOrWhiteSpace(timeZoneId) ? "UTC" : timeZoneId),
         };
 
         // Add one Role claim per role code

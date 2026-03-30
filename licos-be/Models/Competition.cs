@@ -27,6 +27,10 @@ public partial class Competition
 
     public string EvaluationModeCode { get; set; } = null!;
 
+    public string FundingSourceCode { get; set; } = null!;
+
+    public decimal TotalBudgetVnd { get; set; }
+
     public decimal OrganizerWeightPct { get; set; }
 
     public decimal LikeWeightPct { get; set; }
@@ -69,6 +73,18 @@ public partial class Competition
 
     public string? PauseReason { get; set; }
 
+    public string MentorReviewStatusCode { get; set; } = null!;
+
+    public DateTime? MentorReviewRequestedAt { get; set; }
+
+    public Guid? MentorReviewRequestedByUserId { get; set; }
+
+    public DateTime? MentorReviewedAt { get; set; }
+
+    public Guid? MentorReviewedByUserId { get; set; }
+
+    public string? MentorReviewNote { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }
@@ -92,6 +108,10 @@ public partial class Competition
     public virtual ICollection<IssuedCertificate> IssuedCertificates { get; set; } = new List<IssuedCertificate>();
 
     public virtual ICollection<Media> Media { get; set; } = new List<Media>();
+
+    public virtual User? MentorReviewRequestedByUser { get; set; }
+
+    public virtual User? MentorReviewedByUser { get; set; }
 
     public virtual User? PausedByUser { get; set; }
 

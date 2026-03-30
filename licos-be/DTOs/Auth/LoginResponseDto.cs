@@ -4,4 +4,5 @@ public record LoginResponseDto(
     string AccessToken,
     DateTime ExpiresAt,
     string RefreshToken,
-    List<string> Roles);
+    List<string> Roles,
+    string TimeZoneId);

@@ -19,6 +19,10 @@ public partial class User
 
     public string? GoogleSub { get; set; }
 
+    public string? TimeZoneId { get; set; }
+
+    public DateTime? TimeZoneUpdatedAt { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     [System.ComponentModel.DataAnnotations.Timestamp]
@@ -41,6 +45,10 @@ public partial class User
     public virtual ICollection<CompetitionComment> CompetitionComments { get; set; } = new List<CompetitionComment>();
 
     public virtual ICollection<Competition> CompetitionCreatedByUsers { get; set; } = new List<Competition>();
+
+    public virtual ICollection<Competition> CompetitionMentorReviewRequestedByUsers { get; set; } = new List<Competition>();
+
+    public virtual ICollection<Competition> CompetitionMentorReviewedByUsers { get; set; } = new List<Competition>();
 
     public virtual ICollection<CompetitionParticipant> CompetitionParticipants { get; set; } = new List<CompetitionParticipant>();
 

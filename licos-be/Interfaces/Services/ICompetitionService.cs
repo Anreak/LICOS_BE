@@ -14,6 +14,9 @@ public interface ICompetitionService
         Guid competitionId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<CompetitionResponse>> GetMentorReviewQueueAsync(
+        CancellationToken cancellationToken);
+
     Task<AuthCompetitionGroupedListResponse> GetAuthCompetitionListAsync(
         string? status,
         CancellationToken cancellationToken);
