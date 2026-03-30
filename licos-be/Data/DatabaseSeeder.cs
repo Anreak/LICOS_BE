@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using licos_be.Models;
 using licos_be.Constants;
 
@@ -10,13 +11,13 @@ namespace licos_be.Data
 {
     public static class DatabaseSeeder
     {
-        public static async Task SeedAsync(LicosDbContext dbContext)
+        public static async Task SeedAsync(LicosDbContext dbContext, IConfiguration configuration)
         {
             // 1. Roles & Users (Fundamental)
             var systemRoles = GetSystemRoles();
             if (!await dbContext.SystemRoles.AnyAsync()) { await dbContext.SystemRoles.AddRangeAsync(systemRoles); await dbContext.SaveChangesAsync(); }
 
-            var users = GetUsers();
+            var users = GetUsers(configuration);
             if (!await dbContext.Users.AnyAsync()) { await dbContext.Users.AddRangeAsync(users); await dbContext.SaveChangesAsync(); }
 
             var userRoles = GetUserRoles();
@@ -210,16 +211,16 @@ namespace licos_be.Data
             new SystemRole { RoleId = MemberRoleId, RoleName = "Member", RoleCode = "MEMBER", IsAssignable = true }
         };
 
-        private static List<User> GetUsers() => new()
+        private static List<User> GetUsers(IConfiguration config) => new()
         {
-            new User { UserId = explicitUser, Email = "wibuneverdia@gmail.com", FullName = "Wibu Neverdia", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
-            new User { UserId = memberUser1, Email = "member.alpha@test.com", FullName = "Member Alpha", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
-            new User { UserId = memberUser2, Email = "member.beta@test.com", FullName = "Member Beta", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
+            new User { UserId = explicitUser, Email = config["SeedData:AdminEmail"] ?? "admin@licos.com", FullName = "Admin Account", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
+            new User { UserId = memberUser1, Email = config["SeedData:Member1Email"] ?? "member1@test.com", FullName = "Member Alpha", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
+            new User { UserId = memberUser2, Email = config["SeedData:Member2Email"] ?? "member2@test.com", FullName = "Member Beta", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
             new User { UserId = memberUser3, Email = "member.gamma@test.com", FullName = "Member Gamma", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
             new User { UserId = memberUser4, Email = "member.delta@test.com", FullName = "Member Delta", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
             new User { UserId = memberUser5, Email = "member.epsilon@test.com", FullName = "Member Epsilon", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
-            new User { UserId = mentorUser, Email = "mentor.prime@test.com", FullName = "Mentor Prime", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
-            new User { UserId = organizerUser, Email = "orga.chief@test.com", FullName = "Orga Chief", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
+            new User { UserId = mentorUser, Email = config["SeedData:MentorEmail"] ?? "mentor@test.com", FullName = "Mentor Prime", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
+            new User { UserId = organizerUser, Email = config["SeedData:OrganizerEmail"] ?? "organizer@test.com", FullName = "Orga Chief", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
             new User { UserId = bannedUser, Email = "banned@test.com", FullName = "Banned Person", Status = "PROHIBITED", CreatedAt = DateTime.UtcNow },
             new User { UserId = pendingUser, Email = "pending@test.com", FullName = "Pending Person", Status = "PENDING", CreatedAt = DateTime.UtcNow },
             new User { UserId = invitedUser, Email = "invited@test.com", FullName = "Invited Person", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
@@ -237,11 +238,11 @@ namespace licos_be.Data
 
         private static List<UserSystemRole> GetUserRoles() => new()
         {
-            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = explicitUser, RoleId = OrganizerRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
-            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = explicitUser, RoleId = MentorRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
-            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = memberUser1, RoleId = MemberRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
+            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = explicitUser, RoleId = AdminRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
+            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = mentorUser, RoleId = MentorRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
             new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = organizerUser, RoleId = OrganizerRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
-            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = mentorUser, RoleId = MentorRoleId, GrantedAt = DateTime.UtcNow, IsActive = true }
+            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = memberUser1, RoleId = MemberRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
+            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = memberUser2, RoleId = MemberRoleId, GrantedAt = DateTime.UtcNow, IsActive = true }
         };
 
         private static List<Competition> GetCompetitions() => new()

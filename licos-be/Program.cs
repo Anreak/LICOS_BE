@@ -158,7 +158,8 @@ if (app.Environment.IsDevelopment())
         if (created)
         {
             Console.WriteLine("--> Commencing Database Seeding...");
-            licos_be.Data.DatabaseSeeder.SeedAsync(db).Wait();
+            var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+            licos_be.Data.DatabaseSeeder.SeedAsync(db, config).Wait();
             Console.WriteLine("--> Database Seeding Completed Successfully.");
         }
     }
