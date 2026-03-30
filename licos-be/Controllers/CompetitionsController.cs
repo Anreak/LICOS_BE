@@ -1,9 +1,11 @@
 using System.Security.Claims;
 using licos_be.DTOs;
+using licos_be.Hubs;
 using licos_be.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +17,7 @@ namespace licos_be.Controllers;
 public sealed class CompetitionsController(
     ICompetitionService competitionService,
     ICompetitionStatusUpdateService competitionStatusUpdateService,
+    IHubContext<NotificationHub> hubContext,
     ILogger<CompetitionsController> logger) : ControllerBase
 {
     private const string RoleOrganizer = "ORGANIZER";
@@ -23,6 +26,7 @@ public sealed class CompetitionsController(
 
     private readonly ICompetitionService _competitionService = competitionService;
     private readonly ICompetitionStatusUpdateService _competitionStatusUpdateService = competitionStatusUpdateService;
+    private readonly IHubContext<NotificationHub> _hubContext = hubContext;
     private readonly ILogger<CompetitionsController> _logger = logger;
 
     [HttpGet]
@@ -122,6 +126,7 @@ public sealed class CompetitionsController(
                 request,
                 cancellationToken);
 
+            await BroadcastCompetitionConfigurationUpdatedAsync(competitionId, currentUserId, cancellationToken);
             return Ok(payload);
         }
         catch (CompetitionServiceException ex)
@@ -190,6 +195,7 @@ public sealed class CompetitionsController(
                 request,
                 cancellationToken);
 
+            await BroadcastCompetitionConfigurationUpdatedAsync(competitionId, currentUserId, cancellationToken);
             return Ok(competition);
         }
         catch (CompetitionServiceException ex)
@@ -229,6 +235,7 @@ public sealed class CompetitionsController(
                 request,
                 cancellationToken);
 
+            await BroadcastCompetitionConfigurationUpdatedAsync(competitionId, currentUserId, cancellationToken);
             return Ok(competition);
         }
         catch (CompetitionConcurrencyException ex)
@@ -489,6 +496,33 @@ public sealed class CompetitionsController(
             {
                 Message = message
             });
+        }
+    }
+
+    private async Task BroadcastCompetitionConfigurationUpdatedAsync(
+        Guid competitionId,
+        Guid updatedByUserId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _hubContext.Clients.Group(NotificationHub.GetCompetitionGroupName(competitionId)).SendAsync(
+                "competition-config-updated",
+                new
+                {
+                    CompetitionId = competitionId,
+                    UpdatedByUserId = updatedByUserId,
+                    OccurredAtUtc = DateTime.UtcNow
+                },
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to push competition configuration update event. CompetitionId={CompetitionId}, UpdatedBy={UpdatedByUserId}",
+                competitionId,
+                updatedByUserId);
         }
     }
 
