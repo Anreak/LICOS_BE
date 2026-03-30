@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Net.Mail;
+using System.Security.Claims;
 using System.Text;
 
 namespace licos_be.Controllers;
@@ -99,13 +100,25 @@ public class AdminController : ControllerBase
         });
     }
 
-    // GET /api/admin/pending-users
+    // GET /api/admin/pending-users?page=1&pageSize=10
     [HttpGet("pending-users")]
-    public async Task<IActionResult> PendingUsers()
+    public async Task<IActionResult> PendingUsers(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10)
     {
-        var users = await _db.Users
-            .Where(u => u.Status == "PENDING")
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+
+        var query = _db.Users.Where(u => u.Status == "PENDING");
+
+        var totalCount = await query.CountAsync();
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        var items = await query
             .OrderByDescending(u => u.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(u => new
             {
                 u.UserId,
@@ -116,7 +129,7 @@ public class AdminController : ControllerBase
             })
             .ToListAsync();
 
-        return Ok(users);
+        return Ok(new { items, totalCount, totalPages, currentPage = page, pageSize });
     }
 
     // POST /api/admin/users/{id}/approve
@@ -126,7 +139,19 @@ public class AdminController : ControllerBase
         var user = await _db.Users.FirstOrDefaultAsync(u => u.UserId == id);
         if (user == null) return NotFound(new { message = "User not found." });
 
+        var adminId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
         user.Status = "ACTIVE";
+
+        _db.UserAccessAudits.Add(new UserAccessAudit
+        {
+            UserAccessAuditId = Guid.NewGuid(),
+            UserId = id,
+            Action = "APPROVED",
+            ActionAt = DateTime.UtcNow,
+            ActionByUserId = adminId
+        });
+
         await _db.SaveChangesAsync();
 
         // UC-46
@@ -142,10 +167,82 @@ public class AdminController : ControllerBase
         var user = await _db.Users.FirstOrDefaultAsync(u => u.UserId == id);
         if (user == null) return NotFound(new { message = "User not found." });
 
+        var adminId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
         user.Status = "REJECTED";
+
+        _db.UserAccessAudits.Add(new UserAccessAudit
+        {
+            UserAccessAuditId = Guid.NewGuid(),
+            UserId = id,
+            Action = "REJECTED",
+            ActionAt = DateTime.UtcNow,
+            ActionByUserId = adminId
+        });
+
         await _db.SaveChangesAsync();
 
         return Ok(new { message = "Rejected." });
+    }
+
+    // GET /api/admin/approval-history?email=...&dateFrom=...&dateTo=...&action=...&page=1&pageSize=10
+    [HttpGet("approval-history")]
+    public async Task<IActionResult> ApprovalHistory(
+        [FromQuery] string? email = null,
+        [FromQuery] DateTime? dateFrom = null,
+        [FromQuery] DateTime? dateTo = null,
+        [FromQuery] string? action = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10)
+    {
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+
+        IQueryable<UserAccessAudit> query = _db.UserAccessAudits
+            .Include(a => a.User)
+            .Include(a => a.ActionByUser);
+
+        // Filter by email
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            var e = email.Trim().ToLower();
+            query = query.Where(a => a.User.Email.ToLower().Contains(e));
+        }
+
+        // Filter by action date range
+        if (dateFrom.HasValue)
+            query = query.Where(a => a.ActionAt >= dateFrom.Value);
+        if (dateTo.HasValue)
+        {
+            var endOfDay = dateTo.Value.Date.AddDays(1);
+            query = query.Where(a => a.ActionAt < endOfDay);
+        }
+
+        // Filter by action type (APPROVED / REJECTED)
+        if (!string.IsNullOrWhiteSpace(action))
+            query = query.Where(a => a.Action == action.ToUpper());
+
+        var ordered = query.OrderByDescending(a => a.ActionAt);
+
+        var totalCount = await ordered.CountAsync();
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        var items = await ordered
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(a => new
+            {
+                a.UserAccessAuditId,
+                UserEmail = a.User.Email,
+                a.Action,
+                a.ActionAt,
+                UserCreatedAt = a.User.CreatedAt,
+                ActionByAdminEmail = a.ActionByUser.Email
+            })
+            .ToListAsync();
+
+        return Ok(new { items, totalCount, totalPages, currentPage = page, pageSize });
     }
 
     // GET /api/admin/all-users?page=1&pageSize=10&search=...&dateFrom=...&dateTo=...&role=...&status=...

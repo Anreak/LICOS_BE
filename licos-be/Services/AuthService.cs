@@ -72,10 +72,18 @@ public class AuthService : IAuthService
             throw new UnauthorizedAccessException("Access request submitted. Waiting for admin approval.");
         }
 
-        // 3) Exists but not ACTIVE/PROHIBITED => block
-        var allowedStatuses = new[] { "ACTIVE", "PROHIBITED" };
-        if (!allowedStatuses.Contains(user.Status, StringComparer.OrdinalIgnoreCase))
-            throw new UnauthorizedAccessException($"Your access status is '{user.Status}'. Waiting for admin approval.");
+        // 3) Exists but not ACTIVE => block
+        if (!string.Equals(user.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            var msg = user.Status switch
+            {
+                "PROHIBITED" => "Your account has been prohibited. Please contact the administrator.",
+                "REJECTED"   => "Your access request has been rejected.",
+                "PENDING"    => "Your access request is pending. Waiting for admin approval.",
+                _            => $"Your access status is '{user.Status}'. You are not allowed to login."
+            };
+            throw new UnauthorizedAccessException(msg);
+        }
 
         // 4) ACTIVE => bind/check GoogleSub
         if (string.IsNullOrWhiteSpace(user.GoogleSub))

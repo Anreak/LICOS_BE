@@ -100,5 +100,7 @@ public partial class User
 
     public virtual ICollection<UserSystemRole> UserSystemRoleUsers { get; set; } = new List<UserSystemRole>();
 
+    public virtual ICollection<UserAccessAudit> UserAccessAuditUsers { get; set; } = new List<UserAccessAudit>();
 
+    public virtual ICollection<UserAccessAudit> UserAccessAuditActionByUsers { get; set; } = new List<UserAccessAudit>();
 }

@@ -160,6 +160,7 @@ public class UserController : ControllerBase
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
         var now = DateTime.UtcNow;
+        var onlineThreshold = now.AddMinutes(-15);
 
         var users = await query
             .OrderByDescending(u => u.CreatedAt)
@@ -173,9 +174,10 @@ public class UserController : ControllerBase
                 u.AvatarUrl,
                 u.CreatedAt,
                 // A user is "online" if they have at least one session that is
-                // not revoked AND not expired
+                // not revoked, not expired, AND was active within the last 15 minutes
                 IsOnline = u.Sessions.Any(s =>
-                    s.RevokedAt == null && s.ExpiresAt > now)
+                    s.RevokedAt == null && s.ExpiresAt > now
+                    && s.LastSeenAt >= onlineThreshold)
             })
             .ToListAsync();
 

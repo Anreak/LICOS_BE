@@ -26,8 +26,10 @@ public class ProfileService : IProfileService
         var user = await _userRepository.GetUserWithRolesAsync(userId)
             ?? throw new KeyNotFoundException("User not found.");
 
+        var onlineThreshold = DateTime.UtcNow.AddMinutes(-15);
         var isOnline = await _context.Sessions
-            .AnyAsync(s => s.UserId == userId && s.RevokedAt == null && s.ExpiresAt > DateTime.UtcNow);
+            .AnyAsync(s => s.UserId == userId && s.RevokedAt == null && s.ExpiresAt > DateTime.UtcNow
+                          && s.LastSeenAt >= onlineThreshold);
 
         return MapToDto(user, isOnline);
     }
@@ -51,8 +53,10 @@ public class ProfileService : IProfileService
 
         await _userRepository.UpdateUserAsync(user);
 
+        var onlineThreshold = DateTime.UtcNow.AddMinutes(-15);
         var isOnline = await _context.Sessions
-            .AnyAsync(s => s.UserId == userId && s.RevokedAt == null && s.ExpiresAt > DateTime.UtcNow);
+            .AnyAsync(s => s.UserId == userId && s.RevokedAt == null && s.ExpiresAt > DateTime.UtcNow
+                          && s.LastSeenAt >= onlineThreshold);
 
         return MapToDto(user, isOnline);
     }

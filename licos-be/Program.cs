@@ -174,6 +174,7 @@ app.UseCors();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<licos_be.Middleware.LastSeenMiddleware>();
 
 app.MapHub<NotificationHub>("/notificationHub");
 app.MapControllers();
