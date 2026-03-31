@@ -189,6 +189,32 @@ public class CertificateController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("{code}/download-pdf")]
+    public async Task<IActionResult> DownloadPdf(string code)
+    {
+        try
+        {
+            var bytes = await _certificateService.GenerateCertificatePdfAsync(code);
+            return File(bytes, "application/pdf", $"certificate-{code}.pdf");
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpGet("user/{userId}")]
+    public async Task<IActionResult> GetUserCertificates(Guid userId)
+    {
+        // One can add authorization check here to ensure user can only view their own certs
+        var certificates = await _certificateService.GetIssuedCertificatesByUserIdAsync(userId);
+        return Ok(certificates);
+    }
+
     // ───────── Helpers ─────────
 
     private Guid? GetUserId()

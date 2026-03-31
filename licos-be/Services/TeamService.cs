@@ -142,7 +142,14 @@ public class TeamService : ITeamService
             }
         }
 
-        await _teamRepo.SaveChangesAsync();
+        try
+        {
+            await _teamRepo.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            throw new InvalidOperationException("Team name already exists in this competition.");
+        }
         return MapToDto(team);
     }
 
@@ -189,25 +196,19 @@ public class TeamService : ITeamService
         if (leader == null) throw new UnauthorizedAccessException("Only the leader can delete the team.");
 
         if (DateTime.Now > team.Competition?.RegistrationCloseAt)
-            throw new InvalidOperationException("Cannot delete team after the registration deadline.");
-
-        team.Status = TeamStatusCode.Deleted; // Soft-delete via status
-        foreach (var member in team.TeamMembers)
+            throw new InvalidOperationException("Cannot delete team after the registration deadline.");        // Hard-delete team
+        foreach (var member in team.TeamMembers.ToList())
         {
-            var invite = team.TeamInvites.FirstOrDefault(ti => ti.ReceiverId == member.UserId);
-            if (invite != null)
-            {
-                invite.State = (byte)InviteState.Voided;
-                await _teamRepo.UpdateTeamInviteAsync(invite);
-            }
             if (team.CompetitionId != Guid.Empty)
             {
                 await _participantService.UnenrollTeamMemberAsync(team.CompetitionId, member.UserId);
             }
+            await _teamRepo.RemoveTeamMemberAsync(member);
         }
 
-        await _teamRepo.UpdateTeamAsync(team);
+        await _teamRepo.RemoveTeamAsync(team);
         await _teamRepo.SaveChangesAsync();
+
     }
 
     public async Task InviteMemberAsync(Guid leaderId, Guid teamId, InviteMemberDto dto)

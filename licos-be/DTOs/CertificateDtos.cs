@@ -30,3 +30,12 @@ public class CertificateTemplateDetailDto
     public string? BackgroundImageUrl { get; set; }
     public List<CertificateFieldDto> Fields { get; set; } = new();
 }
+
+public class IssuedCertificateDto
+{
+    public Guid IssuedCertificateId { get; set; }
+    public string CertificateCode { get; set; } = null!;
+    public string CompetitionTitle { get; set; } = null!;
+    public DateTime IssuedAt { get; set; }
+    public string? FileUrl { get; set; }
+}

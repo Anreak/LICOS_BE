@@ -55,15 +55,13 @@ namespace Licos_BE_Test.Services
 
                 // Assert
                 var team = await context.Teams.FindAsync(teamId);
-                team.Should().NotBeNull();
-                team.Status.Should().Be(TeamStatusCode.Deleted);
+                team.Should().BeNull();
 
                 var members = await context.TeamMembers.Where(tm => tm.TeamId == teamId).ToListAsync();
-                var membersCount = await context.TeamMembers.CountAsync(tm => tm.TeamId == teamId);
-                membersCount.Should().Be(2); // Members remain, but team is deleted
+                members.Should().BeEmpty();
 
                 var invites = await context.TeamInvites.Where(ti => ti.TeamId == teamId).ToListAsync();
-                invites.Should().AllSatisfy(i => i.State.Should().Be(3)); // Voided = 3
+                invites.Should().BeEmpty();
             }
         }
 

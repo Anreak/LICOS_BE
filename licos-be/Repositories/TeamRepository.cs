@@ -50,6 +50,12 @@ public class TeamRepository : ITeamRepository
         await Task.CompletedTask;
     }
 
+    public async Task RemoveTeamAsync(Team team)
+    {
+        _context.Teams.Remove(team);
+        await Task.CompletedTask;
+    }
+
     public async Task<TeamMember?> GetTeamMemberAsync(Guid teamId, Guid userId)
     {
         return await _context.TeamMembers
@@ -122,7 +128,7 @@ public class TeamRepository : ITeamRepository
         return await _context.TeamInvites
             .Include(ti => ti.Team)
             .ThenInclude(t => t.Competition)
-            .Where(ti => ti.ReceiverId == userId && ti.State == 0 && ti.Team.Status != TeamStatusCode.Deleted)
+            .Where(ti => ti.ReceiverId == userId && ti.State == 0)
             .ToListAsync();
     }
 
@@ -130,15 +136,14 @@ public class TeamRepository : ITeamRepository
     {
         return !await _context.Teams.AnyAsync(t => 
             t.CompetitionId == competitionId && 
-            t.TeamName == teamName && 
-            t.Status != TeamStatusCode.Deleted);
+            t.TeamName == teamName);
     }
 
     public async Task<IEnumerable<TeamMember>> GetTeamMembersInCompetitionAsync(Guid competitionId)
     {
         return await _context.TeamMembers
             .Include(tm => tm.Team)
-            .Where(tm => tm.Team.CompetitionId == competitionId && tm.Team.Status != TeamStatusCode.Deleted)
+            .Where(tm => tm.Team.CompetitionId == competitionId)
             .ToListAsync();
     }
 

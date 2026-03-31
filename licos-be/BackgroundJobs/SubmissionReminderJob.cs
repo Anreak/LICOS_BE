@@ -1,6 +1,7 @@
 using licos_be.Interfaces.IServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace licos_be.BackgroundJobs
 {
@@ -22,7 +23,10 @@ namespace licos_be.BackgroundJobs
                 try
                 {
                     using var scope = _scopeFactory.CreateScope();
-                    var notificationService = scope.ServiceProvider.GetRequiredService<INotificationService>();
+
+                    var notificationService = scope.ServiceProvider
+                        .GetRequiredService<INotificationService>();
+
                     await notificationService.SendSubmissionDeadlineRemindersAsync(_reminderWindow);
                 }
                 catch (Exception ex)

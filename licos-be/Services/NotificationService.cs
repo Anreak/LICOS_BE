@@ -5,6 +5,7 @@ using licos_be.Interfaces.Repositories;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.SignalR;
+using licos_be.Constants;
 
 public class NotificationService : INotificationService
 {
@@ -31,14 +32,20 @@ public class NotificationService : INotificationService
         _hub = hub;
     }
 
-    public async Task<NotificationListResponse> GetMyNotificationsAsync(Guid userId)
+    public async Task SendToUser(Guid userId, object notification)
+    {
+        await _hub.Clients
+            .Group($"user_{userId}")
+            .SendAsync("ReceiveNotification", notification);
+    }
+    public async Task<NotificationListResponse> GetMyNotificationsAsync(Guid userId, int page, int pageSize)
     {
         try
         {
             if (userId == Guid.Empty)
                 throw new UnauthorizedAccessException();
 
-            var data = await _notificationRepository.GetUserNotificationsAsync(userId);
+            var data = await _notificationRepository.GetUserNotificationsAsync(userId, page, pageSize);
 
             if (data == null || !data.Any())
             {
@@ -77,6 +84,12 @@ public class NotificationService : INotificationService
     public async Task MarkAsReadAsync(Guid notificationId)
     {
         await _notificationRepository.MarkAsReadAsync(notificationId);
+        await _notificationRepository.SaveChangesAsync();
+    }
+
+    public async Task MarkAllAsReadAsync(Guid userId)
+    {
+        await _notificationRepository.MarkAllAsReadAsync(userId);
         await _notificationRepository.SaveChangesAsync();
     }
     public async Task NotifyAsync(
@@ -144,16 +157,85 @@ public class NotificationService : INotificationService
         }
     }
 
-    public async Task NotifyManyAsync(
-        List<Guid> receiverIds,
-        string type,
-        Dictionary<string, string> data,
-        bool sendEmail = true)
+    //public async Task NotifyManyAsync(
+    //    List<Guid> receiverIds,
+    //    string type,
+    //    Dictionary<string, string> data,
+    //    bool sendEmail = true)
+    //{
+    //    foreach (var id in receiverIds.Distinct())
+    //    {
+    //        await NotifyAsync(id, type, data, sendEmail);
+    //    }
+    //}
+
+    public async Task NotifyBulkAsync(
+    List<(Guid userId, Dictionary<string, string> data)> payloads,
+    string type,
+    bool sendEmail = true)
     {
-        foreach (var id in receiverIds.Distinct())
+        var userIds = payloads.Select(p => p.userId).Distinct().ToList();
+
+        var users = await _context.Users
+            .Where(u => userIds.Contains(u.UserId))
+            .ToDictionaryAsync(u => u.UserId);
+
+        var notifications = new List<Notification>();
+
+        foreach (var payload in payloads)
         {
-            await NotifyAsync(id, type, data, sendEmail);
+            if (!users.ContainsKey(payload.userId)) continue;
+
+            var data = payload.data;
+
+            var notification = new Notification
+            {
+                NotificationId = Guid.NewGuid(),
+                ReceiverId = payload.userId,
+                Title = data.ContainsKey("title") ? data["title"] : "Notification",
+                Message = data.ContainsKey("message") ? data["message"] : "",
+                Type = type,
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            notifications.Add(notification);
         }
+
+        await _context.Notifications.AddRangeAsync(notifications);
+        await _context.SaveChangesAsync();
+
+        // gui song song email + realtime
+        var tasks = notifications.Select(async n =>
+        {
+            var user = users[n.ReceiverId];
+            var payload = payloads.First(p => p.userId == n.ReceiverId);
+            var (subject, body) = _templateService.Generate(type, payload.data);
+
+            if (sendEmail && IsValidEmail(user.Email))
+            {
+                try
+                {
+                    await _emailService.SendEmailAsync(user.Email!, subject, body);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"EMAIL ERROR: {ex.Message}");
+                }
+            }
+
+            await _hub.Clients.Group(n.ReceiverId.ToString())
+                .SendAsync("ReceiveNotification", new
+                {
+                    notificationId = n.NotificationId,
+                    content = n.Message,
+                    type = n.Type,
+                    createdAt = n.CreatedAt,
+                    isRead = n.IsRead
+                });
+        });
+
+        await Task.WhenAll(tasks);
     }
 
     // UC-46: Notify Admins for Pending Access Requests
@@ -167,18 +249,30 @@ public class NotificationService : INotificationService
             return;
         }
 
-        await NotifyManyAsync(
-            adminIds,
-            "PENDING_ACCESS_REQUEST",
+        //await NotifyManyAsync(
+        //    adminIds,
+        //    "PENDING_ACCESS_REQUEST",
+        //    new Dictionary<string, string>
+        //    {
+        //        ["UserName"] = user.FullName,
+        //        ["Email"] = user.Email,
+        //        ["title"] = "New Access Request",
+        //        ["message"] = $"User {user.FullName} ({user.Email}) has requested access."
+        //    },
+        //    sendEmail: true
+        //);
+        var payloads = adminIds.Select(adminId => (
+            adminId,
             new Dictionary<string, string>
             {
                 ["UserName"] = user.FullName,
                 ["Email"] = user.Email,
                 ["title"] = "New Access Request",
-                ["message"] = $"User {user.FullName} ({user.Email}) has requested access."
-            },
-            sendEmail: true
-        );
+                ["message"] = $"User {user.FullName} has requested access."
+            }
+        )).ToList();
+
+        await NotifyBulkAsync(payloads, NotificationTypes.PendingAccessRequest);
     }
 
     // Notify User After Admin Approval
@@ -186,7 +280,7 @@ public class NotificationService : INotificationService
     {
         await NotifyAsync(
             user.UserId,
-            "ACCESS_APPROVED",
+            NotificationTypes.AccessApproved,
             new Dictionary<string, string>
             {
                 ["UserName"] = user.FullName,
@@ -264,7 +358,7 @@ public class NotificationService : INotificationService
 
         try
         {
-            await NotifyAsync(userId, "SUBMISSION_DEADLINE_REMINDER", data);
+            await NotifyAsync(userId, NotificationTypes.SubmissionDeadlineReminder, data);
         }
         catch (Exception ex)
         {
@@ -272,5 +366,68 @@ public class NotificationService : INotificationService
         }
     }
 
-    //UC-48
+    //UC-24: Receive Competition Reminder
+    public async Task SendCompetitionRemindersAsync(TimeSpan reminderWindow)
+    {
+        var now = DateTime.UtcNow;
+        var upperLimit = now.Add(reminderWindow);
+
+        var competitions = await _context.Competitions
+            .Where(c => c.RegistrationOpenAt > now && c.RegistrationOpenAt <= upperLimit)
+            .Include(c => c.CompetitionParticipants)
+                .ThenInclude(p => p.User)
+            .ToListAsync();
+
+        foreach (var competition in competitions)
+        {
+            var participants = competition.CompetitionParticipants;
+
+            if (participants == null || !participants.Any())
+                continue;
+
+            var userIds = participants
+                .Select(p => p.UserId)
+                .Distinct()
+                .ToList();
+
+            var sentUserIds = await _context.Notifications
+                .Where(n =>
+                    userIds.Contains(n.ReceiverId) &&
+                    n.Type == NotificationTypes.CompetitionReminder &&
+                    n.Message.Contains(competition.CompetitionId.ToString()))
+                .Select(n => n.ReceiverId)
+                .ToListAsync();
+
+            var sentSet = sentUserIds.ToHashSet();
+
+            var usersToSend = participants
+                .Where(p => !sentSet.Contains(p.UserId))
+                .ToList();
+
+            if (!usersToSend.Any())
+                continue;
+
+            // build payload bulk
+            var payloads = usersToSend.Select(p =>
+            {
+                var user = p.User;
+
+                return (
+                    user.UserId,
+                    new Dictionary<string, string>
+                    {
+                        ["UserName"] = user.FullName ?? "User",
+                        ["CompetitionName"] = competition.Title,
+                        ["StartTime"] = competition.RegistrationOpenAt.ToString("yyyy-MM-dd HH:mm UTC"),
+                        ["title"] = "Competition Reminder",
+                        ["message"] = $"Competition {competition.Title} will open at {competition.RegistrationOpenAt:yyyy-MM-dd HH:mm} UTC.",
+                        ["CompetitionId"] = competition.CompetitionId.ToString()
+                    }
+                );
+            }).ToList();
+
+            // BULK gui 1 lan
+            await NotifyBulkAsync(payloads, NotificationTypes.CompetitionReminder);
+        }
+    }
 }

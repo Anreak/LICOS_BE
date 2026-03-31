@@ -9,6 +9,7 @@ public interface ITeamRepository
     Task<IEnumerable<Team>> GetActiveTeamsByCompetitionIdAsync(Guid competitionId);
     Task AddTeamAsync(Team team);
     Task UpdateTeamAsync(Team team);
+    Task RemoveTeamAsync(Team team);
     
     Task<TeamMember?> GetTeamMemberAsync(Guid teamId, Guid userId);
     Task<IEnumerable<TeamMember>> GetTeamMembersByCompetitionAsync(Guid userId, Guid competitionId);
