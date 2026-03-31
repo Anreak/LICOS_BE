@@ -25,4 +25,8 @@ public interface ICertificateService
     Task<byte[]> GenerateCertificatePdfAsync(string certificateCode);
 
     Task<IEnumerable<IssuedCertificateDto>> GetIssuedCertificatesByUserIdAsync(Guid userId);
+
+    Task<IEnumerable<CertificateCardDto>> GetMyCertificatesAsync(Guid userId);
+
+    Task<CertificateDetailDto?> GetCertificateDetailAsync(string certificateCode);
 }

@@ -1,4 +1,4 @@
-﻿using licos_be.DTOs.Notification;
+using licos_be.DTOs.Notification;
 using licos_be.Models;
 
 namespace licos_be.Interfaces.IServices
@@ -23,5 +23,6 @@ namespace licos_be.Interfaces.IServices
         //UC-46: Notify Admins for Pending Access Requests
         Task NotifyAdminsNewAccessRequestAsync(User user);
         Task NotifyUserAccessApprovedAsync(User user);
+        Task NotifyWinnersAsync(Guid competitionId);
     }
 }

@@ -1,4 +1,4 @@
-﻿using licos_be.Interfaces.IRepositories;
+using licos_be.Interfaces.IRepositories;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +17,7 @@ namespace licos_be.Repositories
         public async Task<List<OfficialScore>> GetByCompetitionIdAsync(Guid competitionId)
         {
             return await _context.OfficialScores
+                .Include(x => x.Submission)
                 .Where(x => x.CompetitionId == competitionId)
                 .ToListAsync();
         }

@@ -152,6 +152,7 @@ namespace licos_be.Data
         public static readonly Guid randomUser7 = Guid.Parse("10000000-0000-0000-0000-000000000019");
         public static readonly Guid randomUser8 = Guid.Parse("10000000-0000-0000-0000-000000000020");
         public static readonly Guid randomUser9 = Guid.Parse("10000000-0000-0000-0000-000000000021");
+        public static readonly Guid multiRoleUser = Guid.Parse("10000000-0000-0000-0000-000000000022");
         
         public static readonly Guid compOpenTeam = Guid.Parse("20000000-0000-0000-0000-000000000001");
         public static readonly Guid compOpenIndividual = Guid.Parse("20000000-0000-0000-0000-000000000002");
@@ -233,7 +234,8 @@ namespace licos_be.Data
             new User { UserId = randomUser6, Email = "random6@test.com", FullName = "Random User 6", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
             new User { UserId = randomUser7, Email = "random7@test.com", FullName = "Random User 7", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
             new User { UserId = randomUser8, Email = "random8@test.com", FullName = "Random User 8", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
-            new User { UserId = randomUser9, Email = "random9@test.com", FullName = "Random User 9", Status = "ACTIVE", CreatedAt = DateTime.UtcNow }
+            new User { UserId = randomUser9, Email = "random9@test.com", FullName = "Random User 9", Status = "ACTIVE", CreatedAt = DateTime.UtcNow },
+            new User { UserId = multiRoleUser, Email = config["SeedData:MultiRoleEmail"] ?? "multi_role@test.com", FullName = "Multi Role Account", Status = "ACTIVE", CreatedAt = DateTime.UtcNow }
         };
 
         private static List<UserSystemRole> GetUserRoles() => new()
@@ -242,7 +244,10 @@ namespace licos_be.Data
             new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = mentorUser, RoleId = MentorRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
             new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = organizerUser, RoleId = OrganizerRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
             new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = memberUser1, RoleId = MemberRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
-            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = memberUser2, RoleId = MemberRoleId, GrantedAt = DateTime.UtcNow, IsActive = true }
+            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = memberUser2, RoleId = MemberRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
+            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = multiRoleUser, RoleId = MentorRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
+            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = multiRoleUser, RoleId = OrganizerRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
+            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = multiRoleUser, RoleId = MemberRoleId, GrantedAt = DateTime.UtcNow, IsActive = true }
         };
 
         private static List<Competition> GetCompetitions() => new()

@@ -1,4 +1,4 @@
-﻿using licos_be.DTOs.Notification;
+using licos_be.DTOs.Notification;
 using licos_be.Hubs;
 using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
@@ -9,6 +9,8 @@ public class NotificationService : INotificationService
 {
     private readonly INotificationRepository _notificationRepository;
     private readonly IUserRepository _userRepository;
+    private readonly IPrizeRepository _prizeRepository;
+    private readonly ITeamRepository _teamRepository;
     private readonly IEmailService _emailService;
     private readonly INotificationTemplateService _templateService;
     private readonly IHubContext<NotificationHub> _hub;
@@ -16,12 +18,16 @@ public class NotificationService : INotificationService
     public NotificationService(
         INotificationRepository notificationRepository,
         IUserRepository userRepository,
+        IPrizeRepository prizeRepository,
+        ITeamRepository teamRepository,
         IEmailService emailService,
         INotificationTemplateService templateService,
         IHubContext<NotificationHub> hub)
     {
         _notificationRepository = notificationRepository;
         _userRepository = userRepository;
+        _prizeRepository = prizeRepository;
+        _teamRepository = teamRepository;
         _emailService = emailService;
         _templateService = templateService;
         _hub = hub;
@@ -191,5 +197,50 @@ public class NotificationService : INotificationService
             },
             sendEmail: true
         );
+    }
+
+    public async Task NotifyWinnersAsync(Guid competitionId)
+    {
+        var awards = await _prizeRepository.GetPrizeAwardsByCompetitionIdAsync(competitionId);
+        if (!awards.Any()) return;
+
+        foreach (var award in awards)
+        {
+            var receiverIds = new List<Guid>();
+            string winnerName = "";
+
+            if (award.TeamId.HasValue)
+            {
+                var team = await _teamRepository.GetTeamWithMembersAndCompetitionAsync(award.TeamId.Value);
+                if (team != null)
+                {
+                    winnerName = team.TeamName;
+                    receiverIds.AddRange(team.TeamMembers.Select(m => m.UserId));
+                }
+            }
+            else if (award.UserId.HasValue)
+            {
+                receiverIds.Add(award.UserId.Value);
+                var user = await _userRepository.GetUserByIdAsync(award.UserId.Value);
+                winnerName = user?.FullName ?? "Participant";
+            }
+
+            if (receiverIds.Any())
+            {
+                await NotifyManyAsync(
+                    receiverIds,
+                    "AWARD_RECEIVED",
+                    new Dictionary<string, string>
+                    {
+                        ["WinnerName"] = winnerName,
+                        ["CompetitionName"] = award.Competition.Title,
+                        ["PrizeName"] = award.Prize.PrizeName,
+                        ["title"] = "Chúc mừng! Bạn đã đạt giải",
+                        ["message"] = $"Chúc mừng {winnerName}! Bạn đã đạt được {award.Prize.PrizeName} trong cuộc thi {award.Competition.Title}."
+                    },
+                    sendEmail: true
+                );
+            }
+        }
     }
 }

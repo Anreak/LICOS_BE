@@ -29,6 +29,7 @@ public interface ITeamRepository
     
     Task<bool> IsTeamNameUniqueAsync(Guid competitionId, string teamName);
     Task<IEnumerable<TeamMember>> GetTeamMembersInCompetitionAsync(Guid competitionId);
+    Task<IEnumerable<TeamMember>> GetTeamMembersByTeamIdAsync(Guid teamId);
     void MarkTeamRowVersionAsModified(Team team);
 
     Task SaveChangesAsync();

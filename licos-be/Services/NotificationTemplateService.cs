@@ -1,4 +1,4 @@
-﻿using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.IServices;
 
 namespace licos_be.Services
 {
@@ -53,6 +53,12 @@ namespace licos_be.Services
                         $"Dear {data["UserName"]},<br/>" +
                         $"Your access request has been <b>approved</b>.<br/>" +
                         $"You can now log in."
+                    );
+                case "AWARD_RECEIVED":
+                    return (
+                        $"Chúc mừng! Bạn đã đạt {data["PrizeName"]}",
+                        $"Chúc mừng <b>{data["WinnerName"]}</b>!<br/>" +
+                        $"Bạn đã xuất sắc đạt được <b>{data["PrizeName"]}</b> trong cuộc thi <b>{data["CompetitionName"]}</b>."
                     );
                 default:
                     return ("Notification", "You have a new notification.");

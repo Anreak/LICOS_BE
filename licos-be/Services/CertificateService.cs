@@ -175,10 +175,13 @@ public class CertificateService : ICertificateService
             // Check if already has a certificate (assuming PrizeAwardId is unique enough)
             // In a real system, we might check IssuedCertificates table
             
-            var template = award.Prize.CertificateTemplate 
-                          ?? (await _repo.GetTemplatesByCreatedUserAsync(award.Competition.CreatedByUserId)).FirstOrDefault();
+            var template = award.Prize?.CertificateTemplate 
+                          ?? (await _repo.GetTemplatesByCreatedUserAsync(award.Competition?.CreatedByUserId ?? Guid.Empty)).FirstOrDefault();
 
-            if (template == null) continue;
+            if (template?.BackgroundMedia?.Url == null)
+            {
+                 continue;
+            }
 
             var recipientType = award.TeamId.HasValue ? "TEAM" : "USER";
             var recipientName = recipientType == "TEAM" 
@@ -188,8 +191,8 @@ public class CertificateService : ICertificateService
             var data = new Dictionary<string, string>
             {
                 { CertificateFields.WinnerName, recipientName },
-                { CertificateFields.CompetitionName, award.Competition.Title },
-                { CertificateFields.PrizeName, award.Prize.PrizeName },
+                { CertificateFields.CompetitionName, award.Competition?.Title ?? "Competition" },
+                { CertificateFields.PrizeName, award.Prize?.PrizeName ?? "Award" },
                 { CertificateFields.IssueDate, DateTime.UtcNow.ToString("MMMM dd, yyyy") },
                 { CertificateFields.CertificateId, Guid.NewGuid().ToString("N").Substring(0, 12).ToUpper() },
                 { CertificateFields.AwardNote, award.AwardNote ?? "" }
@@ -199,7 +202,6 @@ public class CertificateService : ICertificateService
             var verifyUrl = $"https://licos.example.com/verify/{certCode}"; // Should come from config
 
             // Rendering
-            if (template.BackgroundMedia?.Url == null) continue;
             var streamData = await _mediaService.GetMediaStreamAsync(template.BackgroundMedia.Url);
             using var image = await SixLabors.ImageSharp.Image.LoadAsync(streamData);
             
@@ -224,7 +226,7 @@ public class CertificateService : ICertificateService
                 TeamId = award.TeamId,
                 PrizeAwardId = award.PrizeAwardId,
                 FileUrl = uploadResult.Url,
-                IssuedByUserId = award.Competition.CreatedByUserId // Set to organizer
+                IssuedByUserId = award.Competition?.CreatedByUserId ?? Guid.Empty
             };
 
             certificatesToIssue.Add(issuedCert);
@@ -327,6 +329,49 @@ public class CertificateService : ICertificateService
             IssuedAt = c.IssuedAt,
             FileUrl = c.FileUrl
         });
+    }
+
+    public async Task<IEnumerable<CertificateCardDto>> GetMyCertificatesAsync(Guid userId)
+    {
+        var certificates = await _repo.GetMyCertificatesByUserIdAsync(userId);
+        return certificates.Select(c => new CertificateCardDto
+        {
+            CompetitionName = c.Competition.Title,
+            CertificateType = c.PrizeAward?.Prize?.PrizeName ?? "Participant",
+            IssuedAt = c.IssuedAt,
+            ThumbnailUrl = c.FileUrl,
+            CertificateCode = c.CertificateCode
+        });
+    }
+
+    public async Task<CertificateDetailDto?> GetCertificateDetailAsync(string certificateCode)
+    {
+        var cert = await _repo.GetIssuedCertificateByUuidAsync(certificateCode);
+        if (cert == null) return null;
+
+        var dto = new CertificateDetailDto
+        {
+            CompetitionName = cert.Competition.Title,
+            IssuedToName = cert.IssuedToName,
+            IssuedAt = cert.IssuedAt,
+            CertificateImageUrl = cert.FileUrl,
+            CertificateDescription = cert.CertificateTemplate.Description,
+            IsTeam = cert.TeamId.HasValue,
+            CertificateCode = cert.CertificateCode
+        };
+
+        if (cert.TeamId.HasValue)
+        {
+            var teamMembers = await _teamRepo.GetTeamMembersByTeamIdAsync(cert.TeamId.Value);
+            dto.TeamDescription = cert.Team?.TeamDescription;
+            dto.TeamMembers = teamMembers.Select(tm => new CertificateTeamMemberDto
+            {
+                FullName = tm.User.FullName,
+                Role = tm.IsLeader ? "Leader" : "Member"
+            }).ToList();
+        }
+
+        return dto;
     }
 
     private void RenderFields(SixLabors.ImageSharp.Image image, IEnumerable<CertTemplateField> fields, Dictionary<string, string> data, string? verifyUrl = null)

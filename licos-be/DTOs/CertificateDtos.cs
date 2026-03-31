@@ -39,3 +39,31 @@ public class IssuedCertificateDto
     public DateTime IssuedAt { get; set; }
     public string? FileUrl { get; set; }
 }
+
+public class CertificateCardDto
+{
+    public string CompetitionName { get; set; } = null!;
+    public string CertificateType { get; set; } = null!; // Rank 1, Participant, etc.
+    public DateTime IssuedAt { get; set; }
+    public string? ThumbnailUrl { get; set; }
+    public string CertificateCode { get; set; } = null!;
+}
+
+public class CertificateDetailDto
+{
+    public string CompetitionName { get; set; } = null!;
+    public string IssuedToName { get; set; } = null!;
+    public DateTime IssuedAt { get; set; }
+    public string? CertificateImageUrl { get; set; }
+    public string? CertificateDescription { get; set; }
+    public bool IsTeam { get; set; }
+    public string? TeamDescription { get; set; }
+    public List<CertificateTeamMemberDto> TeamMembers { get; set; } = new();
+    public string CertificateCode { get; set; } = null!;
+}
+
+public class CertificateTeamMemberDto
+{
+    public string FullName { get; set; } = null!;
+    public string? Role { get; set; }
+}

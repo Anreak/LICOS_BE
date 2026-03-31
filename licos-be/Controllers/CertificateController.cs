@@ -210,9 +210,27 @@ public class CertificateController : ControllerBase
     [HttpGet("user/{userId}")]
     public async Task<IActionResult> GetUserCertificates(Guid userId)
     {
-        // One can add authorization check here to ensure user can only view their own certs
         var certificates = await _certificateService.GetIssuedCertificatesByUserIdAsync(userId);
         return Ok(certificates);
+    }
+
+    [HttpGet("my")]
+    [Authorize]
+    public async Task<IActionResult> GetMyCertificates()
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var certificates = await _certificateService.GetMyCertificatesAsync(userId.Value);
+        return Ok(certificates);
+    }
+
+    [HttpGet("detail/{code}")]
+    public async Task<IActionResult> GetCertificateDetail(string code)
+    {
+        var detail = await _certificateService.GetCertificateDetailAsync(code);
+        if (detail == null) return NotFound(new { message = "Certificate not found." });
+        return Ok(detail);
     }
 
     // ───────── Helpers ─────────

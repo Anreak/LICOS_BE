@@ -147,6 +147,14 @@ public class TeamRepository : ITeamRepository
             .ToListAsync();
     }
 
+    public async Task<IEnumerable<TeamMember>> GetTeamMembersByTeamIdAsync(Guid teamId)
+    {
+        return await _context.TeamMembers
+            .Include(tm => tm.User)
+            .Where(tm => tm.TeamId == teamId)
+            .ToListAsync();
+    }
+
     public void MarkTeamRowVersionAsModified(Team team)
     {
         _context.Entry(team).Property("RowVersion").IsModified = true;

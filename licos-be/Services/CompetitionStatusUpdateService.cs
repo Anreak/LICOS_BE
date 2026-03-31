@@ -1,5 +1,6 @@
 using System.Text.Json;
 using licos_be.Hubs;
+using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
 using Microsoft.AspNetCore.SignalR;
@@ -10,6 +11,9 @@ namespace licos_be.Services;
 public sealed class CompetitionStatusUpdateService(
     LicosDbContext dbContext,
     IHubContext<NotificationHub> hubContext,
+    IPrizeService prizeService,
+    ICertificateService certificateService,
+    INotificationService notificationService,
     ILogger<CompetitionStatusUpdateService> logger) : ICompetitionStatusUpdateService
 {
     private const string StatusRegistrationOpen = "REGISTRATION_OPEN";
@@ -22,6 +26,9 @@ public sealed class CompetitionStatusUpdateService(
 
     private readonly LicosDbContext _dbContext = dbContext;
     private readonly IHubContext<NotificationHub> _hubContext = hubContext;
+    private readonly IPrizeService _prizeService = prizeService;
+    private readonly ICertificateService _certificateService = certificateService;
+    private readonly INotificationService _notificationService = notificationService;
     private readonly ILogger<CompetitionStatusUpdateService> _logger = logger;
 
     private static readonly string[] AutoManagedStatuses =
@@ -156,6 +163,30 @@ public sealed class CompetitionStatusUpdateService(
                     "Failed to push SignalR competition status update event. CompetitionId={CompetitionId}, NewStatus={NewStatus}",
                     transitionEvent.CompetitionId,
                     transitionEvent.NewStatusCode);
+            }
+
+            // --- AWARDING AUTOMATION (UC-Awarding) ---
+            if (transitionEvent.NewStatusCode == StatusAwarding)
+            {
+                try
+                {
+                    _logger.LogInformation("Starting Awarding Workflow for Competition {CompetitionId}", transitionEvent.CompetitionId);
+                    
+                    // 1. Award Prizes
+                    await _prizeService.AwardPrizesAsync(transitionEvent.CompetitionId);
+
+                    // 2. Generate Certificates
+                    await _certificateService.GenerateBatchAsync(transitionEvent.CompetitionId);
+
+                    // 3. Notify Winners
+                    await _notificationService.NotifyWinnersAsync(transitionEvent.CompetitionId);
+
+                    _logger.LogInformation("Successfully completed Awarding Workflow for Competition {CompetitionId}", transitionEvent.CompetitionId);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to complete Awarding Workflow for competition {CompetitionId}", transitionEvent.CompetitionId);
+                }
             }
         }
 
