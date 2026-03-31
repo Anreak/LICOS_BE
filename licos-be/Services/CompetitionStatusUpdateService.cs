@@ -178,8 +178,6 @@ public sealed class CompetitionStatusUpdateService(
                     // 2. Generate Certificates
                     await _certificateService.GenerateBatchAsync(transitionEvent.CompetitionId);
 
-                    // 3. Notify Winners
-                    await _notificationService.NotifyWinnersAsync(transitionEvent.CompetitionId);
 
                     _logger.LogInformation("Successfully completed Awarding Workflow for Competition {CompetitionId}", transitionEvent.CompetitionId);
                 }

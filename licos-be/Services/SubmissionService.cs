@@ -44,14 +44,49 @@ public class SubmissionService : ISubmissionService
                 && p.RegistrationStatusCode == "APPROVED")
             ?? throw new InvalidOperationException("You are not an approved participant in this competition.");
 
-        // 3) Check if user already has a submission for this competition
-        var existingSubmission = await _db.Submissions
-            .FirstOrDefaultAsync(s =>
-                s.CompetitionId == dto.CompetitionId
-                && s.CreatedByUserId == userId);
+        var isTeamCompetition = string.Equals(competition.ParticipationModeCode, "TEAM", StringComparison.OrdinalIgnoreCase);
+        Guid? teamId = null;
+        string ownerTypeCode = "INDIVIDUAL";
 
-        if (existingSubmission != null)
-            throw new InvalidOperationException("You already have a submission for this competition. Use the update endpoint to submit a new version.");
+        if (isTeamCompetition)
+        {
+            // Find user's team in this competition
+            var teamMember = await _db.TeamMembers
+                .Include(tm => tm.Team)
+                .FirstOrDefaultAsync(tm =>
+                    tm.Team.CompetitionId == dto.CompetitionId
+                    && tm.UserId == userId
+                    && tm.State);
+
+            if (teamMember == null)
+                throw new InvalidOperationException("You are not a member of any team in this competition.");
+
+            if (!teamMember.IsLeader)
+                throw new UnauthorizedAccessException("Only the team leader can submit for the team.");
+
+            teamId = teamMember.TeamId;
+            ownerTypeCode = "TEAM";
+
+            // Check if team already has a submission
+            var existingTeamSubmission = await _db.Submissions
+                .FirstOrDefaultAsync(s =>
+                    s.CompetitionId == dto.CompetitionId
+                    && s.TeamId == teamId);
+
+            if (existingTeamSubmission != null)
+                throw new InvalidOperationException("Your team already has a submission for this competition. Use the update endpoint to submit a new version.");
+        }
+        else
+        {
+            // Individual: check if user already has a submission
+            var existingSubmission = await _db.Submissions
+                .FirstOrDefaultAsync(s =>
+                    s.CompetitionId == dto.CompetitionId
+                    && s.CreatedByUserId == userId);
+
+            if (existingSubmission != null)
+                throw new InvalidOperationException("You already have a submission for this competition. Use the update endpoint to submit a new version.");
+        }
 
         // 4) Create submission
         var submissionId = Guid.NewGuid();
@@ -60,7 +95,8 @@ public class SubmissionService : ISubmissionService
             SubmissionId = submissionId,
             CompetitionId = dto.CompetitionId,
             ParticipantId = participant.ParticipantId,
-            OwnerTypeCode = "INDIVIDUAL",
+            TeamId = teamId,
+            OwnerTypeCode = ownerTypeCode,
             Title = dto.Title,
             StatusCode = "SUBMITTED",
             LastVersionNumber = 1,
@@ -105,8 +141,26 @@ public class SubmissionService : ISubmissionService
             ?? throw new InvalidOperationException("Submission not found.");
 
         // 2) Verify ownership
-        if (submission.CreatedByUserId != userId)
-            throw new UnauthorizedAccessException("You do not own this submission.");
+        if (string.Equals(submission.OwnerTypeCode, "TEAM", StringComparison.OrdinalIgnoreCase))
+        {
+            // For team submissions, only the team leader can update
+            if (!submission.TeamId.HasValue)
+                throw new InvalidOperationException("Team submission is missing team reference.");
+
+            var isLeader = await _db.TeamMembers
+                .AnyAsync(tm => tm.TeamId == submission.TeamId.Value
+                    && tm.UserId == userId
+                    && tm.IsLeader
+                    && tm.State);
+
+            if (!isLeader)
+                throw new UnauthorizedAccessException("Only the team leader can update the team submission.");
+        }
+        else
+        {
+            if (submission.CreatedByUserId != userId)
+                throw new UnauthorizedAccessException("You do not own this submission.");
+        }
 
         // 3) Check deadline
         var now = DateTime.UtcNow;
@@ -149,12 +203,46 @@ public class SubmissionService : ISubmissionService
     // ───────── Get My Submission ─────────
     public async Task<SubmissionResponseDto?> GetMySubmissionAsync(Guid userId, Guid competitionId)
     {
-        var submission = await _db.Submissions
-            .Include(s => s.Competition)
-            .Include(s => s.SubmissionVersions)
-            .FirstOrDefaultAsync(s =>
-                s.CompetitionId == competitionId
-                && s.CreatedByUserId == userId);
+        // Check if this is a team competition
+        var competition = await _db.Competitions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.CompetitionId == competitionId);
+
+        if (competition == null) return null;
+
+        Submission? submission;
+
+        if (string.Equals(competition.ParticipationModeCode, "TEAM", StringComparison.OrdinalIgnoreCase))
+        {
+            // Find user's team in this competition
+            var teamMember = await _db.TeamMembers
+                .AsNoTracking()
+                .Include(tm => tm.Team)
+                .FirstOrDefaultAsync(tm =>
+                    tm.Team.CompetitionId == competitionId
+                    && tm.UserId == userId
+                    && tm.State);
+
+            if (teamMember == null) return null;
+
+            // Find the team's submission
+            submission = await _db.Submissions
+                .Include(s => s.Competition)
+                .Include(s => s.SubmissionVersions)
+                .FirstOrDefaultAsync(s =>
+                    s.CompetitionId == competitionId
+                    && s.TeamId == teamMember.TeamId);
+        }
+        else
+        {
+            // Individual: find user's own submission
+            submission = await _db.Submissions
+                .Include(s => s.Competition)
+                .Include(s => s.SubmissionVersions)
+                .FirstOrDefaultAsync(s =>
+                    s.CompetitionId == competitionId
+                    && s.CreatedByUserId == userId);
+        }
 
         if (submission == null) return null;
 
@@ -451,6 +539,42 @@ public class SubmissionService : ISubmissionService
             ProcessedAt = nowUtc,
             VotingOpenAt = competition.VotingOpenAt,
             VotingCloseAt = competition.VotingCloseAt
+        };
+    }
+
+    // ───────── Get User Team Role ─────────
+    public async Task<TeamRoleDto> GetUserTeamRoleAsync(Guid userId, Guid competitionId)
+    {
+        var competition = await _db.Competitions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.CompetitionId == competitionId)
+            ?? throw new InvalidOperationException("Competition not found.");
+
+        if (!string.Equals(competition.ParticipationModeCode, "TEAM", StringComparison.OrdinalIgnoreCase))
+        {
+            return new TeamRoleDto
+            {
+                IsTeamCompetition = false,
+                IsInTeam = false,
+                IsLeader = false,
+                TeamId = null
+            };
+        }
+
+        var teamMember = await _db.TeamMembers
+            .AsNoTracking()
+            .Include(tm => tm.Team)
+            .FirstOrDefaultAsync(tm =>
+                tm.Team.CompetitionId == competitionId
+                && tm.UserId == userId
+                && tm.State);
+
+        return new TeamRoleDto
+        {
+            IsTeamCompetition = true,
+            IsInTeam = teamMember != null,
+            IsLeader = teamMember?.IsLeader ?? false,
+            TeamId = teamMember?.TeamId
         };
     }
 

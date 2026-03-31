@@ -10,4 +10,5 @@ public interface ISubmissionService
     Task<List<SubmissionVersionResponseDto>> GetSubmissionVersionsAsync(Guid userId, Guid submissionId);
     Task<CompetitionVotingListResponseDto> GetVotingSubmissionsAsync(Guid userId, Guid competitionId);
     Task<VoteSubmissionResponseDto> VoteSubmissionAsync(Guid userId, Guid submissionId, VoteSubmissionRequestDto dto);
+    Task<TeamRoleDto> GetUserTeamRoleAsync(Guid userId, Guid competitionId);
 }

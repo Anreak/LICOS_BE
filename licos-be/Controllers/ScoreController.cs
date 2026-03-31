@@ -15,6 +15,7 @@ namespace licos_be.Controllers
     {
         private readonly IScoreService _scoreService;
         private const string RoleOrganizer = "ORGANIZER";
+        private const string RoleMember = "MEMBER";
 
         public ScoreController(IScoreService scoreService)
         {
@@ -47,6 +48,31 @@ namespace licos_be.Controllers
             {
                 message = result
             });
+        }
+
+        [HttpGet("my-competitions")]
+        [Authorize(Roles = RoleMember)]
+        public async Task<IActionResult> GetMyCompetitions()
+        {
+            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+            var result = await _scoreService.GetMyCompetitions(userId);
+
+            return Ok(result);
+        }
+
+        [HttpGet("my-competitions/{competitionId}")]
+        [Authorize(Roles = "MEMBER")]
+        public async Task<IActionResult> GetMyCompetitionScore(Guid competitionId)
+        {
+            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+            var result = await _scoreService.GetMyCompetitionScore(competitionId, userId);
+
+            if (result == null)
+                return NotFound("You have no submission in this competition");
+
+            return Ok(result);
         }
     }
 }

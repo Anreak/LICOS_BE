@@ -1,0 +1,10 @@
+﻿namespace licos_be.DTOs.Chat
+{
+    public class MessageResponseDto
+    {
+        public Guid MessageId { get; set; }
+        public Guid SenderUserId { get; set; }
+        public string? Body { get; set; }
+        public DateTime SentAt { get; set; }
+    }
+}

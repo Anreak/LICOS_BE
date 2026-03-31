@@ -19,6 +19,8 @@ namespace licos_be.Interfaces.IRepositories
         Task<List<JudgeScoreItem>> GetScoreItems(Guid sheetId);
         Task<ScoreSubmissionDetailDto?> GetScoreSubmissionDetail(Guid submissionId);
         Task<IDbContextTransaction> BeginTransactionAsync();
+        Task<List<Competition>> GetMyCompetitions(Guid userId);
+        Task<MyCompetitionScoreDto?> GetMyCompetitionScore(Guid competitionId, Guid userId);
 
     }
 }
