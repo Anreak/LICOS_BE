@@ -245,6 +245,7 @@ namespace licos_be.Data
             new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = organizerUser, RoleId = OrganizerRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
             new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = memberUser1, RoleId = MemberRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
             new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = memberUser2, RoleId = MemberRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
+            new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = multiRoleUser, RoleId = AdminRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
             new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = multiRoleUser, RoleId = MentorRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
             new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = multiRoleUser, RoleId = OrganizerRoleId, GrantedAt = DateTime.UtcNow, IsActive = true },
             new UserSystemRole { UserSystemRoleId = Guid.NewGuid(), UserId = multiRoleUser, RoleId = MemberRoleId, GrantedAt = DateTime.UtcNow, IsActive = true }
