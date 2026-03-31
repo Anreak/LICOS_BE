@@ -1,4 +1,4 @@
-﻿using licos_be.BackgroundJobs;
+using licos_be.BackgroundJobs;
 using licos_be.Configuration;
 using licos_be.Hubs;
 using licos_be.Interfaces.IRepositories;
@@ -160,6 +160,7 @@ builder.Services.AddScoped<ICertificateService, CertificateService>();
 builder.Services.AddHostedService<CompetitionStatusUpdateWorker>();
 
 builder.Services.AddScoped<IPublicPostService, PublicPostService>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
 
 
 var app = builder.Build();
@@ -195,6 +196,7 @@ app.UseCors();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<licos_be.Middleware.LastSeenMiddleware>();
 
 // SignalR 
 app.MapHub<NotificationHub>("/notificationHub");

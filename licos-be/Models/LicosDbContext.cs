@@ -21,6 +21,8 @@ public partial class LicosDbContext : DbContext
 
     public virtual DbSet<AuditLog> AuditLogs { get; set; }
 
+    public virtual DbSet<UserAccessAudit> UserAccessAudits { get; set; }
+
     public virtual DbSet<CertificateTemplate> CertificateTemplates { get; set; }
 
     public virtual DbSet<Competition> Competitions { get; set; }
@@ -1207,6 +1209,29 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.StoredFinalScore).HasColumnType("decimal(9, 2)");
             entity.Property(e => e.StoredLikeNormalizedScore).HasColumnType("decimal(9, 2)");
             entity.Property(e => e.StoredOrganizerNormalizedScore).HasColumnType("decimal(9, 2)");
+        });
+
+        modelBuilder.Entity<UserAccessAudit>(entity =>
+        {
+            entity.ToTable("UserAccessAudits", "auth");
+
+            entity.Property(e => e.UserAccessAuditId).HasDefaultValueSql("(newsequentialid())");
+            entity.Property(e => e.Action)
+                .HasMaxLength(20)
+                .IsUnicode(false);
+            entity.Property(e => e.ActionAt)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(sysutcdatetime())");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserAccessAuditUsers)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserAccessAudits_User");
+
+            entity.HasOne(d => d.ActionByUser).WithMany(p => p.UserAccessAuditActionByUsers)
+                .HasForeignKey(d => d.ActionByUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserAccessAudits_ActionByUser");
         });
 
         OnModelCreatingPartial(modelBuilder);

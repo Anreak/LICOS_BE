@@ -72,10 +72,18 @@ public class AuthService : IAuthService
             throw new UnauthorizedAccessException("Access request submitted. Waiting for admin approval.");
         }
 
-        // 3) Exists but not ACTIVE/PROHIBITED => block
-        var allowedStatuses = new[] { "ACTIVE", "PROHIBITED" };
-        if (!allowedStatuses.Contains(user.Status, StringComparer.OrdinalIgnoreCase))
-            throw new UnauthorizedAccessException($"Your access status is '{user.Status}'. Waiting for admin approval.");
+        // 3) Exists but not ACTIVE => block
+        if (!string.Equals(user.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            var msg = user.Status switch
+            {
+                "PROHIBITED" => "Your account has been prohibited. Please contact the administrator.",
+                "REJECTED"   => "Your access request has been rejected.",
+                "PENDING"    => "Your access request is pending. Waiting for admin approval.",
+                _            => $"Your access status is '{user.Status}'. You are not allowed to login."
+            };
+            throw new UnauthorizedAccessException(msg);
+        }
 
         // 4) ACTIVE => bind/check GoogleSub
         if (string.IsNullOrWhiteSpace(user.GoogleSub))
@@ -88,10 +96,13 @@ public class AuthService : IAuthService
         }
 
         // 5) Sync profile
-        if (!string.IsNullOrWhiteSpace(g.Name))
-            user.FullName = g.Name!;
-        else if (string.IsNullOrWhiteSpace(user.FullName))
-            user.FullName = user.Email;
+        if (string.IsNullOrWhiteSpace(user.FullName))
+        {
+            if (!string.IsNullOrWhiteSpace(g.Name))
+                user.FullName = g.Name!;
+            else
+                user.FullName = user.Email;
+        }
 
         user.AvatarUrl = g.Picture;
         user.Email = emailNorm;
@@ -162,16 +173,19 @@ public class AuthService : IAuthService
     {
         var hash = HashToken(refreshToken);
 
-        var session = await _db.Sessions
-            .FirstOrDefaultAsync(s =>
-                s.UserId == userId
-                && s.RefreshTokenHash == hash
-                && s.RevokedAt == null);
+        // Fetch all active sessions for this user (logs them out of all devices/ghost sessions)
+        var sessions = await _db.Sessions
+            .Where(s => s.UserId == userId && s.RevokedAt == null)
+            .ToListAsync();
 
-        if (session != null)
+        if (sessions.Any())
         {
-            session.RevokedAt = DateTime.UtcNow;
-            session.RevokeReason = "USER_LOGOUT";
+            var now = DateTime.UtcNow;
+            foreach (var session in sessions)
+            {
+                session.RevokedAt = now;
+                session.RevokeReason = session.RefreshTokenHash == hash ? "USER_LOGOUT" : "USER_LOGGED_OUT_ALL";
+            }
             await _db.SaveChangesAsync();
         }
     }

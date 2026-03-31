@@ -29,6 +29,23 @@ namespace licos_be.Controllers;
         return Ok(result);
     }
 
+    [HttpGet("team-role")]
+    public async Task<IActionResult> GetTeamRole([FromQuery] Guid competitionId)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+
+        try
+        {
+            var result = await _submissionService.GetUserTeamRoleAsync(userId.Value, competitionId);
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpGet("{submissionId}")]
     public async Task<IActionResult> GetSubmissionDetail(Guid submissionId)
     {
