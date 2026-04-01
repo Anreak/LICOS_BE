@@ -40,5 +40,7 @@ namespace licos_be.Interfaces.IServices
 
         //UC-48
         Task NotifyScoreChangedAsync(Submission submission, decimal previousTotalScore, decimal newTotalScore);
+
+        Task NotifyTeamInviteAsync(Guid userId, string userName, string teamName, string competitionName);
     }
 }

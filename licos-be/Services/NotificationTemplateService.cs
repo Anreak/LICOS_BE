@@ -9,7 +9,9 @@ namespace licos_be.Services
             string type,
             Dictionary<string, string> data)
         {
-            switch (type)
+            var baseType = MapType(type);
+
+            switch (baseType)
             {
                 case NotificationTypes.CompetitionReminder:
                     return (
@@ -38,7 +40,7 @@ namespace licos_be.Services
 
                 case NotificationTypes.SubmissionDeadlineReminder:
                     return (
-                        $"Submission Deadline Reminder",
+                        "Submission Deadline Reminder",
                         $"Dear {data["UserName"]},<br/>" +
                         $"Your submission for <b>{data["CompetitionName"]}</b> closes at <b>{data["Deadline"]}</b>."
                     );
@@ -57,6 +59,7 @@ namespace licos_be.Services
                         $"<b>Updated By:</b> {updatedBy}<br/>" +
                         $"<b>Updated At:</b> {updatedAt}<br/>"
                     );
+
                 case NotificationTypes.AccessApproved:
                     return (
                         "Access Approved",
@@ -64,9 +67,51 @@ namespace licos_be.Services
                         $"Your access request has been <b>approved</b>.<br/>" +
                         $"You can now log in."
                     );
+
                 default:
                     return ("Notification", "You have a new notification.");
             }
+        }
+
+        // 🔥 FIX CHUẨN: hỗ trợ cả SHORT + FULL
+        private string MapType(string type)
+        {
+            if (string.IsNullOrEmpty(type))
+                return type;
+
+            // SHORT TYPE
+            if (type.StartsWith("CR:"))
+                return NotificationTypes.CompetitionReminder;
+
+            if (type.StartsWith("RS:"))
+                return NotificationTypes.CompetitionResult;
+
+            if (type.StartsWith("CC:"))
+                return NotificationTypes.CompetitionCancelled;
+
+            // FULL TYPE (phòng trường hợp dùng trực tiếp constant)
+            if (type.StartsWith(NotificationTypes.CompetitionReminder))
+                return NotificationTypes.CompetitionReminder;
+
+            if (type.StartsWith(NotificationTypes.CompetitionResult))
+                return NotificationTypes.CompetitionResult;
+
+            if (type.StartsWith(NotificationTypes.CompetitionCancelled))
+                return NotificationTypes.CompetitionCancelled;
+
+            if (type.StartsWith(NotificationTypes.PendingAccessRequest))
+                return NotificationTypes.PendingAccessRequest;
+
+            if (type.StartsWith(NotificationTypes.SubmissionDeadlineReminder))
+                return NotificationTypes.SubmissionDeadlineReminder;
+
+            if (type.StartsWith(NotificationTypes.ScoreChanged))
+                return NotificationTypes.ScoreChanged;
+
+            if (type.StartsWith(NotificationTypes.AccessApproved))
+                return NotificationTypes.AccessApproved;
+
+            return type;
         }
     }
 }

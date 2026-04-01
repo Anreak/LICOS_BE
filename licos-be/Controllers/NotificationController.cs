@@ -22,7 +22,7 @@ namespace licos_be.Controllers
         // UC-12 View Notification History
         // GET: api/notification/GetMyNotifications
         [HttpGet("GetMyNotifications")]
-        public async Task<IActionResult> GetMyNotifications(int page = 1, int pageSize = 10)
+        public async Task<IActionResult> GetMyNotifications(int page = 1, int pageSize = 5)
         {
             try
             {

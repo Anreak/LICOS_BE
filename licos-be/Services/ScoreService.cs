@@ -140,7 +140,7 @@ namespace licos_be.Services
                 await _submissionRepository.UpdateSubmissionStatus(
                  submissionId,
                  SubmissionStatus.Graded.ToString()
-             );
+                );
 
                 await transaction.CommitAsync();
                 return "Score saved successfully.";
@@ -173,6 +173,7 @@ namespace licos_be.Services
             };
         }
 
+        //UC-53:
         public async Task<List<MyCompetitionDto>> GetMyCompetitions(Guid userId)
         {
             var competitions = await _scoreRepository.GetMyCompetitions(userId);
@@ -183,13 +184,102 @@ namespace licos_be.Services
                 CompetitionCode = c.CompetitionCode,
                 Title = c.Title,
                 StatusCode = c.StatusCode,
-                ParticipationModeCode = c.ParticipationModeCode
+                ParticipationModeCode = c.ParticipationModeCode,
+                OpenAt = c.RegistrationOpenAt,
+                CloseAt = c.ClosedAt
             }).ToList();
         }
 
         public async Task<MyCompetitionScoreDto?> GetMyCompetitionScore(Guid competitionId, Guid userId)
         {
             return await _scoreRepository.GetMyCompetitionScore(competitionId, userId);
+        }
+
+        public async Task<string> UpdateScoreAsync(Guid submissionId, Guid judgeId, ScoreRequestDto request)
+        {
+            if (request.Scores == null || !request.Scores.Any())
+                throw new Exception("Danh sách điểm không được để trống");
+
+            var submission = await _submissionRepository.GetById(submissionId);
+            if (submission == null)
+                throw new Exception("Bài nộp không tồn tại");
+
+            var latestVersion = submission.SubmissionVersions
+                .OrderByDescending(v => v.VersionNumber)
+                .FirstOrDefault();
+
+            if (latestVersion == null)
+                throw new Exception("Submission chưa có version");
+
+            var criteria = await _scoreRepository.GetCriteriaByCompetition(submission.CompetitionId);
+
+            using var transaction = await _scoreRepository.BeginTransactionAsync();
+
+            try
+            {
+                decimal rawTotal = 0;
+                decimal normalizedTotal = 0;
+
+                var sheet = new JudgeScoreSheet
+                {
+                    JudgeScoreSheetId = Guid.NewGuid(),
+                    CompetitionId = submission.CompetitionId,
+                    SubmissionId = submissionId,
+                    ScoredVersionId = latestVersion.SubmissionVersionId,
+                    JudgeUserId = judgeId,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow,
+                    IsFinalized = true
+                };
+
+                await _scoreRepository.SaveScoreSheet(sheet);
+
+                var items = new List<JudgeScoreItem>();
+
+                foreach (var s in request.Scores)
+                {
+                    var criterion = criteria.FirstOrDefault(c => c.CriterionId == s.CriterionId);
+                    if (criterion == null)
+                        throw new Exception($"Tiêu chí {s.CriterionId} không tồn tại");
+
+                    if (s.RawScore < 0 || s.RawScore > criterion.MaxScore)
+                        throw new Exception($"{criterion.CriterionName} không hợp lệ");
+
+                    rawTotal += s.RawScore;
+                    normalizedTotal += (s.RawScore / criterion.MaxScore) * criterion.WeightPct;
+
+                    items.Add(new JudgeScoreItem
+                    {
+                        JudgeScoreItemId = Guid.NewGuid(),
+                        JudgeScoreSheetId = sheet.JudgeScoreSheetId,
+                        CriterionId = s.CriterionId,
+                        RawScore = s.RawScore,
+                        Comment = s.Comment,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+
+                sheet.RawTotalScore = rawTotal;
+                sheet.NormalizedScore = normalizedTotal;
+                sheet.FinalizedAt = DateTime.UtcNow;
+
+                await _scoreRepository.SaveScoreItems(items);
+                await _scoreRepository.UpdateScoreSheet(sheet);
+
+                await _submissionRepository.UpdateSubmissionStatus(
+                 submissionId,
+                 SubmissionStatus.Graded.ToString()
+                );
+
+                await transaction.CommitAsync();
+
+                return "Score updated successfully";
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
     }
 }
