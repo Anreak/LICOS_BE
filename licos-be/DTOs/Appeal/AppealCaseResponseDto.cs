@@ -12,6 +12,7 @@ public class AppealCaseResponseDto
     public string? TargetScoreComponent { get; set; }
 
     public decimal? OfficialScoreValue { get; set; }
+    public int? RankNumber { get; set; }
 
     public Guid ConversationId { get; set; }
 
@@ -21,6 +22,7 @@ public class AppealCaseResponseDto
     public DateTime? ResolvedAt { get; set; }
     public DateTime? ClosedAt { get; set; }
     public DateTime CreatedAt { get; set; }
+    public DateTime? AppealCloseAt { get; set; }
 
     public List<AppealEventResponseDto> Events { get; set; } = new();
 }

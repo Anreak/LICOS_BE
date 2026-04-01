@@ -1,8 +1,10 @@
-﻿namespace licos_be.DTOs.Score
+namespace licos_be.DTOs.Score
 {
     public class MyCompetitionScoreDto
     {
         public Guid SubmissionId { get; set; }
+        public string? Title { get; set; }
+        public DateTime? AppealCloseAt { get; set; }
 
         public decimal OrganizerRawScore { get; set; }
         public decimal OrganizerNormalizedScore { get; set; }

@@ -7,4 +7,5 @@ public class AppealEventResponseDto
     public DateTime EventAt { get; set; }
     public string? EventNote { get; set; }
     public string? EventByUserName { get; set; }
+    public string? NewValue { get; set; }
 }

@@ -1,4 +1,4 @@
-﻿using licos_be.DTOs.Score;
+using licos_be.DTOs.Score;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
@@ -107,7 +107,9 @@ namespace licos_be.Repositories
                             s.CreatedByUserId == userId)
                 .Select(s => new
                 {
-                    s.SubmissionId
+                    s.SubmissionId,
+                    s.Competition.Title,
+                    s.Competition.AppealCloseAt
                 })
                 .FirstOrDefaultAsync();
 
@@ -142,6 +144,8 @@ namespace licos_be.Repositories
             return new MyCompetitionScoreDto
             {
                 SubmissionId = submission.SubmissionId,
+                Title = submission.Title,
+                AppealCloseAt = submission.AppealCloseAt,
 
                 OrganizerRawScore = official?.OrganizerRawScore ?? 0,
                 OrganizerNormalizedScore = official?.OrganizerNormalizedScore ?? 0,

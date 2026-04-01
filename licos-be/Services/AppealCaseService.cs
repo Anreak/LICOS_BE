@@ -85,7 +85,7 @@ public class AppealCaseService : IAppealCaseService
             RequesterUserId = userId,
             DirectConversationId = conversationId,
             OfficialScoreId = officialScore?.OfficialScoreId,
-            StatusCode = "OPEN",
+            StatusCode = "PROCESSING",
             SubmittedAt = now,
             DueAt = competition.AppealCloseAt,
             AssignedOrganizerUserId = competition.CreatedByUserId,
@@ -110,7 +110,7 @@ public class AppealCaseService : IAppealCaseService
 
         await _db.SaveChangesAsync();
 
-        return MapToResponse(appealCase, officialScore?.FinalScore, new List<AppealEvent>
+        return MapToResponse(appealCase, officialScore?.FinalScore, officialScore?.RankNumber, new List<AppealEvent>
         {
             new()
             {
@@ -136,7 +136,7 @@ public class AppealCaseService : IAppealCaseService
             .ToListAsync();
 
         return appeals.Select(a =>
-            MapToResponse(a, a.OfficialScore?.FinalScore, a.AppealEvents.ToList())
+            MapToResponse(a, a.OfficialScore?.FinalScore, a.OfficialScore?.RankNumber, a.AppealEvents.ToList())
         ).ToList();
     }
 
@@ -155,7 +155,7 @@ public class AppealCaseService : IAppealCaseService
         if (appeal.RequesterUserId != userId)
             throw new UnauthorizedAccessException("You do not have permission to view this appeal.");
 
-        return MapToResponse(appeal, appeal.OfficialScore?.FinalScore, appeal.AppealEvents.ToList());
+        return MapToResponse(appeal, appeal.OfficialScore?.FinalScore, appeal.OfficialScore?.RankNumber, appeal.AppealEvents.ToList());
     }
 
     // ───────── Organizer: Get All Appeals across all competitions ─────────
@@ -187,7 +187,7 @@ public class AppealCaseService : IAppealCaseService
             .ToDictionaryAsync(c => c.CompetitionId, c => c.Title);
 
         return appeals.Select(a =>
-            MapToResponse(a, a.OfficialScore?.FinalScore, a.AppealEvents.ToList(),
+            MapToResponse(a, a.OfficialScore?.FinalScore, a.OfficialScore?.RankNumber, a.AppealEvents.ToList(),
                 competitionTitles.GetValueOrDefault(a.CompetitionId))
         ).ToList();
     }
@@ -213,7 +213,7 @@ public class AppealCaseService : IAppealCaseService
             .ToListAsync();
 
         return appeals.Select(a =>
-            MapToResponse(a, a.OfficialScore?.FinalScore, a.AppealEvents.ToList(), competition.Title)
+            MapToResponse(a, a.OfficialScore?.FinalScore, a.OfficialScore?.RankNumber, a.AppealEvents.ToList(), competition.Title)
         ).ToList();
     }
 
@@ -233,7 +233,7 @@ public class AppealCaseService : IAppealCaseService
         if (appeal.AssignedOrganizerUserId != organizerUserId)
             throw new UnauthorizedAccessException("Only the assigned organizer can resolve this appeal.");
 
-        if (appeal.StatusCode is "RESOLVED" or "REJECTED" or "CLOSED")
+        if (appeal.StatusCode is "PROCESSED" or "REJECTED" or "CLOSED")
             throw new InvalidOperationException($"Appeal case is already {appeal.StatusCode}.");
 
         var now = DateTime.UtcNow;
@@ -242,7 +242,7 @@ public class AppealCaseService : IAppealCaseService
         var newStatus = dto.ActionTaken?.ToUpperInvariant() switch
         {
             "REJECTED" => "REJECTED",
-            _ => "RESOLVED"
+            _ => "PROCESSED"
         };
 
         appeal.StatusCode = newStatus;
@@ -263,12 +263,12 @@ public class AppealCaseService : IAppealCaseService
 
         await _db.SaveChangesAsync();
 
-        return MapToResponse(appeal, appeal.OfficialScore?.FinalScore, appeal.AppealEvents.ToList());
+        return MapToResponse(appeal, appeal.OfficialScore?.FinalScore, appeal.OfficialScore?.RankNumber, appeal.AppealEvents.ToList());
     }
 
     // ───────── Mappers ─────────
     private static AppealCaseResponseDto MapToResponse(
-        AppealCase appealCase, decimal? officialScoreValue, List<AppealEvent> events,
+        AppealCase appealCase, decimal? officialScoreValue, int? rankNumber, List<AppealEvent> events,
         string? competitionTitle = null)
     {
         return new AppealCaseResponseDto
@@ -281,6 +281,7 @@ public class AppealCaseService : IAppealCaseService
             AppealReason = appealCase.AppealReason,
             ResolutionSummary = appealCase.ResolutionSummary,
             OfficialScoreValue = officialScoreValue,
+            RankNumber = rankNumber,
             ConversationId = appealCase.DirectConversationId,
             RequesterUserName = appealCase.RequesterUser?.FullName,
             SubmittedAt = appealCase.SubmittedAt,
@@ -296,6 +297,7 @@ public class AppealCaseService : IAppealCaseService
                     EventAt = e.EventAt,
                     EventNote = e.EventNote,
                     EventByUserName = e.EventByUser?.FullName,
+                    NewValue = e.NewValue,
                 }).ToList(),
         };
     }
