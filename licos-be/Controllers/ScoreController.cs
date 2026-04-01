@@ -50,6 +50,15 @@ namespace licos_be.Controllers
             });
         }
 
+        //UC-53: View My Competition Score Detail
+        [HttpGet("me")]
+        [Authorize]
+        public IActionResult GetMe()
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            return Ok(new { userId });
+        }
+
         [HttpGet("my-competitions")]
         [Authorize(Roles = RoleMember)]
         public async Task<IActionResult> GetMyCompetitions()

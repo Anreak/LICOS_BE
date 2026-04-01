@@ -10,5 +10,6 @@ namespace licos_be.Interfaces.IServices
         Task<ScorePageDto> GetScorePage(Guid submissionId, Guid judgeId);
         Task<List<MyCompetitionDto>> GetMyCompetitions(Guid userId);
         Task<MyCompetitionScoreDto?> GetMyCompetitionScore(Guid competitionId, Guid userId);
+        Task<string> UpdateScoreAsync(Guid submissionId, Guid judgeId, ScoreRequestDto request);
     }
 }
