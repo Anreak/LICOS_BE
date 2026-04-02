@@ -13,6 +13,9 @@ public class NotificationRepository : INotificationRepository
         _context = context;
     }
 
+    // =========================
+    // QUERY
+    // =========================
     public async Task<List<Notification>> GetUserNotificationsAsync(Guid userId, int page, int pageSize)
     {
         return await _context.Notifications
@@ -30,7 +33,19 @@ public class NotificationRepository : INotificationRepository
             .CountAsync();
     }
 
-
+    //UC-46: Notify Admins for Pending Access Requests
+    public async Task<bool> HasPendingAccessRequestAsync(Guid userId)
+    {
+        return await _context.Notifications
+            .AnyAsync(n =>
+                n.ReceiverId == userId &&
+                n.Type == "ACCESS_REQUEST" &&
+                !n.IsRead
+            );
+    }
+    // =========================
+    // COMMAND
+    // =========================
     public async Task AddNotificationAsync(Notification notification)
     {
         await _context.Notifications.AddAsync(notification);
@@ -43,12 +58,6 @@ public class NotificationRepository : INotificationRepository
         if (noti != null)
             noti.IsRead = true;
     }
-
-    public async Task SaveChangesAsync()
-    {
-        await _context.SaveChangesAsync();
-    }
-
     public async Task MarkAllAsReadAsync(Guid userId)
     {
         var list = await _context.Notifications
@@ -59,14 +68,11 @@ public class NotificationRepository : INotificationRepository
             n.IsRead = true;
     }
 
-    //UC-46: Notify Admins for Pending Access Requests
-    public async Task<bool> HasPendingAccessRequestAsync(Guid userId)
+    // =========================
+    // UNIT OF WORK
+    // =========================
+    public async Task SaveChangesAsync()
     {
-        return await _context.Notifications
-            .AnyAsync(n =>
-                n.ReceiverId == userId &&
-                n.Type == "ACCESS_REQUEST" &&
-                !n.IsRead
-            );
+        await _context.SaveChangesAsync();
     }
 }

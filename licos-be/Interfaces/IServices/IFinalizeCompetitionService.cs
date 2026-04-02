@@ -1,14 +1,24 @@
-﻿using  licos_be.DTOs.Leaderboard;
+﻿using licos_be.DTOs.Finalize;
+using  licos_be.DTOs.Leaderboard;
 namespace licos_be.Interfaces.IServices
 {
     public interface IFinalizeCompetitionService
     {
-        Task<object> GetFinalizePreview(Guid competitionId);
+        // =========================
+        // PREVIEW (Organizer)
+        // =========================
+        Task<FinalizePreviewDto> GetFinalizePreviewAsync(Guid competitionId);
+        Task<List<LeaderboardDto>> GetLeaderboardPreviewAsync(Guid competitionId, string? search);
+
+        // =========================
+        // FINALIZE FLOW
+        // =========================
         Task FinalizeCompetitionAsync(Guid competitionId, Guid finalizedByUserId);
-
-        Task<List<LeaderboardDto>> GetLeaderboardPreview(Guid competitionId, string? search);
-
         Task PublishResultsAsync(Guid competitionId, Guid userId);
+
+        // =========================
+        // PUBLIC (User)
+        // =========================
         Task<List<OfficialLeaderboardDto>> GetPublicLeaderboardAsync(Guid competitionId, string? search);
     }
 }

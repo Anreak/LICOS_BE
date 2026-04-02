@@ -36,12 +36,9 @@ public class NotificationService : INotificationService
         _hub = hub;
     }
 
-    public async Task SendToUser(Guid userId, object notification)
-    {
-        await _hub.Clients
-            .Group($"user_{userId}")
-            .SendAsync("ReceiveNotification", notification);
-    }
+    // =====================================================
+    // QUERY
+    // =====================================================
     public async Task<NotificationListResponse> GetMyNotificationsAsync(Guid userId, int page, int pageSize)
     {
         try
@@ -85,6 +82,9 @@ public class NotificationService : INotificationService
         return await _notificationRepository.GetUnreadCountAsync(userId);
     }
 
+    // =====================================================
+    // COMMAND
+    // =====================================================
     public async Task MarkAsReadAsync(Guid notificationId)
     {
         await _notificationRepository.MarkAsReadAsync(notificationId);
@@ -96,11 +96,11 @@ public class NotificationService : INotificationService
         await _notificationRepository.MarkAllAsReadAsync(userId);
         await _notificationRepository.SaveChangesAsync();
     }
-    public async Task NotifyAsync(
-        Guid receiverId,
-        string type,
-        Dictionary<string, string> data,
-        bool sendEmail = true)
+
+    // =====================================================
+    // CORE NOTIFICATION
+    // =====================================================
+    public async Task NotifyAsync(Guid receiverId, string type, Dictionary<string, string> data, bool sendEmail = true)
     {
         var user = await _userRepository.GetUserByIdAsync(receiverId);
         if (user == null) return;
@@ -173,10 +173,7 @@ public class NotificationService : INotificationService
     //    }
     //}
 
-    public async Task NotifyBulkAsync(
-    List<(Guid userId, Dictionary<string, string> data)> payloads,
-    string type,
-    bool sendEmail = true)
+    public async Task NotifyBulkAsync( List<(Guid userId, Dictionary<string, string> data)> payloads, string type, bool sendEmail = true)
     {
         var userIds = payloads.Select(p => p.userId).Distinct().ToList();
 
@@ -243,6 +240,82 @@ public class NotificationService : INotificationService
         });
 
         await Task.WhenAll(tasks);
+    }
+
+    public async Task SendToUser(Guid userId, object notification)
+    {
+        await _hub.Clients
+            .Group($"user_{userId}")
+            .SendAsync("ReceiveNotification", notification);
+    }
+
+    // =====================================================
+    // DOMAIN 
+    // =====================================================
+
+    //UC-24: Receive Competition Reminder
+    public async Task SendCompetitionRemindersAsync(TimeSpan reminderWindow)
+    {
+        var now = DateTime.UtcNow;
+        var upperLimit = now.Add(reminderWindow);
+
+        var competitions = await _context.Competitions
+            .Where(c => c.RegistrationOpenAt > now && c.RegistrationOpenAt <= upperLimit)
+            .Include(c => c.CompetitionParticipants)
+                .ThenInclude(p => p.User)
+            .ToListAsync();
+
+        foreach (var competition in competitions)
+        {
+            var participants = competition.CompetitionParticipants;
+
+            if (participants == null || !participants.Any())
+                continue;
+
+            var userIds = participants
+                .Select(p => p.UserId)
+                .Distinct()
+                .ToList();
+
+            // TYPE UNIQUE THEO COMPETITION
+            var type = $"CR:{competition.CompetitionId.ToString().Substring(0, 8)}";
+
+            var sentUserIds = await _context.Notifications
+                .Where(n =>
+                    userIds.Contains(n.ReceiverId) &&
+                    n.Type == type)
+                .Select(n => n.ReceiverId)
+                .ToListAsync();
+
+            var sentSet = sentUserIds.ToHashSet();
+
+            var usersToSend = participants
+                .Where(p => !sentSet.Contains(p.UserId))
+                .ToList();
+
+            if (!usersToSend.Any())
+                continue;
+
+            var payloads = usersToSend.Select(p =>
+            {
+                var user = p.User;
+
+                return (
+                    user.UserId,
+                    new Dictionary<string, string>
+                    {
+                        ["UserName"] = user.FullName ?? "User",
+                        ["CompetitionName"] = competition.Title,
+                        ["StartTime"] = competition.RegistrationOpenAt.ToString("yyyy-MM-dd HH:mm UTC"),
+                        ["title"] = "Competition Reminder",
+                        ["message"] = $"Competition {competition.Title} will open at {competition.RegistrationOpenAt:yyyy-MM-dd HH:mm} UTC.",
+                        ["CompetitionId"] = competition.CompetitionId.ToString()
+                    }
+                );
+            }).ToList();
+
+            await NotifyBulkAsync(payloads, type);
+        }
     }
 
     // UC-46: Notify Admins for Pending Access Requests
@@ -361,72 +434,7 @@ public class NotificationService : INotificationService
         }
     }
 
-    //UC-24: Receive Competition Reminder
-    public async Task SendCompetitionRemindersAsync(TimeSpan reminderWindow)
-    {
-        var now = DateTime.UtcNow;
-        var upperLimit = now.Add(reminderWindow);
-
-        var competitions = await _context.Competitions
-            .Where(c => c.RegistrationOpenAt > now && c.RegistrationOpenAt <= upperLimit)
-            .Include(c => c.CompetitionParticipants)
-                .ThenInclude(p => p.User)
-            .ToListAsync();
-
-        foreach (var competition in competitions)
-        {
-            var participants = competition.CompetitionParticipants;
-
-            if (participants == null || !participants.Any())
-                continue;
-
-            var userIds = participants
-                .Select(p => p.UserId)
-                .Distinct()
-                .ToList();
-
-            // TYPE UNIQUE THEO COMPETITION
-            var type = $"CR:{competition.CompetitionId.ToString().Substring(0, 8)}";
-
-            var sentUserIds = await _context.Notifications
-                .Where(n =>
-                    userIds.Contains(n.ReceiverId) &&
-                    n.Type == type)
-                .Select(n => n.ReceiverId)
-                .ToListAsync();
-
-            var sentSet = sentUserIds.ToHashSet();
-
-            var usersToSend = participants
-                .Where(p => !sentSet.Contains(p.UserId))
-                .ToList();
-
-            if (!usersToSend.Any())
-                continue;
-
-            var payloads = usersToSend.Select(p =>
-            {
-                var user = p.User;
-
-                return (
-                    user.UserId,
-                    new Dictionary<string, string>
-                    {
-                        ["UserName"] = user.FullName ?? "User",
-                        ["CompetitionName"] = competition.Title,
-                        ["StartTime"] = competition.RegistrationOpenAt.ToString("yyyy-MM-dd HH:mm UTC"),
-                        ["title"] = "Competition Reminder",
-                        ["message"] = $"Competition {competition.Title} will open at {competition.RegistrationOpenAt:yyyy-MM-dd HH:mm} UTC.",
-                        ["CompetitionId"] = competition.CompetitionId.ToString()
-                    }
-                );
-            }).ToList();
-
-            await NotifyBulkAsync(payloads, type);
-        }
-    }
-
-    //UC-48
+    //UC-48: Notify Affected Participants on Score Change After Publication
     public async Task NotifyScoreChangedAsync(Submission submission, decimal previousTotalScore, decimal newTotalScore)
     {
         if (submission == null) return;

@@ -14,6 +14,9 @@ namespace licos_be.Repositories
             _context = context;
         }
 
+        // =========================
+        // QUERY
+        // =========================
         public async Task<List<OfficialScore>> GetByCompetitionIdAsync(Guid competitionId)
         {
             return await _context.OfficialScores
@@ -22,6 +25,10 @@ namespace licos_be.Repositories
                 .ToListAsync();
         }
 
+
+        // =========================
+        // COMMAND
+        // =========================
         public async Task UpdateRangeAsync(List<OfficialScore> scores)
         {
             _context.OfficialScores.UpdateRange(scores);

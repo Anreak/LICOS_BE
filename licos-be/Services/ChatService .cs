@@ -18,6 +18,9 @@ namespace licos_be.Services
             _hub = hub;
         }
 
+        // =====================================================
+        // QUERY
+        // =====================================================
         // List conversations
         public async Task<List<ConversationDto>> GetConversationsAsync(Guid userId)
         {
@@ -77,6 +80,9 @@ namespace licos_be.Services
                 .ToList();
         }
 
+        // =====================================================
+        // COMMAND
+        // =====================================================
         // Send message
         public async Task<MessageResponseDto> SendMessageAsync(Guid conversationId, Guid senderId, string content)
         {
