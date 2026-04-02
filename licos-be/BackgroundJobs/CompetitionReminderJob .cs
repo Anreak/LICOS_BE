@@ -7,7 +7,7 @@ namespace licos_be.BackgroundJobs
     public class CompetitionReminderJob : BackgroundService
     {
         private readonly IServiceScopeFactory _scopeFactory;
-        private readonly TimeSpan _interval = TimeSpan.FromMinutes(5);
+        private readonly TimeSpan _interval = TimeSpan.FromMinutes(10);
         private readonly TimeSpan _reminderWindow = TimeSpan.FromHours(2);
 
         public CompetitionReminderJob(IServiceScopeFactory scopeFactory)
