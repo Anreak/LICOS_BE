@@ -16,15 +16,20 @@ namespace licos_be.Repositories
             _context = context;
         }
 
+        // =========================
+        // TRANSACTION
+        // =========================
+        public async Task<IDbContextTransaction> BeginTransactionAsync()
+        {
+            return await _context.Database.BeginTransactionAsync();
+        }
+
+        // =========================
+        // SCORE SHEET
+        // =========================
         public async Task SaveScoreSheet(JudgeScoreSheet sheet)
         {
             await _context.JudgeScoreSheets.AddAsync(sheet);
-            await _context.SaveChangesAsync();
-        }
-
-        public async Task SaveScoreItems(List<JudgeScoreItem> items)
-        {
-            await _context.JudgeScoreItems.AddRangeAsync(items);
             await _context.SaveChangesAsync();
         }
 
@@ -34,17 +39,30 @@ namespace licos_be.Repositories
             await _context.SaveChangesAsync();
         }
 
-        public async Task<List<ScoringCriterion>> GetCriteriaByCompetition(Guid competitionId)
-        {
-            return await _context.ScoringCriteria
-                .Where(x => x.CompetitionId == competitionId && x.IsActive)
-                .ToListAsync();
-        }
-
         public async Task<JudgeScoreSheet?> GetScoreSheet(Guid submissionId, Guid judgeId)
         {
             return await _context.JudgeScoreSheets
-                .FirstOrDefaultAsync(x => x.SubmissionId == submissionId && x.JudgeUserId == judgeId);
+                .FirstOrDefaultAsync(x =>
+                    x.SubmissionId == submissionId &&
+                    x.JudgeUserId == judgeId);
+        }
+
+        public async Task<JudgeScoreSheet?> GetJudgeScoreSheet(Guid submissionId, Guid competitionId)
+        {
+            return await _context.JudgeScoreSheets
+                .FirstOrDefaultAsync(x =>
+                    x.SubmissionId == submissionId &&
+                    x.CompetitionId == competitionId &&
+                    x.IsFinalized);
+        }
+
+        // =========================
+        // SCORE ITEMS
+        // =========================
+        public async Task SaveScoreItems(List<JudgeScoreItem> items)
+        {
+            await _context.JudgeScoreItems.AddRangeAsync(items);
+            await _context.SaveChangesAsync();
         }
 
         public async Task<List<JudgeScoreItem>> GetScoreItems(Guid sheetId)
@@ -54,6 +72,29 @@ namespace licos_be.Repositories
                 .ToListAsync();
         }
 
+        public async Task DeleteScoreItems(Guid sheetId)
+        {
+            var items = await _context.JudgeScoreItems
+                .Where(x => x.JudgeScoreSheetId == sheetId)
+                .ToListAsync();
+
+            _context.JudgeScoreItems.RemoveRange(items);
+            await _context.SaveChangesAsync();
+        }
+
+        // =========================
+        // CRITERIA
+        // =========================
+        public async Task<List<ScoringCriterion>> GetCriteriaByCompetition(Guid competitionId)
+        {
+            return await _context.ScoringCriteria
+                .Where(x => x.CompetitionId == competitionId && x.IsActive)
+                .ToListAsync();
+        }
+
+        // =========================
+        // SUBMISSION DETAIL
+        // =========================
         public async Task<ScoreSubmissionDetailDto?> GetScoreSubmissionDetail(Guid submissionId)
         {
             return await _context.Submissions
@@ -86,11 +127,10 @@ namespace licos_be.Repositories
                 })
                 .FirstOrDefaultAsync();
         }
-        public async Task<IDbContextTransaction> BeginTransactionAsync()
-        {
-            return await _context.Database.BeginTransactionAsync();
-        }
 
+        // =========================
+        // USER / COMPETITION
+        // =========================
         public async Task<List<Competition>> GetMyCompetitions(Guid userId)
         {
             return await _context.Competitions
@@ -101,19 +141,16 @@ namespace licos_be.Repositories
 
         public async Task<MyCompetitionScoreDto?> GetMyCompetitionScore(Guid competitionId, Guid userId)
         {
-            // 1. Lấy submission của user
+            // 1. Submission
             var submission = await _context.Submissions
                 .Where(s => s.CompetitionId == competitionId &&
                             s.CreatedByUserId == userId)
-                .Select(s => new
-                {
-                    s.SubmissionId
-                })
+                .Select(s => new { s.SubmissionId })
                 .FirstOrDefaultAsync();
 
             if (submission == null) return null;
 
-            // 2. Lấy official score
+            // 2. Official score
             var official = await _context.OfficialScores
                 .Where(o => o.SubmissionId == submission.SubmissionId)
                 .Select(o => new
@@ -127,7 +164,7 @@ namespace licos_be.Repositories
                 })
                 .FirstOrDefaultAsync();
 
-            // 3. Lấy score từng criteria (average từ judge)
+            // 3. Criteria score (avg from judges)
             var criteriaScores = await _context.JudgeScoreItems
                 .Where(i => i.JudgeScoreSheet.SubmissionId == submission.SubmissionId)
                 .GroupBy(i => new { i.CriterionId, i.Criterion.CriterionName })
@@ -152,15 +189,6 @@ namespace licos_be.Repositories
 
                 CriteriaScores = criteriaScores
             };
-        }
-        public async Task DeleteScoreItems(Guid sheetId)
-        {
-            var items = await _context.JudgeScoreItems
-                .Where(x => x.JudgeScoreSheetId == sheetId)
-                .ToListAsync();
-
-            _context.JudgeScoreItems.RemoveRange(items);
-            await _context.SaveChangesAsync();
         }
     }
 }

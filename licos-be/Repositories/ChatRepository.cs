@@ -13,12 +13,17 @@ namespace licos_be.Repositories
             _context = context;
         }
 
+        // =========================
+        // QUERY
+        // =========================
         public async Task<List<Conversation>> GetUserConversationsAsync(Guid userId)
         {
             return await _context.Conversations
-                .Include(c => c.Messages)
-                    .ThenInclude(m => m.SenderUser)
                 .Include(c => c.ConversationParticipants)
+                .Include(c => c.Messages
+                        .OrderByDescending(m => m.SentAt)
+                        .Take(1))
+                    .ThenInclude(m => m.SenderUser)               
                 .Where(c => c.ConversationParticipants.Any(p => p.UserId == userId))
                 .OrderByDescending(c => c.LastMessageAt)
                 .ToListAsync();
@@ -36,11 +41,18 @@ namespace licos_be.Repositories
         {
             return await _context.Users.FindAsync(userId);
         }
+
+        // =========================
+        // COMMAND
+        // =========================
         public async Task AddMessageAsync(Message message)
         {
             await _context.Messages.AddAsync(message);
         }
 
+        // =========================
+        // UNIT OF WORK
+        // =========================
         public async Task SaveChangesAsync()
         {
             await _context.SaveChangesAsync();
