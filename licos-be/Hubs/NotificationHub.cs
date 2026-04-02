@@ -15,11 +15,13 @@ namespace licos_be.Hubs
 
         public override async Task OnConnectedAsync()
         {
-            var userId = GetUserId();
-
-            await Groups.AddToGroupAsync(
-                Context.ConnectionId,
-                $"{UserGroupPrefix}{userId:D}");
+            var userId = TryGetUserId();
+            if (userId.HasValue)
+            {
+                await Groups.AddToGroupAsync(
+                    Context.ConnectionId,
+                    $"{UserGroupPrefix}{userId.Value:D}");
+            }
 
             await base.OnConnectedAsync();
         }
@@ -48,16 +50,18 @@ namespace licos_be.Hubs
                 GetCompetitionGroupName(parsedCompetitionId));
         }
 
-        private Guid GetUserId()
+        private Guid? TryGetUserId()
         {
             var userIdClaim = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
             if (string.IsNullOrEmpty(userIdClaim))
             {
-                throw new UnauthorizedAccessException();
+                return null;
             }
 
-            return Guid.Parse(userIdClaim);
+            return Guid.TryParse(userIdClaim, out var userId)
+                ? userId
+                : null;
         }
     }
 }
