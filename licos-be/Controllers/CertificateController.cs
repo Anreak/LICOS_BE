@@ -64,10 +64,10 @@ public class CertificateController : ControllerBase
         var fields = dto.Fields.Select(f => new CertTemplateField
         {
             FieldName = f.FieldName,
-            PosX = (int)f.X,
-            PosY = (int)f.Y,
-            Width = (int)f.Width,
-            Height = (int)f.Height,
+            PosX = f.X,
+            PosY = f.Y,
+            Width = f.Width,
+            Height = f.Height,
             Style = f.Style
         });
 
@@ -126,10 +126,10 @@ public class CertificateController : ControllerBase
         var fields = dto.Fields.Select(f => new CertTemplateField
         {
             FieldName = f.FieldName,
-            PosX = (int)f.X,
-            PosY = (int)f.Y,
-            Width = (int)f.Width,
-            Height = (int)f.Height,
+            PosX = f.X,
+            PosY = f.Y,
+            Width = f.Width,
+            Height = f.Height,
             Style = f.Style
         });
 
@@ -168,10 +168,10 @@ public class CertificateController : ControllerBase
         var fields = dto.Fields.Select(f => new CertTemplateField
         {
             FieldName = f.FieldName,
-            PosX = (int)f.X,
-            PosY = (int)f.Y,
-            Width = (int)f.Width,
-            Height = (int)f.Height,
+            PosX = f.X,
+            PosY = f.Y,
+            Width = f.Width,
+            Height = f.Height,
             Style = f.Style
         });
 

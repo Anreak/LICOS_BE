@@ -436,6 +436,8 @@ public class CertificateService : ICertificateService
 
     private void RenderFields(SixLabors.ImageSharp.Image image, IEnumerable<CertTemplateField> fields, Dictionary<string, string> data, string? verifyUrl = null)
     {
+        float paddingPx = 4f * (image.Width / 1000f);
+
         foreach (var field in fields)
         {
             var style = JsonSerializer.Deserialize<JsonElement>(field.Style ?? "{}");
@@ -451,7 +453,7 @@ public class CertificateService : ICertificateService
 
             if (field.FieldName == CertificateFields.QRCode)
             {
-                RenderQRCode(image, field, verifyUrl ?? "https://licos.example.com/verify/MOCK");
+                RenderQRCode(image, field, paddingPx, verifyUrl ?? "https://licos.example.com/verify/MOCK");
                 continue;
             }
 
@@ -486,7 +488,7 @@ public class CertificateService : ICertificateService
             
             // Match UI's padding: 4px on a 1000px width reference 
             // This ensures the text inside the box aligns perfectly with the FE display.
-            float paddingPx = 4f * (image.Width / 1000f);
+
 
             if (boxW > 0 && font != null)
             {
@@ -528,7 +530,7 @@ public class CertificateService : ICertificateService
         }
     }
 
-    private void RenderQRCode(SixLabors.ImageSharp.Image image, CertTemplateField field, string content)
+    private void RenderQRCode(SixLabors.ImageSharp.Image image, CertTemplateField field, float paddingPx, string content)
     {
         using var qrGenerator = new QRCodeGenerator();
         using var qrCodeData = qrGenerator.CreateQrCode(content, QRCodeGenerator.ECCLevel.Q);
@@ -539,16 +541,20 @@ public class CertificateService : ICertificateService
         var widthPercent = field.Width ?? 10;
         if (widthPercent <= 0) widthPercent = 10; // Fallback
         
-        var targetWidth = (int)((float)widthPercent * image.Width / 100.0f);
+        // targetWidth is the actual QR content size, which is (FullWidthPercent * imageWidth - 2 * padding)
+        var boxWidth = (float)widthPercent * image.Width / 100.0f;
+        var targetWidth = (int)(boxWidth - (2 * paddingPx));
+        if (targetWidth < 1) targetWidth = 1;
+
         qrImage.Mutate(ctx => ctx.Resize(targetWidth, targetWidth));
 
         int x, y;
         if ((field.Width ?? 0) > 0)
         {
-            // Box mode: field.PosY is the BOTTOM relative position.
-            // DrawImage needs Top-Left, so we subtract targetWidth (height of QR)
-            x = (int)((field.PosX ?? 0) * image.Width / 100);
-            y = (int)((field.PosY ?? 0) * image.Height / 100) - targetWidth;
+            // Box mode: field.PosY is the BOTTOM relative position of the box.
+            // DrawImage needs Top-Left, so we subtract targetWidth (height of QR) and padding.
+            x = (int)((field.PosX ?? 0) * image.Width / 100) + (int)paddingPx;
+            y = (int)((field.PosY ?? 0) * image.Height / 100) - targetWidth - (int)paddingPx;
         }
         else
         {
