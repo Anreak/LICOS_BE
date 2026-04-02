@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace licos_be.DTOs;
 
 public class TeamDto
@@ -9,6 +11,7 @@ public class TeamDto
     public byte Status { get; set; }
     public bool HasPendingInvite { get; set; }
     public int? MaxTeamSize { get; set; }
+    public DateTime? RegistrationDeadline { get; set; }
     public List<TeamMemberDto> Members { get; set; } = new();
     public List<TeamPendingInviteDto> PendingInvites { get; set; } = new();
 }
@@ -43,14 +46,23 @@ public class TeamInviteDto
 
 public class TeamCreateDto
 {
+    [Required]
     public Guid CompetitionId { get; set; }
+
+    [Required]
+    [MaxLength(150)]
     public string TeamName { get; set; } = null!;
+
+    [MaxLength(1000)]
     public string? Description { get; set; }
 }
 
 public class TeamUpdateDto
 {
+    [MaxLength(150)]
     public string? TeamName { get; set; }
+
+    [MaxLength(1000)]
     public string? Description { get; set; }
 }
 

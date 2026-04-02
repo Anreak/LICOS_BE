@@ -11,6 +11,7 @@ public interface ICertificateService
     Task UpdateTemplateAsync(Guid templateId, CertificateTemplate template, IEnumerable<CertTemplateField> fields, IFormFile? backgroundFile);
     Task DeleteTemplateAsync(Guid templateId);
     Task<IEnumerable<CertificateTemplate>> GetTemplatesByCreatedUserAsync(Guid userId);
+    Task<bool> IsTemplateLockedAsync(Guid templateId);
     
     // Preview
     Task<byte[]> GeneratePreviewAsync(Guid? templateId, string? backgroundBase64, IEnumerable<CertTemplateField> fields);

@@ -79,6 +79,12 @@ public class TeamService : ITeamService
             throw new InvalidOperationException("TeamName cannot be null or empty.");
         }
 
+        if (dto.TeamName.Length > 150)
+            throw new InvalidOperationException("TeamName cannot exceed 150 characters.");
+
+        if (dto.Description?.Length > 1000)
+            throw new InvalidOperationException("Description cannot exceed 1000 characters.");
+
         if (DateTime.Now > competition.RegistrationCloseAt)
             throw new InvalidOperationException("Registration deadline has passed.");
 
@@ -168,11 +174,14 @@ public class TeamService : ITeamService
         if (DateTime.Now > team.Competition?.RegistrationCloseAt)
             throw new InvalidOperationException("Cannot update team info after the registration deadline.");
 
-        if (string.IsNullOrWhiteSpace(dto.TeamName))
-            throw new InvalidOperationException("TeamName cannot be null or empty.");
-
         if (dto.TeamName != null)
         {
+            if (string.IsNullOrWhiteSpace(dto.TeamName))
+                throw new InvalidOperationException("TeamName cannot be empty.");
+
+            if (dto.TeamName.Length > 150)
+                throw new InvalidOperationException("TeamName cannot exceed 150 characters.");
+
             if (dto.TeamName != team.TeamName)
             {
                 if (team.CompetitionId == Guid.Empty) throw new InvalidOperationException("Team is not associated with a competition.");
@@ -182,7 +191,14 @@ public class TeamService : ITeamService
             }
             team.TeamName = dto.TeamName;
         }
-        if (dto.Description != null) team.TeamDescription = dto.Description;
+
+        if (dto.Description != null)
+        {
+            if (dto.Description.Length > 1000)
+                throw new InvalidOperationException("Description cannot exceed 1000 characters.");
+
+            team.TeamDescription = dto.Description;
+        }
 
         await _teamRepo.UpdateTeamAsync(team);
         await _teamRepo.SaveChangesAsync();
@@ -257,9 +273,9 @@ public class TeamService : ITeamService
             throw new InvalidOperationException("User is already a member of this team.");
 
         var existingInvite = await _teamRepo.GetTeamInviteAsync(teamId, dto.UserId);
-        if (existingInvite != null)
+        if (existingInvite != null && existingInvite.State != (byte)InviteState.Voided)
         {
-            if (existingInvite.State == (byte)InviteState.Declined || existingInvite.State == (byte)InviteState.Voided)
+            if (existingInvite.State == (byte)InviteState.Declined)
             {
                 if (!dto.Force)
                     throw new DbUpdateConcurrencyException("User previously declined or was voided. Use Force=true to re-invite.");
@@ -620,6 +636,7 @@ public class TeamService : ITeamService
             Description = team.TeamDescription,
             Status = team.Status, 
             MaxTeamSize = (int?)team.Competition?.MaxTeamMembers,
+            RegistrationDeadline = team.Competition?.RegistrationCloseAt,
             Members = team.TeamMembers.Select(tm => new TeamMemberDto
             {
                 UserId = tm.UserId,

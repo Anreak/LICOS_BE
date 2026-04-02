@@ -7,7 +7,7 @@ namespace licos_be.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-// [Authorize(Roles = "ORGANIZER")] // Secure with ORGANIZER role as per preconditions
+[Authorize(Roles = "ORGANIZER")] // Secure with ORGANIZER role as per preconditions
 public class PrizeController : ControllerBase
 {
     private readonly IPrizeService _prizeService;

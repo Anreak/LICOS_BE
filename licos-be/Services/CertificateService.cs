@@ -48,6 +48,24 @@ public class CertificateService : ICertificateService
             template.BackgroundMediaId = uploadResult.MediaId;
         }
 
+        if (template.TemplateName.Length > 200)
+        {
+            throw new ArgumentException("Template name cannot exceed 200 characters.");
+        }
+
+        if (template.Description?.Length > 1000)
+        {
+            throw new ArgumentException("Description cannot exceed 1000 characters.");
+        }
+
+        foreach (var field in fieldList)
+        {
+            if (field.FieldName?.Length > 50)
+                throw new ArgumentException($"Field name '{field.FieldName}' exceeds 50 characters.");
+            if (field.Style?.Length > 500)
+                throw new ArgumentException($"Style for field '{field.FieldName}' exceeds 500 characters.");
+        }
+
         if (await _repo.TemplateNameExistsAsync(template.CreatedByUserId, template.TemplateName))
         {
             throw new Exception($"A template with the name '{template.TemplateName}' already exists.");
@@ -72,6 +90,24 @@ public class CertificateService : ICertificateService
         var existing = await _repo.GetTemplateByIdAsync(templateId) ?? throw new Exception("Template not found");
         
         ValidateNotLockedByRegistration(existing);
+
+        if (templateDto.TemplateName.Length > 200)
+        {
+            throw new ArgumentException("Template name cannot exceed 200 characters.");
+        }
+
+        if (templateDto.Description?.Length > 1000)
+        {
+            throw new ArgumentException("Description cannot exceed 1000 characters.");
+        }
+
+        foreach (var field in fieldList)
+        {
+            if (field.FieldName?.Length > 50)
+                throw new ArgumentException($"Field name '{field.FieldName}' exceeds 50 characters.");
+            if (field.Style?.Length > 500)
+                throw new ArgumentException($"Style for field '{field.FieldName}' exceeds 500 characters.");
+        }
 
         if (await _repo.TemplateNameExistsAsync(existing.CreatedByUserId, templateDto.TemplateName, templateId))
         {
@@ -128,19 +164,43 @@ public class CertificateService : ICertificateService
         return await _repo.GetTemplatesByCreatedUserAsync(userId);
     }
 
+    public async Task<bool> IsTemplateLockedAsync(Guid templateId)
+    {
+        var template = await _repo.GetTemplateByIdAsync(templateId);
+        if (template == null) return false;
+        
+        return template.IssuedCertificates.Any() || 
+               (template.Prizes != null && template.Prizes.Any(p => p.Competition != null && p.Competition.RegistrationOpenAt <= DateTime.UtcNow));
+    }
+
     public async Task<byte[]> GeneratePreviewAsync(Guid? templateId, string? backgroundBase64, IEnumerable<CertTemplateField> fields)
     {
         SixLabors.ImageSharp.Image bgImage;
         if (!string.IsNullOrEmpty(backgroundBase64))
         {
-            try
+            if (backgroundBase64.StartsWith("http"))
             {
-                var bytes = Convert.FromBase64String(backgroundBase64.Split(',').Last());
-                bgImage = SixLabors.ImageSharp.Image.Load(bytes);
+                try
+                {
+                    var stream = await _mediaService.GetMediaStreamAsync(backgroundBase64);
+                    bgImage = await SixLabors.ImageSharp.Image.LoadAsync(stream);
+                }
+                catch (Exception ex)
+                {
+                    throw new Exception($"Failed to load background from URL: {ex.Message}");
+                }
             }
-            catch (FormatException)
+            else
             {
-                throw new Exception("Invalid background image format. Expected Base64.");
+                try
+                {
+                    var bytes = Convert.FromBase64String(backgroundBase64.Split(',').Last());
+                    bgImage = SixLabors.ImageSharp.Image.Load(bytes);
+                }
+                catch (FormatException)
+                {
+                    throw new Exception("Invalid background image format. Expected Base64 or URL.");
+                }
             }
         }
         else if (templateId.HasValue)
@@ -542,9 +602,9 @@ public class CertificateService : ICertificateService
 
     private void ValidateNotLockedByRegistration(CertificateTemplate template)
     {
-        if (template.Prizes != null && template.Prizes.Any(p => p.Competition != null && p.Competition.RegistrationOpenAt <= DateTime.UtcNow))
+        if (template.IssuedCertificates.Any() || (template.Prizes != null && template.Prizes.Any(p => p.Competition != null && p.Competition.RegistrationOpenAt <= DateTime.UtcNow)))
         {
-            throw new InvalidOperationException("Cannot modify or delete certificate template after competition registration has opened.");
+            throw new InvalidOperationException("Cannot modify or delete certificate template after competition registration has opened or certificates have been issued.");
         }
     }
 }
