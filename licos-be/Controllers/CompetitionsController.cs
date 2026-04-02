@@ -54,6 +54,15 @@ public sealed class CompetitionsController(
         return Ok(queue);
     }
 
+    [HttpGet("mentor-monitor")]
+    [Authorize(Roles = RoleMentor)]
+    public async Task<ActionResult<IReadOnlyCollection<CompetitionResponse>>> GetMentorMonitorQueueAsync(
+        CancellationToken cancellationToken)
+    {
+        var queue = await _competitionService.GetMentorMonitorQueueAsync(cancellationToken);
+        return Ok(queue);
+    }
+
     [HttpGet("{competitionId:guid}", Name = "GetCompetitionById")]
     [Authorize(Roles = RoleOrganizer + "," + RoleMentor)]
     public async Task<ActionResult<CompetitionResponse>> GetByIdAsync(
@@ -400,6 +409,84 @@ public sealed class CompetitionsController(
         }
     }
 
+    [HttpPost("{competitionId:guid}/mentor-suspend")]
+    [Authorize(Roles = RoleMentor)]
+    public async Task<ActionResult<CompetitionResponse>> MentorSuspendAsync(
+        Guid competitionId,
+        [FromBody] CompetitionWorkflowActionRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var competition = await _competitionService.MentorSuspendAsync(
+                competitionId,
+                currentUserId,
+                request?.Note,
+                cancellationToken);
+
+            await BroadcastCompetitionStatusChangedAsync(
+                competitionId: competition.CompetitionId,
+                previousStatusCode: competition.PreviousStatusCode ?? string.Empty,
+                newStatusCode: competition.StatusCode,
+                ruleCode: "MANUAL_MENTOR_SUSPEND",
+                cancellationToken: cancellationToken);
+
+            return Ok(competition);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to suspend competition.");
+        }
+    }
+
+    [HttpPost("{competitionId:guid}/mentor-continue")]
+    [Authorize(Roles = RoleMentor)]
+    public async Task<ActionResult<CompetitionResponse>> MentorContinueAsync(
+        Guid competitionId,
+        [FromBody] CompetitionWorkflowActionRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var competition = await _competitionService.MentorContinueAsync(
+                competitionId,
+                currentUserId,
+                request?.Note,
+                cancellationToken);
+
+            await BroadcastCompetitionStatusChangedAsync(
+                competitionId: competition.CompetitionId,
+                previousStatusCode: "PAUSED",
+                newStatusCode: competition.StatusCode,
+                ruleCode: "MANUAL_MENTOR_CONTINUE",
+                cancellationToken: cancellationToken);
+
+            return Ok(competition);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to continue competition.");
+        }
+    }
+
     [HttpPost("internal/status-update-cycle")]
     [Authorize(Roles = RoleAdmin + "," + RoleMentor)]
     public async Task<ActionResult<CompetitionStatusUpdateSummary>> TriggerStatusUpdateCycleAsync(
@@ -532,6 +619,38 @@ public sealed class CompetitionsController(
                 "Failed to push competition configuration update event. CompetitionId={CompetitionId}, UpdatedBy={UpdatedByUserId}",
                 competitionId,
                 updatedByUserId);
+        }
+    }
+
+    private async Task BroadcastCompetitionStatusChangedAsync(
+        Guid competitionId,
+        string previousStatusCode,
+        string newStatusCode,
+        string ruleCode,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _hubContext.Clients.All.SendAsync(
+                "CompetitionStatusChanged",
+                new
+                {
+                    CompetitionId = competitionId,
+                    PreviousStatusCode = previousStatusCode,
+                    NewStatusCode = newStatusCode,
+                    RuleCode = ruleCode,
+                    OccurredAtUtc = DateTime.UtcNow
+                },
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to push competition status changed event. CompetitionId={CompetitionId}, PreviousStatus={PreviousStatus}, NewStatus={NewStatus}",
+                competitionId,
+                previousStatusCode,
+                newStatusCode);
         }
     }
 

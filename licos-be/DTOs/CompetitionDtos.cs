@@ -98,6 +98,8 @@ public sealed class CompetitionResponse
 
     public required string StatusCode { get; init; }
 
+    public string? PreviousStatusCode { get; init; }
+
     public required string ParticipationModeCode { get; init; }
 
     public required string EvaluationModeCode { get; init; }
@@ -149,6 +151,12 @@ public sealed class CompetitionResponse
     public required Guid CreatedByUserId { get; init; }
 
     public Guid? UpdatedByUserId { get; init; }
+
+    public DateTime? PausedAt { get; init; }
+
+    public Guid? PausedByUserId { get; init; }
+
+    public string? PauseReason { get; init; }
 
     public DateTime CreatedAt { get; init; }
 

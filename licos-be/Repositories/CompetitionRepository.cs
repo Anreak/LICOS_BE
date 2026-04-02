@@ -22,6 +22,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             Description = competition.Description,
             RulesText = competition.RulesText,
             StatusCode = competition.StatusCode,
+            PreviousStatusCode = competition.PreviousStatusCode,
             ParticipationModeCode = competition.ParticipationModeCode,
             EvaluationModeCode = competition.EvaluationModeCode,
             FundingSourceCode = competition.FundingSourceCode,
@@ -48,6 +49,9 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             MentorReviewNote = competition.MentorReviewNote,
             CreatedByUserId = competition.CreatedByUserId,
             UpdatedByUserId = competition.UpdatedByUserId,
+            PausedAt = competition.PausedAt,
+            PausedByUserId = competition.PausedByUserId,
+            PauseReason = competition.PauseReason,
             CreatedAt = competition.CreatedAt,
             UpdatedAt = competition.UpdatedAt
         };
@@ -106,6 +110,30 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             .AsNoTracking()
             .Where(x => x.MentorReviewStatusCode == "PENDING")
             .OrderBy(x => x.MentorReviewRequestedAt ?? x.UpdatedAt)
+            .ThenBy(x => x.CompetitionCode)
+            .Select(CompetitionResponseProjection)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<CompetitionResponse>> GetMentorMonitorQueueAsync(
+        CancellationToken cancellationToken)
+    {
+        var monitorStatuses = new[]
+        {
+            "REGISTRATION_OPEN",
+            "SUBMISSION_OPEN",
+            "JUDGING",
+            "RESULTS_PUBLISHED",
+            "APPEAL_OPEN",
+            "AWARDING",
+            "PAUSED"
+        };
+
+        return await _dbContext.Competitions
+            .AsNoTracking()
+            .Where(x => monitorStatuses.Contains(x.StatusCode))
+            .OrderBy(x => x.StatusCode == "PAUSED" ? 0 : 1)
+            .ThenBy(x => x.SubmissionCloseAt)
             .ThenBy(x => x.CompetitionCode)
             .Select(CompetitionResponseProjection)
             .ToListAsync(cancellationToken);
@@ -361,6 +389,35 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<Guid>> GetActiveOrganizerUserIdsAsync(
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.UserSystemRoles
+            .AsNoTracking()
+            .Where(x =>
+                x.IsActive
+                && x.Role.RoleCode == "ORGANIZER"
+                && x.User.Status == "ACTIVE")
+            .Select(x => x.UserId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> GetActiveParticipantUserIdsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.CompetitionParticipants
+            .AsNoTracking()
+            .Where(x =>
+                x.CompetitionId == competitionId
+                && x.RegistrationStatusCode == "REGISTERED"
+                && x.User.Status == "ACTIVE")
+            .Select(x => x.UserId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+    }
+
     public void AddCompetition(Competition competition)
     {
         _dbContext.Competitions.Add(competition);
@@ -407,6 +464,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             Description = competition.Description,
             RulesText = competition.RulesText,
             StatusCode = competition.StatusCode,
+            PreviousStatusCode = competition.PreviousStatusCode,
             ParticipationModeCode = competition.ParticipationModeCode,
             EvaluationModeCode = competition.EvaluationModeCode,
             FundingSourceCode = competition.FundingSourceCode,
@@ -433,6 +491,9 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             MentorReviewNote = competition.MentorReviewNote,
             CreatedByUserId = competition.CreatedByUserId,
             UpdatedByUserId = competition.UpdatedByUserId,
+            PausedAt = competition.PausedAt,
+            PausedByUserId = competition.PausedByUserId,
+            PauseReason = competition.PauseReason,
             CreatedAt = competition.CreatedAt,
             UpdatedAt = competition.UpdatedAt,
             VersionToken = Convert.ToBase64String(competition.RowVersion)

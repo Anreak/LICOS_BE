@@ -1,6 +1,8 @@
 using System.Text.Json;
+using licos_be.Constants;
 using licos_be.DTOs;
 using licos_be.Interfaces.IRepositories;
+using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
 using Microsoft.AspNetCore.Http;
@@ -9,11 +11,14 @@ namespace licos_be.Services;
 
 public sealed class CompetitionService(
     ICompetitionRepository competitionRepository,
+    INotificationService notificationService,
     ILogger<CompetitionService> logger) : ICompetitionService
 {
     private const string StatusDraft = "DRAFT";
     private const string StatusPendingMentorReview = "PENDING_MENTOR_REVIEW";
     private const string StatusRegistrationOpen = "REGISTRATION_OPEN";
+    private const string StatusSubmissionOpen = "SUBMISSION_OPEN";
+    private const string StatusJudging = "JUDGING";
     private const string StatusPaused = "PAUSED";
     private const string StatusResultsPublished = "RESULTS_PUBLISHED";
     private const string StatusAppealOpen = "APPEAL_OPEN";
@@ -36,7 +41,19 @@ public sealed class CompetitionService(
     private const string MentorReviewApproved = "APPROVED";
     private const string MentorReviewRejected = "REJECTED";
 
+    private static readonly string[] MentorMonitorStatuses =
+    [
+        StatusRegistrationOpen,
+        StatusSubmissionOpen,
+        StatusJudging,
+        StatusResultsPublished,
+        StatusAppealOpen,
+        StatusAwarding,
+        StatusPaused
+    ];
+
     private readonly ICompetitionRepository _competitionRepository = competitionRepository;
+    private readonly INotificationService _notificationService = notificationService;
     private readonly ILogger<CompetitionService> _logger = logger;
 
     public async Task<IReadOnlyCollection<CompetitionResponse>> ListAsync(
@@ -66,6 +83,12 @@ public sealed class CompetitionService(
         CancellationToken cancellationToken)
     {
         return await _competitionRepository.GetMentorReviewQueueAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<CompetitionResponse>> GetMentorMonitorQueueAsync(
+        CancellationToken cancellationToken)
+    {
+        return await _competitionRepository.GetMentorMonitorQueueAsync(cancellationToken);
     }
 
     public async Task<AuthCompetitionGroupedListResponse> GetAuthCompetitionListAsync(
@@ -827,6 +850,135 @@ public sealed class CompetitionService(
         return MapCompetition(competition);
     }
 
+    public async Task<CompetitionResponse> MentorSuspendAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        var competition = await _competitionRepository.GetCompetitionAsync(competitionId, cancellationToken);
+        if (competition is null)
+        {
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound);
+        }
+
+        var currentStatus = competition.StatusCode;
+        if (string.Equals(currentStatus, StatusPaused, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Competition is already paused.");
+        }
+
+        if (!MentorMonitorStatuses.Contains(currentStatus, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Only ongoing competitions can be suspended.");
+        }
+
+        var normalizedNote = NullIfWhiteSpace(note);
+        var now = DateTime.UtcNow;
+        competition.StatusCode = StatusPaused;
+        competition.PreviousStatusCode = currentStatus;
+        competition.PausedAt = now;
+        competition.PausedByUserId = currentUserId;
+        competition.PauseReason = normalizedNote;
+        competition.UpdatedByUserId = currentUserId;
+        competition.UpdatedAt = now;
+
+        _competitionRepository.AddAuditLog(BuildAuditLog(
+            actorUserId: currentUserId,
+            actionCode: "COMPETITION_MENTOR_SUSPENDED",
+            entityId: competition.CompetitionId,
+            competitionId: competition.CompetitionId,
+            details: new
+            {
+                PreviousStatus = currentStatus,
+                NewStatus = competition.StatusCode,
+                Note = normalizedNote
+            }));
+
+        await _competitionRepository.SaveChangesAsync(cancellationToken);
+        await NotifyCompetitionMonitorStatusChangedAsync(
+            competition,
+            currentUserId,
+            isSuspended: true,
+            previousStatus: currentStatus,
+            newStatus: competition.StatusCode,
+            note: normalizedNote,
+            cancellationToken);
+
+        return MapCompetition(competition);
+    }
+
+    public async Task<CompetitionResponse> MentorContinueAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        var competition = await _competitionRepository.GetCompetitionAsync(competitionId, cancellationToken);
+        if (competition is null)
+        {
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound);
+        }
+
+        if (!string.Equals(competition.StatusCode, StatusPaused, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Only paused competitions can be continued.");
+        }
+
+        var previousStatus = NullIfWhiteSpace(competition.PreviousStatusCode)?.ToUpperInvariant();
+        if (previousStatus is null || !MentorMonitorStatuses.Contains(previousStatus, StringComparer.OrdinalIgnoreCase) || string.Equals(previousStatus, StatusPaused, StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogWarning(
+                "Cannot continue paused competition {CompetitionId} due to missing/invalid PreviousStatusCode={PreviousStatusCode}.",
+                competition.CompetitionId,
+                competition.PreviousStatusCode);
+
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Paused competition cannot be continued because previous status is missing or invalid.");
+        }
+
+        var normalizedNote = NullIfWhiteSpace(note);
+        var now = DateTime.UtcNow;
+        competition.StatusCode = previousStatus;
+        competition.PreviousStatusCode = null;
+        competition.PausedAt = null;
+        competition.PausedByUserId = null;
+        competition.PauseReason = null;
+        competition.UpdatedByUserId = currentUserId;
+        competition.UpdatedAt = now;
+
+        _competitionRepository.AddAuditLog(BuildAuditLog(
+            actorUserId: currentUserId,
+            actionCode: "COMPETITION_MENTOR_RESUMED",
+            entityId: competition.CompetitionId,
+            competitionId: competition.CompetitionId,
+            details: new
+            {
+                PreviousStatus = StatusPaused,
+                NewStatus = competition.StatusCode,
+                Note = normalizedNote
+            }));
+
+        await _competitionRepository.SaveChangesAsync(cancellationToken);
+        await NotifyCompetitionMonitorStatusChangedAsync(
+            competition,
+            currentUserId,
+            isSuspended: false,
+            previousStatus: StatusPaused,
+            newStatus: competition.StatusCode,
+            note: normalizedNote,
+            cancellationToken);
+
+        return MapCompetition(competition);
+    }
+
     private static bool TryNormalizeRequest(
         CompetitionUpsertRequest request,
         out NormalizedCompetitionRequest normalized,
@@ -1124,6 +1276,7 @@ public sealed class CompetitionService(
             Description = competition.Description,
             RulesText = competition.RulesText,
             StatusCode = competition.StatusCode,
+            PreviousStatusCode = competition.PreviousStatusCode,
             ParticipationModeCode = competition.ParticipationModeCode,
             EvaluationModeCode = competition.EvaluationModeCode,
             FundingSourceCode = competition.FundingSourceCode,
@@ -1150,6 +1303,9 @@ public sealed class CompetitionService(
             MentorReviewNote = competition.MentorReviewNote,
             CreatedByUserId = competition.CreatedByUserId,
             UpdatedByUserId = competition.UpdatedByUserId,
+            PausedAt = competition.PausedAt,
+            PausedByUserId = competition.PausedByUserId,
+            PauseReason = competition.PauseReason,
             CreatedAt = competition.CreatedAt,
             UpdatedAt = competition.UpdatedAt,
             VersionToken = Convert.ToBase64String(competition.RowVersion)
@@ -1263,6 +1419,68 @@ public sealed class CompetitionService(
         }
 
         return competition.SubmissionOpenAt >= competition.RegistrationOpenAt;
+    }
+
+    private async Task NotifyCompetitionMonitorStatusChangedAsync(
+        Competition competition,
+        Guid actorUserId,
+        bool isSuspended,
+        string previousStatus,
+        string newStatus,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var organizerIds = await _competitionRepository.GetActiveOrganizerUserIdsAsync(cancellationToken);
+            var participantIds = await _competitionRepository.GetActiveParticipantUserIdsAsync(
+                competition.CompetitionId,
+                cancellationToken);
+
+            var recipientIds = organizerIds
+                .Concat(participantIds)
+                .Distinct()
+                .ToList();
+
+            if (recipientIds.Count == 0)
+            {
+                return;
+            }
+
+            var notificationType = isSuspended
+                ? NotificationTypes.CompetitionSuspended
+                : NotificationTypes.CompetitionResumed;
+
+            var actionLabel = isSuspended ? "suspended" : "resumed";
+            var message = $"Competition {competition.CompetitionCode} - {competition.Title} was {actionLabel}. Status {previousStatus} -> {newStatus}.";
+            if (!string.IsNullOrWhiteSpace(note))
+            {
+                message += $" Note: {note}";
+            }
+
+            await _notificationService.NotifyManyAsync(
+                receiverIds: recipientIds,
+                type: notificationType,
+                data: new Dictionary<string, string>
+                {
+                    ["CompetitionName"] = competition.Title,
+                    ["PreviousStatus"] = previousStatus,
+                    ["CurrentStatus"] = newStatus,
+                    ["ActionBy"] = actorUserId.ToString(),
+                    ["AtUtc"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss 'UTC'"),
+                    ["Note"] = note ?? string.Empty,
+                    ["title"] = isSuspended ? "Competition Suspended" : "Competition Resumed",
+                    ["message"] = message
+                },
+                sendEmail: true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to dispatch monitor status notifications for competition {CompetitionId}.",
+                competition.CompetitionId);
+        }
     }
 
     private static AuditLog BuildAuditLog(

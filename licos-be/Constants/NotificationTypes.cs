@@ -16,6 +16,10 @@
 
         // UC-49
         public const string ScoreChanged = "SCORE_CHANGED";
+
+        // UC-MEN-02
+        public const string CompetitionSuspended = "COMPETITION_SUSPENDED";
+        public const string CompetitionResumed = "COMPETITION_RESUMED";
     }
 }
 

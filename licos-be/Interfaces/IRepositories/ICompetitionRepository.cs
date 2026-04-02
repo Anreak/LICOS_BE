@@ -17,6 +17,9 @@ public interface ICompetitionRepository
     Task<IReadOnlyCollection<CompetitionResponse>> GetMentorReviewQueueAsync(
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<CompetitionResponse>> GetMentorMonitorQueueAsync(
+        CancellationToken cancellationToken);
+
     Task<CompetitionResponse?> GetByIdAsync(
         Guid competitionId,
         CancellationToken cancellationToken);
@@ -73,6 +76,13 @@ public interface ICompetitionRepository
         CancellationToken cancellationToken);
 
     Task<IReadOnlyCollection<decimal>> GetActiveScoringCriteriaWeightsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<Guid>> GetActiveOrganizerUserIdsAsync(
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<Guid>> GetActiveParticipantUserIdsAsync(
         Guid competitionId,
         CancellationToken cancellationToken);
 

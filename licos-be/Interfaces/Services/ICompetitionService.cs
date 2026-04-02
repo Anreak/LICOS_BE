@@ -17,6 +17,9 @@ public interface ICompetitionService
     Task<IReadOnlyCollection<CompetitionResponse>> GetMentorReviewQueueAsync(
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<CompetitionResponse>> GetMentorMonitorQueueAsync(
+        CancellationToken cancellationToken);
+
     Task<AuthCompetitionGroupedListResponse> GetAuthCompetitionListAsync(
         string? status,
         CancellationToken cancellationToken);
@@ -74,5 +77,17 @@ public interface ICompetitionService
         Guid competitionId,
         Guid currentUserId,
         string? reason,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionResponse> MentorSuspendAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        string? note,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionResponse> MentorContinueAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        string? note,
         CancellationToken cancellationToken);
 }
