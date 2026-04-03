@@ -245,20 +245,26 @@ public class AppealCaseService : IAppealCaseService
             _ => "PROCESSED"
         };
 
+        // Capture old score before any changes
+        var oldFinalScore = appeal.OfficialScore?.FinalScore;
+
         appeal.StatusCode = newStatus;
         appeal.ResolutionSummary = dto.ResolutionSummary;
         appeal.ResolvedAt = now;
+        appeal.ClosedAt = now;
         appeal.UpdatedAt = now;
 
-        // Create resolution event
+        // Create resolution event with old/new score values
         _db.AppealEvents.Add(new AppealEvent
         {
             AppealEventId = Guid.NewGuid(),
             AppealCaseId = appealCaseId,
-            EventTypeCode = newStatus,
+            EventTypeCode = newStatus == "REJECTED" ? "REJECTED" : "APPROVED",
             EventByUserId = organizerUserId,
             EventAt = now,
-            EventNote = $"Action: {dto.ActionTaken}. {dto.ResolutionSummary}",
+            EventNote = dto.ResolutionSummary,
+            OldValue = oldFinalScore?.ToString(),
+            NewValue = newStatus == "REJECTED" ? oldFinalScore?.ToString() : null,
         });
 
         await _db.SaveChangesAsync();
@@ -284,6 +290,7 @@ public class AppealCaseService : IAppealCaseService
             RankNumber = rankNumber,
             ConversationId = appealCase.DirectConversationId,
             RequesterUserName = appealCase.RequesterUser?.FullName,
+            RequesterEmail = appealCase.RequesterUser?.Email,
             SubmittedAt = appealCase.SubmittedAt,
             ResolvedAt = appealCase.ResolvedAt,
             ClosedAt = appealCase.ClosedAt,
@@ -296,7 +303,9 @@ public class AppealCaseService : IAppealCaseService
                     EventTypeCode = e.EventTypeCode,
                     EventAt = e.EventAt,
                     EventNote = e.EventNote,
+                    EventByUserId = e.EventByUserId,
                     EventByUserName = e.EventByUser?.FullName,
+                    OldValue = e.OldValue,
                     NewValue = e.NewValue,
                 }).ToList(),
         };

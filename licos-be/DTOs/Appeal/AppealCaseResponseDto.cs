@@ -17,6 +17,7 @@ public class AppealCaseResponseDto
     public Guid ConversationId { get; set; }
 
     public string? RequesterUserName { get; set; }
+    public string? RequesterEmail { get; set; }
 
     public DateTime SubmittedAt { get; set; }
     public DateTime? ResolvedAt { get; set; }
