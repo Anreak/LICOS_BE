@@ -338,6 +338,10 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.FieldName).HasMaxLength(50);
             entity.Property(e => e.Style).HasMaxLength(500);
             entity.Property(e => e.TemplateId).HasColumnName("TemplateID");
+            entity.Property(e => e.PosX).HasColumnType("float");
+            entity.Property(e => e.PosY).HasColumnType("float");
+            entity.Property(e => e.Width).HasColumnType("float");
+            entity.Property(e => e.Height).HasColumnType("float");
 
             entity.HasOne(d => d.Template).WithMany(p => p.CertTemplateFields)
                 .HasForeignKey(d => d.TemplateId)

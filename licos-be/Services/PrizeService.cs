@@ -63,11 +63,34 @@ public class PrizeService : IPrizeService
 
         if (dto.RankFrom != null)
         {
+            if (dto.RankTo != null && dto.RankTo < dto.RankFrom)
+            {
+                return new BaseResponse<PrizeDto> { Success = false, Message = "Rank To must be greater than or equal to Rank From." };
+            }
+
             var existingPrizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(dto.CompetitionId);
             var winnerPrizeCount = existingPrizes.Count(p => p.RankFrom != null);
             if (winnerPrizeCount >= 10)
             {
                 return new BaseResponse<PrizeDto> { Success = false, Message = "A competition cannot have more than 10 winner prizes." };
+            }
+        }
+
+        // Length validations
+        if (dto.PrizeName.Length > 200)
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Prize name cannot exceed 200 characters." };
+        
+        if (dto.PrizeDescription?.Length > 1000)
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Prize description cannot exceed 1000 characters." };
+
+        if (dto.Rewards != null)
+        {
+            foreach (var r in dto.Rewards)
+            {
+                if (r.RewardName?.Length > 200)
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Reward name cannot exceed 200 characters." };
+                if (r.Description?.Length > 1000)
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Reward description cannot exceed 1000 characters." };
             }
         }
 
@@ -122,6 +145,29 @@ public class PrizeService : IPrizeService
         if (dto.Rewards != null && dto.Rewards.Count > 5)
         {
             return new BaseResponse<PrizeDto> { Success = false, Message = "A prize cannot have more than 5 physical items." };
+        }
+
+        if (dto.RankFrom != null && dto.RankTo != null && dto.RankTo < dto.RankFrom)
+        {
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Rank To must be greater than or equal to Rank From." };
+        }
+
+        // Length validations
+        if (dto.PrizeName.Length > 200)
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Prize name cannot exceed 200 characters." };
+        
+        if (dto.PrizeDescription?.Length > 1000)
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Prize description cannot exceed 1000 characters." };
+
+        if (dto.Rewards != null)
+        {
+            foreach (var r in dto.Rewards)
+            {
+                if (r.RewardName?.Length > 200)
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Reward name cannot exceed 200 characters." };
+                if (r.Description?.Length > 1000)
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Reward description cannot exceed 1000 characters." };
+            }
         }
 
         prize.PrizeName = dto.PrizeName;

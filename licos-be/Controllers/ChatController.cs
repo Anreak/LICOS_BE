@@ -17,7 +17,7 @@ namespace licos_be.Controllers
         {
             _service = service;
         }
-
+        // GET: api/chat/conversations
         [HttpGet("conversations")]
         public async Task<IActionResult> GetConversations()
         {
@@ -33,6 +33,7 @@ namespace licos_be.Controllers
             }
         }
 
+        // GET: api/chat/{conversationId}/messages
         [HttpGet("{conversationId}/messages")]
         public async Task<IActionResult> GetMessages(Guid conversationId, int pageSize = 20, DateTime? before = null)
         {
@@ -41,6 +42,7 @@ namespace licos_be.Controllers
             return Ok(result);
         }
 
+        // POST: api/chat/{conversationId}/send
         [HttpPost("{conversationId}/send")]
         public async Task<IActionResult> Send(Guid conversationId, [FromBody] SendMessageRequestDto request)
         {
@@ -48,7 +50,7 @@ namespace licos_be.Controllers
             var result = await _service.SendMessageAsync(conversationId, userId, request.Content);
             return Ok(result);
         }
-
+    
         private Guid GetCurrentUserId()
         {
             var claim = User.FindFirst(ClaimTypes.NameIdentifier)

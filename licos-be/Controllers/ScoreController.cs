@@ -22,6 +22,7 @@ namespace licos_be.Controllers
             _scoreService = scoreService;
         }
 
+        //GET: api/score/{submissionId}
         [HttpGet("{submissionId}")]
         [Authorize(Roles = RoleOrganizer)]
         public async Task<IActionResult> GetScore(Guid submissionId)
@@ -33,7 +34,7 @@ namespace licos_be.Controllers
             return Ok(result);
         }
 
-
+        // POST: api/score/{submissionId}
         [HttpPost("{submissionId}")]
         [Authorize(Roles = RoleOrganizer)]
         public async Task<IActionResult> GradeSubmission(
@@ -50,7 +51,23 @@ namespace licos_be.Controllers
             });
         }
 
+        // PUT: api/score/{submissionId}
+        [HttpPut("{submissionId}")]
+        [Authorize(Roles = RoleOrganizer)]
+        public async Task<IActionResult> UpdateScore(Guid submissionId, [FromBody] ScoreRequestDto request)
+        {
+            var judgeId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+            var result = await _scoreService.UpdateScoreAsync(submissionId, judgeId, request);
+
+            return Ok(new
+            {
+                message = result
+            });
+        }
+
         //UC-53: View My Competition Score Detail
+        // GET: api/score/me
         [HttpGet("me")]
         [Authorize]
         public IActionResult GetMe()
@@ -59,6 +76,7 @@ namespace licos_be.Controllers
             return Ok(new { userId });
         }
 
+        // GET: api/score/my-competitions
         [HttpGet("my-competitions")]
         [Authorize(Roles = RoleMember)]
         public async Task<IActionResult> GetMyCompetitions()
@@ -70,6 +88,7 @@ namespace licos_be.Controllers
             return Ok(result);
         }
 
+        // GET: api/score/my-competitions/{competitionId}
         [HttpGet("my-competitions/{competitionId}")]
         [Authorize(Roles = "MEMBER")]
         public async Task<IActionResult> GetMyCompetitionScore(Guid competitionId)

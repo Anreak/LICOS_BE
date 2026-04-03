@@ -20,7 +20,7 @@ public class CertificateController : ControllerBase
 
     // ───────── Templates (CRUD) ─────────
     [HttpGet("templates")]
-    [Authorize]
+    [Authorize(Roles = "ORGANIZER,ADMIN")]
     public async Task<IActionResult> GetTemplates()
     {
         var userId = GetUserId();
@@ -30,18 +30,23 @@ public class CertificateController : ControllerBase
         
         // Map to include media URL if needed, or just return templates
         // For Index page, we want the BG image URL
-        var dtos = templates.Select(t => new {
-            t.CertificateTemplateId,
-            t.TemplateName,
-            t.Description,
-            BackgroundImageUrl = t.BackgroundMedia?.Url // Assuming Url is the correct property
-        });
+        var dtos = new List<object>();
+        foreach (var t in templates)
+        {
+            dtos.Add(new {
+                t.CertificateTemplateId,
+                t.TemplateName,
+                t.Description,
+                BackgroundImageUrl = t.BackgroundMedia?.Url,
+                IsLocked = await _certificateService.IsTemplateLockedAsync(t.CertificateTemplateId)
+            });
+        }
 
         return Ok(dtos);
     }
 
     [HttpPost("templates")]
-    [Authorize]
+    [Authorize(Roles = "ORGANIZER,ADMIN")]
     public async Task<IActionResult> CreateTemplate([FromForm] CertificateTemplateCreateDto dto, IFormFile? background)
     {
         var userId = GetUserId();
@@ -59,10 +64,10 @@ public class CertificateController : ControllerBase
         var fields = dto.Fields.Select(f => new CertTemplateField
         {
             FieldName = f.FieldName,
-            PosX = (int)f.X,
-            PosY = (int)f.Y,
-            Width = (int)f.Width,
-            Height = (int)f.Height,
+            PosX = f.X,
+            PosY = f.Y,
+            Width = f.Width,
+            Height = f.Height,
             Style = f.Style
         });
 
@@ -78,7 +83,7 @@ public class CertificateController : ControllerBase
     }
 
     [HttpGet("templates/{id}")]
-    [Authorize]
+    [Authorize(Roles = "ORGANIZER,ADMIN")]
     public async Task<IActionResult> GetTemplate(Guid id)
     {
         var template = await _certificateService.GetTemplateAsync(id);
@@ -89,6 +94,7 @@ public class CertificateController : ControllerBase
             CertificateTemplateId = template.CertificateTemplateId,
             TemplateName = template.TemplateName,
             BackgroundImageUrl = template.BackgroundMedia?.Url,
+            IsLocked = await _certificateService.IsTemplateLockedAsync(id),
             Fields = template.CertTemplateFields.Select(f => new CertificateFieldDto
             {
                 FieldName = f.FieldName ?? "",
@@ -104,7 +110,7 @@ public class CertificateController : ControllerBase
     }
 
     [HttpPut("templates/{id}")]
-    [Authorize]
+    [Authorize(Roles = "ORGANIZER,ADMIN")]
     public async Task<IActionResult> UpdateTemplate(Guid id, [FromForm] CertificateTemplateCreateDto dto, IFormFile? background)
     {
         var userId = GetUserId();
@@ -120,10 +126,10 @@ public class CertificateController : ControllerBase
         var fields = dto.Fields.Select(f => new CertTemplateField
         {
             FieldName = f.FieldName,
-            PosX = (int)f.X,
-            PosY = (int)f.Y,
-            Width = (int)f.Width,
-            Height = (int)f.Height,
+            PosX = f.X,
+            PosY = f.Y,
+            Width = f.Width,
+            Height = f.Height,
             Style = f.Style
         });
 
@@ -139,7 +145,7 @@ public class CertificateController : ControllerBase
     }
 
     [HttpDelete("templates/{id}")]
-    [Authorize]
+    [Authorize(Roles = "ORGANIZER,ADMIN")]
     public async Task<IActionResult> DeleteTemplate(Guid id)
     {
         try
@@ -156,15 +162,16 @@ public class CertificateController : ControllerBase
     // ───────── Preview ─────────
 
     [HttpPost("templates/preview")]
+    [Authorize(Roles = "ORGANIZER,MENTOR,ADMIN")]
     public async Task<IActionResult> Preview([FromBody] CertificatePreviewRequestDto dto)
     {
         var fields = dto.Fields.Select(f => new CertTemplateField
         {
             FieldName = f.FieldName,
-            PosX = (int)f.X,
-            PosY = (int)f.Y,
-            Width = (int)f.Width,
-            Height = (int)f.Height,
+            PosX = f.X,
+            PosY = f.Y,
+            Width = f.Width,
+            Height = f.Height,
             Style = f.Style
         });
 
@@ -182,6 +189,7 @@ public class CertificateController : ControllerBase
     // ───────── Verification ─────────
 
     [HttpGet("verify/{code}")]
+    [AllowAnonymous]
     public async Task<IActionResult> Verify(string code)
     {
         var result = await _certificateService.VerifyCertificateAsync(code);
@@ -190,6 +198,7 @@ public class CertificateController : ControllerBase
     }
 
     [HttpGet("{code}/download-pdf")]
+    [AllowAnonymous]
     public async Task<IActionResult> DownloadPdf(string code)
     {
         try
@@ -226,6 +235,7 @@ public class CertificateController : ControllerBase
     }
 
     [HttpGet("detail/{code}")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetCertificateDetail(string code)
     {
         var detail = await _certificateService.GetCertificateDetailAsync(code);

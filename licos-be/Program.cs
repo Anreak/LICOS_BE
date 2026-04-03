@@ -191,6 +191,7 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseMiddleware<licos_be.Middleware.GlobalExceptionMiddleware>();
 app.UseHttpsRedirection();
 
 app.UseCors();

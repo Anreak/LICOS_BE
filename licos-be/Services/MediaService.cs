@@ -241,10 +241,11 @@ public class MediaService : IMediaService
             throw new KeyNotFoundException("Competition not found.");
         }
 
-        // Validate basic youtube link structure
-        if (!youtubeUrl.Contains("youtube.com") && !youtubeUrl.Contains("youtu.be"))
+        // Validate basic youtube link structure with robust Regex
+        var youtubeRegex = new Regex(@"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})", RegexOptions.IgnoreCase);
+        if (youtubeUrl.Length > 500 || !youtubeRegex.IsMatch(youtubeUrl))
         {
-            throw new ArgumentException("Only YouTube video links are supported.");
+            throw new ArgumentException("Invalid YouTube URL. Please provide a direct link to a video.");
         }
 
         // Create new Media entry for video
@@ -288,7 +289,8 @@ public class MediaService : IMediaService
         foreach (var url in youtubeUrls)
         {
             // Validate basic youtube link structure
-            if (!url.Contains("youtube.com") && !url.Contains("youtu.be"))
+            var youtubeRegex = new Regex(@"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})", RegexOptions.IgnoreCase);
+            if (url.Length > 500 || !youtubeRegex.IsMatch(url))
             {
                 // Skip invalid links silently, or could throw, but for batch skipping is safer
                 continue;
