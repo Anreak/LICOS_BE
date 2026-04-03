@@ -40,12 +40,15 @@ public class AppealCaseService : IAppealCaseService
 
         // 5) Create a Conversation for direct communication between member and organizer
         var conversationId = Guid.NewGuid();
+        string rawTitle = $"Appeal: {dto.TargetScoreComponent ?? "Score Issue"} - {competition.Title}";
+        string safeTitle = rawTitle.Length > 200 ? rawTitle.Substring(0, 197) + "..." : rawTitle;
+
         var conversation = new Conversation
         {
             ConversationId = conversationId,
             CompetitionId = dto.CompetitionId,
             ConversationTypeCode = "APPEAL",
-            Title = $"Appeal: {dto.TargetScoreComponent ?? "Score Issue"} - {competition.Title}",
+            Title = safeTitle,
             InitiatorUserId = userId,
             CreatedByUserId = userId,
             IsClosed = false,
@@ -65,15 +68,18 @@ public class AppealCaseService : IAppealCaseService
             JoinedAt = now,
         });
 
-        _db.ConversationParticipants.Add(new ConversationParticipant
+        if (userId != competition.CreatedByUserId)
         {
-            ConversationParticipantId = Guid.NewGuid(),
-            ConversationId = conversationId,
-            UserId = competition.CreatedByUserId,
-            ParticipantRoleCode = "ORGANIZER",
-            IsActive = true,
-            JoinedAt = now,
-        });
+            _db.ConversationParticipants.Add(new ConversationParticipant
+            {
+                ConversationParticipantId = Guid.NewGuid(),
+                ConversationId = conversationId,
+                UserId = competition.CreatedByUserId,
+                ParticipantRoleCode = "ORGANIZER",
+                IsActive = true,
+                JoinedAt = now,
+            });
+        }
 
         // 6) Create AppealCase
         var appealCaseId = Guid.NewGuid();
@@ -108,7 +114,14 @@ public class AppealCaseService : IAppealCaseService
                 : "Appeal submitted",
         });
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException($"Lỗi cơ sở dữ liệu: {ex.InnerException?.Message ?? ex.Message}");
+        }
 
         return MapToResponse(appealCase, officialScore?.FinalScore, officialScore?.RankNumber, new List<AppealEvent>
         {
