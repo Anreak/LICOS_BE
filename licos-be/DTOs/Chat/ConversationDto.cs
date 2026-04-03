@@ -5,5 +5,6 @@
         public Guid ConversationId { get; set; }
         public string? Title { get; set; }
         public string? LastMessage { get; set; }
+        public DateTime? LastMessageTime { get; set; }
     }
 }

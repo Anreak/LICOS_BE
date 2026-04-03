@@ -189,7 +189,6 @@ public class NotificationService : INotificationService
         foreach (var payload in payloads)
         {
             if (!users.ContainsKey(payload.userId)) continue;
-
             var data = payload.data;
 
             var notification = new Notification
@@ -206,9 +205,10 @@ public class NotificationService : INotificationService
             notifications.Add(notification);
         }
 
+
         await _context.Notifications.AddRangeAsync(notifications);
         await _context.SaveChangesAsync();
-
+        Console.WriteLine($"Notifications count: {notifications.Count}");
         // gui song song email + realtime
         var tasks = notifications.Select(async n =>
         {
@@ -220,6 +220,8 @@ public class NotificationService : INotificationService
             {
                 try
                 {
+                    Console.WriteLine($"Email: {user.Email}");
+                    Console.WriteLine($"Valid: {IsValidEmail(user.Email)}");
                     await _emailService.SendEmailAsync(user.Email!, subject, body);
                 }
                 catch (Exception ex)
@@ -237,6 +239,7 @@ public class NotificationService : INotificationService
                     createdAt = n.CreatedAt,
                     isRead = n.IsRead
                 });
+
         });
 
         await Task.WhenAll(tasks);
@@ -253,18 +256,6 @@ public class NotificationService : INotificationService
             return;
         }
 
-        //await NotifyManyAsync(
-        //    adminIds,
-        //    "PENDING_ACCESS_REQUEST",
-        //    new Dictionary<string, string>
-        //    {
-        //        ["UserName"] = user.FullName,
-        //        ["Email"] = user.Email,
-        //        ["title"] = "New Access Request",
-        //        ["message"] = $"User {user.FullName} ({user.Email}) has requested access."
-        //    },
-        //    sendEmail: true
-        //);
         var payloads = adminIds.Select(adminId => (
             adminId,
             new Dictionary<string, string>
@@ -394,11 +385,13 @@ public class NotificationService : INotificationService
                 .Distinct()
                 .ToList();
 
+            // TYPE UNIQUE THEO COMPETITION
+            var type = $"CR:{competition.CompetitionId.ToString().Substring(0, 8)}";
+
             var sentUserIds = await _context.Notifications
                 .Where(n =>
                     userIds.Contains(n.ReceiverId) &&
-                    n.Type == NotificationTypes.CompetitionReminder &&
-                    n.Message.Contains(competition.CompetitionId.ToString()))
+                    n.Type == type)
                 .Select(n => n.ReceiverId)
                 .ToListAsync();
 
@@ -411,7 +404,6 @@ public class NotificationService : INotificationService
             if (!usersToSend.Any())
                 continue;
 
-            // build payload bulk
             var payloads = usersToSend.Select(p =>
             {
                 var user = p.User;
@@ -430,8 +422,7 @@ public class NotificationService : INotificationService
                 );
             }).ToList();
 
-            // BULK gui 1 lan
-            await NotifyBulkAsync(payloads, NotificationTypes.CompetitionReminder);
+            await NotifyBulkAsync(payloads, type);
         }
     }
 
@@ -485,5 +476,25 @@ public class NotificationService : INotificationService
 
         // Gọi bulk notification
         await NotifyBulkAsync(payloads, NotificationTypes.ScoreChanged);
+    }
+
+    // Notification Invite Team
+    public async Task NotifyTeamInviteAsync(Guid userId, string userName, string teamName, string competitionName)
+    {
+        var data = new Dictionary<string, string>
+        {
+            ["UserName"] = userName,
+            ["TeamName"] = teamName,
+            ["CompetitionName"] = competitionName,
+            ["title"] = "Team Invitation",
+            ["message"] = $"You have been invited to join team '{teamName}' for competition '{competitionName}'."
+        };
+
+        await NotifyAsync(
+            userId,
+            NotificationTypes.TeamInvitation,
+            data,
+            sendEmail: false 
+        );
     }
 }

@@ -157,5 +157,14 @@ namespace licos_be.Repositories
                 CriteriaScores = criteriaScores
             };
         }
+        public async Task DeleteScoreItems(Guid sheetId)
+        {
+            var items = await _context.JudgeScoreItems
+                .Where(x => x.JudgeScoreSheetId == sheetId)
+                .ToListAsync();
+
+            _context.JudgeScoreItems.RemoveRange(items);
+            await _context.SaveChangesAsync();
+        }
     }
 }

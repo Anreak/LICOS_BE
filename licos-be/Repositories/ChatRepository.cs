@@ -17,6 +17,7 @@ namespace licos_be.Repositories
         {
             return await _context.Conversations
                 .Include(c => c.Messages)
+                    .ThenInclude(m => m.SenderUser)
                 .Include(c => c.ConversationParticipants)
                 .Where(c => c.ConversationParticipants.Any(p => p.UserId == userId))
                 .OrderByDescending(c => c.LastMessageAt)
@@ -27,10 +28,14 @@ namespace licos_be.Repositories
         {
             return await _context.Conversations
                 .Include(c => c.Messages)
+                     .ThenInclude(m => m.SenderUser)
                 .Include(c => c.ConversationParticipants)
                 .FirstOrDefaultAsync(c => c.ConversationId == conversationId);
         }
-
+        public async Task<User?> GetUserByIdAsync(Guid userId)
+        {
+            return await _context.Users.FindAsync(userId);
+        }
         public async Task AddMessageAsync(Message message)
         {
             await _context.Messages.AddAsync(message);

@@ -1,5 +1,6 @@
 using licos_be.Constants;
 using licos_be.DTOs;
+using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
@@ -24,15 +25,15 @@ public class TeamService : ITeamService
     }
 
     private readonly ITeamRepository _teamRepo;
-    private readonly INotificationRepository _notificationRepo;
+    private readonly INotificationService _notificationService;
     private readonly IUserRepository _userRepo;
     private readonly IParticipantService _participantService;
     private readonly IParticipantRepository _participantRepo;
 
-    public TeamService(ITeamRepository teamRepo, INotificationRepository notificationRepo, IUserRepository userRepo, IParticipantService participantService, IParticipantRepository participantRepo)
+    public TeamService(ITeamRepository teamRepo, INotificationService notificationService, IUserRepository userRepo, IParticipantService participantService, IParticipantRepository participantRepo)
     {
         _teamRepo = teamRepo;
-        _notificationRepo = notificationRepo;
+        _notificationService = notificationService;
         _userRepo = userRepo;
         _participantService = participantService;
         _participantRepo = participantRepo;
@@ -288,16 +289,23 @@ public class TeamService : ITeamService
         _teamRepo.MarkTeamRowVersionAsModified(team);
 
         // Notification
-        var notification = new Notification
-        {
-            ReceiverId = dto.UserId,
-            Title = "Team Invitation",
-            Message = $"You have been invited to join team '{team.TeamName}' for competition '{competition.Title}'.",
-            Type = "TeamInvite",
-            IsRead = false,
-            CreatedAt = DateTime.Now
-        };
-        await _notificationRepo.AddNotificationAsync(notification);
+        //var notification = new Notification
+        //{
+        //    ReceiverId = dto.UserId,
+        //    Title = "Team Invitation",
+        //    Message = $"You have been invited to join team '{team.TeamName}' for competition '{competition.Title}'.",
+        //    Type = "TeamInvite",
+        //    IsRead = false,
+        //    CreatedAt = DateTime.Now
+        //};
+        //await _notificationRepo.AddNotificationAsync(notification);
+
+        await _notificationService.NotifyTeamInviteAsync(
+            dto.UserId,
+            targetUser.FullName ?? "User",
+            team.TeamName,
+            competition.Title
+        );
 
         await _teamRepo.SaveChangesAsync();
     }

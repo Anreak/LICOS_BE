@@ -22,5 +22,7 @@ namespace licos_be.Interfaces.IRepositories
         Task<List<Competition>> GetMyCompetitions(Guid userId);
         Task<MyCompetitionScoreDto?> GetMyCompetitionScore(Guid competitionId, Guid userId);
 
+        Task DeleteScoreItems(Guid sheetId);
+
     }
 }

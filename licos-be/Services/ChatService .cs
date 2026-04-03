@@ -18,7 +18,7 @@ namespace licos_be.Services
             _hub = hub;
         }
 
-        // 🔹 List conversations
+        // List conversations
         public async Task<List<ConversationDto>> GetConversationsAsync(Guid userId)
         {
             var conversations = await _repo.GetUserConversationsAsync(userId);
@@ -30,11 +30,16 @@ namespace licos_be.Services
                 LastMessage = c.Messages
                     .OrderByDescending(m => m.SentAt)
                     .Select(m => m.Body)
+                    .FirstOrDefault(),
+
+                LastMessageTime = c.Messages
+                    .OrderByDescending(m => m.SentAt)
+                    .Select(m => m.SentAt)
                     .FirstOrDefault()
             }).ToList();
         }
 
-        // 🔹 Get messages
+        // Get messages
         public async Task<List<MessageResponseDto>> GetMessagesAsync(Guid conversationId, Guid userId, int pageSize, DateTime? before)
         {
             var conversation = await _repo.GetByIdAsync(conversationId);
@@ -64,13 +69,15 @@ namespace licos_be.Services
                 {
                     MessageId = m.MessageId,
                     SenderUserId = m.SenderUserId,
+                    SenderName = m.SenderUser != null ? m.SenderUser.FullName : "Unknown",
+                    SenderAvatar = m.SenderUser != null ? m.SenderUser.AvatarUrl : null,
                     Body = m.Body,
-                    SentAt = m.SentAt
+                    CreatedAt = m.SentAt
                 })
                 .ToList();
         }
 
-        // 🔹 Send message
+        // Send message
         public async Task<MessageResponseDto> SendMessageAsync(Guid conversationId, Guid senderId, string content)
         {
             if (string.IsNullOrWhiteSpace(content))
@@ -106,15 +113,19 @@ namespace licos_be.Services
 
             await _repo.SaveChangesAsync();
 
+            var sender = await _repo.GetUserByIdAsync(senderId);
+
             var dto = new MessageResponseDto
             {
                 MessageId = message.MessageId,
                 SenderUserId = senderId,
+                SenderName = sender?.FullName ?? "Unknown",
+                SenderAvatar = sender?.AvatarUrl,
                 Body = message.Body,
-                SentAt = message.SentAt
+                CreatedAt = message.SentAt.ToUniversalTime()
             };
 
-            // 🔥 Realtime theo conversation
+            // Realtime theo conversation
             await _hub.Clients.Group(conversationId.ToString())
                 .SendAsync("ReceiveMessage", dto);
 
