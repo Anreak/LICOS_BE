@@ -89,7 +89,7 @@ namespace licos_be.Services
       
         public async Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request)
         {
-            if (request.Scores == null || !request.Scores.Any())
+            if (request.Scores == null || request.Scores.Count == 0)
                 throw new Exception("Score list cannot be empty");
 
             var submission = await _submissionRepository.GetById(submissionId);
@@ -192,7 +192,7 @@ namespace licos_be.Services
         // =====================================================
         public async Task<string> UpdateScoreAsync(Guid submissionId, Guid judgeId, ScoreRequestDto request)
         {
-            if (request.Scores == null || !request.Scores.Any())
+            if (request.Scores == null || request.Scores.Count == 0)
                 throw new Exception("Score list cannot be empty");
 
             var submission = await _submissionRepository.GetById(submissionId);
@@ -329,7 +329,7 @@ namespace licos_be.Services
                 .ToListAsync();
 
             // CREATE nếu chưa có
-            if (!officialScores.Any())
+            if (officialScores.Count == 0)
             {
                 var latestVersions = await _context.SubmissionVersions
                     .GroupBy(v => v.SubmissionId)
@@ -356,7 +356,7 @@ namespace licos_be.Services
                 }).ToList();
 
                 await _context.OfficialScores.AddRangeAsync(officialScores);
-                await _context.SaveChangesAsync(); // 🔥 đảm bảo có record
+                await _context.SaveChangesAsync(); 
             }
 
             // =========================
@@ -386,7 +386,7 @@ namespace licos_be.Services
                 })
                 .ToDictionaryAsync(x => x.SubmissionId, x => x.Count);
 
-            var maxLike = likeDict.Any() ? likeDict.Values.Max() : 0;
+            var maxLike = likeDict.Count > 0 ? likeDict.Values.Max() : 0;
 
             // =========================
             // CALCULATE
@@ -470,7 +470,7 @@ namespace licos_be.Services
             }
         }
 
-        private decimal CalculateFinalScore(
+        private static decimal CalculateFinalScore(
             string evaluationMode,
             decimal organizerScore,
             decimal likeScore,
