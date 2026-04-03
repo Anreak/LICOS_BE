@@ -43,7 +43,7 @@ public class ParticipantService : IParticipantService
         {
             CompetitionId = competitionId,
             UserId = userId,
-            RegistrationStatusCode = "APPROVED",
+            RegistrationStatusCode = "REGISTERED",
             RegisteredAt = DateTime.Now
         };
         await _participantRepo.AddParticipantAsync(participant);

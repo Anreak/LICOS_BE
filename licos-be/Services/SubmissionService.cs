@@ -41,8 +41,8 @@ public class SubmissionService : ISubmissionService
             .FirstOrDefaultAsync(p =>
                 p.CompetitionId == dto.CompetitionId
                 && p.UserId == userId
-                && p.RegistrationStatusCode == "APPROVED")
-            ?? throw new InvalidOperationException("You are not an approved participant in this competition.");
+                && p.RegistrationStatusCode == "REGISTERED")
+            ?? throw new InvalidOperationException("You are not an active participant in this competition.");
 
         // 3) Check if user already has a submission for this competition
         var existingSubmission = await _db.Submissions

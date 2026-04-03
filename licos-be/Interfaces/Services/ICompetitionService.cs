@@ -20,6 +20,17 @@ public interface ICompetitionService
     Task<IReadOnlyCollection<CompetitionResponse>> GetMentorMonitorQueueAsync(
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<CompetitionParticipantSummaryResponse>> GetParticipantsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionParticipantRemoveResponse> RemoveParticipantAsync(
+        Guid competitionId,
+        Guid participantId,
+        Guid currentUserId,
+        CompetitionParticipantRemoveRequest request,
+        CancellationToken cancellationToken);
+
     Task<AuthCompetitionGroupedListResponse> GetAuthCompetitionListAsync(
         string? status,
         CancellationToken cancellationToken);

@@ -63,6 +63,57 @@ public sealed class CompetitionsController(
         return Ok(queue);
     }
 
+    [HttpGet("{competitionId:guid}/participants")]
+    [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
+    public async Task<ActionResult<IReadOnlyCollection<CompetitionParticipantSummaryResponse>>> GetParticipantsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var participants = await _competitionService.GetParticipantsAsync(competitionId, cancellationToken);
+            return Ok(participants);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+    }
+
+    [HttpPost("{competitionId:guid}/participants/{participantId:guid}/remove")]
+    [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
+    public async Task<ActionResult<CompetitionParticipantRemoveResponse>> RemoveParticipantAsync(
+        Guid competitionId,
+        Guid participantId,
+        [FromBody] CompetitionParticipantRemoveRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var result = await _competitionService.RemoveParticipantAsync(
+                competitionId,
+                participantId,
+                currentUserId,
+                request,
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to remove participant.");
+        }
+    }
+
     [HttpGet("{competitionId:guid}", Name = "GetCompetitionById")]
     [Authorize(Roles = RoleOrganizer + "," + RoleMentor)]
     public async Task<ActionResult<CompetitionResponse>> GetByIdAsync(

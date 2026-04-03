@@ -67,6 +67,12 @@ namespace licos_be.Services
                         $"At: <b>{data["AtUtc"]}</b><br/>" +
                         (string.IsNullOrWhiteSpace(data["Note"]) ? "" : $"Note: {data["Note"]}")
                     );
+                case "PARTICIPANT_REMOVED":
+                    return (
+                        $"Participation Updated: {data["CompetitionName"]}",
+                        $"Your participant status in <b>{data["CompetitionName"]}</b> was changed to <b>{data["RemovalType"]}</b>.<br/>" +
+                        $"Reason: <b>{data["Reason"]}</b>"
+                    );
                 case "ACCESS_APPROVED":
                     return (
                         "Access Approved",

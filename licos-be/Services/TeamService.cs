@@ -137,7 +137,7 @@ public class TeamService : ITeamService
             var participant = await _participantRepo.GetParticipantAsync(dto.CompetitionId, leaderId);
             if (participant != null)
             {
-                participant.RegistrationStatusCode = "APPROVED";
+                participant.RegistrationStatusCode = "REGISTERED";
                 await _participantRepo.UpdateParticipantAsync(participant);
             }
         }
@@ -428,7 +428,7 @@ public class TeamService : ITeamService
                         var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
                         if (p != null)
                         {
-                            p.RegistrationStatusCode = "APPROVED";
+                            p.RegistrationStatusCode = "REGISTERED";
                             await _participantRepo.UpdateParticipantAsync(p);
                         }
                     }
@@ -439,7 +439,7 @@ public class TeamService : ITeamService
                     var newP = await _participantRepo.GetParticipantAsync(team.CompetitionId, userId);
                     if (newP != null)
                     {
-                        newP.RegistrationStatusCode = "APPROVED";
+                        newP.RegistrationStatusCode = "REGISTERED";
                         await _participantRepo.UpdateParticipantAsync(newP);
                     }
                 }

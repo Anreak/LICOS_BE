@@ -392,3 +392,64 @@ public sealed class CompetitionResultItemResponse
 
     public DateTime? LatestSubmittedAt { get; init; }
 }
+
+public sealed class CompetitionParticipantSummaryResponse
+{
+    public Guid ParticipantId { get; init; }
+
+    public Guid CompetitionId { get; init; }
+
+    public Guid UserId { get; init; }
+
+    public string DisplayName { get; init; } = string.Empty;
+
+    public string? Email { get; init; }
+
+    public string? AvatarUrl { get; init; }
+
+    public string RegistrationStatusCode { get; init; } = string.Empty;
+
+    public DateTime RegisteredAt { get; init; }
+
+    public DateTime? WithdrawnAt { get; init; }
+
+    public DateTime? DisqualifiedAt { get; init; }
+
+    public string? Notes { get; init; }
+
+    public Guid? TeamId { get; init; }
+
+    public string? TeamName { get; init; }
+
+    public bool IsActiveTeamMember { get; init; }
+
+    public bool IsTeamLeader { get; init; }
+}
+
+public sealed class CompetitionParticipantRemoveRequest
+{
+    public string? RemovalTypeCode { get; init; }
+
+    public string? Reason { get; init; }
+
+    public Guid? ReplacementCaptainUserId { get; init; }
+}
+
+public sealed class CompetitionParticipantRemoveResponse
+{
+    public required CompetitionParticipantSummaryResponse Participant { get; init; }
+
+    public required string PreviousParticipantStatusCode { get; init; }
+
+    public required string NewParticipantStatusCode { get; init; }
+
+    public bool TeamMemberDeactivated { get; init; }
+
+    public bool CaptainReassigned { get; init; }
+
+    public bool TeamSubmissionDisqualified { get; init; }
+
+    public Guid? TeamId { get; init; }
+
+    public string? TeamName { get; init; }
+}
