@@ -412,6 +412,37 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             .CountAsync(cancellationToken);
     }
 
+    public async Task<int> CountParticipatingTeamsViolatingTeamSizeAsync(
+        Guid competitionId,
+        byte? minTeamMembers,
+        byte? maxTeamMembers,
+        CancellationToken cancellationToken)
+    {
+        var activeMemberCounts = _dbContext.TeamMembers
+            .AsNoTracking()
+            .Where(x => x.State)
+            .GroupBy(x => x.TeamId)
+            .Select(x => new
+            {
+                TeamId = x.Key,
+                ActiveMemberCount = x.Count()
+            });
+
+        var violatingTeamQuery =
+            from team in _dbContext.Teams.AsNoTracking()
+            where team.CompetitionId == competitionId
+                  && team.Status == TeamStatusCode.Participating
+            join memberCount in activeMemberCounts
+                on team.TeamId equals memberCount.TeamId into memberCountGroup
+            from memberCount in memberCountGroup.DefaultIfEmpty()
+            let activeMemberCount = memberCount == null ? 0 : memberCount.ActiveMemberCount
+            where (!minTeamMembers.HasValue || activeMemberCount < minTeamMembers.Value)
+                  || (!maxTeamMembers.HasValue || activeMemberCount > maxTeamMembers.Value)
+            select team.TeamId;
+
+        return await violatingTeamQuery.CountAsync(cancellationToken);
+    }
+
     public async Task<Submission?> GetParticipantSubmissionAsync(
         Guid competitionId,
         Guid participantId,
@@ -515,6 +546,18 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             .Where(x => x.CompetitionId == competitionId && x.IsActive)
             .Select(x => x.WeightPct)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<decimal> GetCommittedPrizeMonetaryTotalAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        var committedTotal = await _dbContext.Prizes
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId)
+            .SumAsync(x => (decimal?)x.MonetaryValue, cancellationToken);
+
+        return committedTotal ?? 0m;
     }
 
     public async Task<IReadOnlyCollection<Guid>> GetActiveOrganizerUserIdsAsync(

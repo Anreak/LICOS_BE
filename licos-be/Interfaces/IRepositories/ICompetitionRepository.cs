@@ -72,6 +72,12 @@ public interface ICompetitionRepository
         Guid teamId,
         CancellationToken cancellationToken);
 
+    Task<int> CountParticipatingTeamsViolatingTeamSizeAsync(
+        Guid competitionId,
+        byte? minTeamMembers,
+        byte? maxTeamMembers,
+        CancellationToken cancellationToken);
+
     Task<Submission?> GetParticipantSubmissionAsync(
         Guid competitionId,
         Guid participantId,
@@ -109,6 +115,10 @@ public interface ICompetitionRepository
         CancellationToken cancellationToken);
 
     Task<IReadOnlyCollection<decimal>> GetActiveScoringCriteriaWeightsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<decimal> GetCommittedPrizeMonetaryTotalAsync(
         Guid competitionId,
         CancellationToken cancellationToken);
 

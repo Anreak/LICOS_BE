@@ -600,6 +600,11 @@ public sealed class CompetitionsController(
 
             if (sqlException.Number is >= 50010 and <= 50099)
             {
+                if (sqlException.Number is 50029 or 50030)
+                {
+                    return Conflict(sqlException.Message);
+                }
+
                 return BadRequest(sqlException.Message);
             }
 
