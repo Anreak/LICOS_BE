@@ -34,6 +34,7 @@ public class PrizeService : IPrizeService
             PrizeDescription = p.PrizeDescription,
             MonetaryValue = p.MonetaryValue,
             CertificateTemplateId = p.CertificateTemplateId,
+            CertificateTemplateImageUrl = p.CertificateTemplate?.BackgroundMedia?.Url,
             RankFrom = p.RankFrom,
             RankTo = p.RankTo,
             Rewards = p.Rewards.Select(r => new PrizeRewardDto

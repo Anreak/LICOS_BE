@@ -17,6 +17,7 @@ public class PrizeRepository : IPrizeRepository
     {
         return await _context.Prizes
             .Include(p => p.CertificateTemplate)
+                .ThenInclude(ct => ct.BackgroundMedia)
             .Include(p => p.Rewards)
                 .ThenInclude(r => r.Image)
             .Where(p => p.CompetitionId == competitionId)
@@ -27,6 +28,7 @@ public class PrizeRepository : IPrizeRepository
     {
         return await _context.Prizes
             .Include(p => p.CertificateTemplate)
+                .ThenInclude(ct => ct.BackgroundMedia)
             .Include(p => p.Rewards)
                 .ThenInclude(r => r.Image)
             .FirstOrDefaultAsync(p => p.PrizeId == prizeId);
