@@ -253,7 +253,18 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.EvaluationModeCode)
                 .HasMaxLength(20)
                 .IsUnicode(false);
+            entity.Property(e => e.FundingSourceCode)
+                .HasMaxLength(16)
+                .IsUnicode(false)
+                .HasDefaultValue("LAB");
             entity.Property(e => e.LikeWeightPct).HasColumnType("decimal(5, 2)");
+            entity.Property(e => e.MentorReviewNote).HasMaxLength(1000);
+            entity.Property(e => e.MentorReviewedAt).HasPrecision(0);
+            entity.Property(e => e.MentorReviewRequestedAt).HasPrecision(0);
+            entity.Property(e => e.MentorReviewStatusCode)
+                .HasMaxLength(16)
+                .IsUnicode(false)
+                .HasDefaultValue("NOT_REQUESTED");
             entity.Property(e => e.OrganizerWeightPct)
                 .HasDefaultValue(100.00m)
                 .HasColumnType("decimal(5, 2)");
@@ -278,6 +289,9 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.SubmissionCloseAt).HasPrecision(0);
             entity.Property(e => e.SubmissionOpenAt).HasPrecision(0);
             entity.Property(e => e.Summary).HasMaxLength(1000);
+            entity.Property(e => e.TotalBudgetVnd)
+                .HasDefaultValue(0m)
+                .HasColumnType("decimal(18, 2)");
             entity.Property(e => e.Title).HasMaxLength(200);
             entity.Property(e => e.UpdatedAt)
                 .HasPrecision(0)
@@ -293,6 +307,14 @@ public partial class LicosDbContext : DbContext
                 .HasForeignKey(d => d.CreatedByUserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Competitions_CreatedByUser");
+
+            entity.HasOne(d => d.MentorReviewRequestedByUser).WithMany(p => p.CompetitionMentorReviewRequestedByUsers)
+                .HasForeignKey(d => d.MentorReviewRequestedByUserId)
+                .HasConstraintName("FK_Competitions_MentorReviewRequestedByUser");
+
+            entity.HasOne(d => d.MentorReviewedByUser).WithMany(p => p.CompetitionMentorReviewedByUsers)
+                .HasForeignKey(d => d.MentorReviewedByUserId)
+                .HasConstraintName("FK_Competitions_MentorReviewedByUser");
 
             entity.HasOne(d => d.PausedByUser).WithMany(p => p.CompetitionPausedByUsers)
                 .HasForeignKey(d => d.PausedByUserId)
@@ -1165,6 +1187,8 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .HasDefaultValue("PENDING");
+            entity.Property(e => e.TimeZoneId).HasMaxLength(64);
+            entity.Property(e => e.TimeZoneUpdatedAt).HasPrecision(0);
         });
 
         modelBuilder.Entity<UserSystemRole>(entity =>
