@@ -42,6 +42,7 @@ public class TokenService : ITokenService
             new Claim(ClaimTypes.Name, string.IsNullOrWhiteSpace(user.FullName) ? user.Email : user.FullName),
             new Claim("google_sub", user.GoogleSub ?? string.Empty),
             new Claim("tz", string.IsNullOrWhiteSpace(timeZoneId) ? "UTC" : timeZoneId),
+            new Claim("avatar_url", user.AvatarUrl ?? string.Empty),
         };
 
         // Add one Role claim per role code

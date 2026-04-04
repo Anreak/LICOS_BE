@@ -13,12 +13,18 @@ namespace licos_be.Repositories
             _context = context;
         }
 
+        // =========================
+        // QUERY
+        // =========================
         public async Task<Competition?> GetByIdAsync(Guid competitionId)
         {
             return await _context.Competitions
                 .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
         }
 
+        // =========================
+        // COMMAND
+        // =========================
         public async Task UpdateAsync(Competition competition)
         {
             _context.Competitions.Update(competition);

@@ -23,15 +23,17 @@ namespace licos_be.Controllers
             _logger = logger;
         }
 
+        //GET /api/finalize/finalize-preview/{competitionId}
         [HttpGet("finalize-preview/{competitionId}")]
         [Authorize(Roles = RoleOrganizer)]
         public async Task<IActionResult> GetFinalizePreview(Guid competitionId)
         {
-            var result = await _finalizeCompetitionService.GetFinalizePreview(competitionId);
+            var result = await _finalizeCompetitionService.GetFinalizePreviewAsync(competitionId);
             return Ok(result);
         }
 
         /// UC-39: Finalize competition 
+        // POST /api/finalize/competition/{competitionId}
         [HttpPost("competition/{competitionId}")]
         [Authorize(Roles = RoleOrganizer)]
         public async Task<IActionResult> FinalizeCompetition(Guid competitionId)
@@ -59,15 +61,17 @@ namespace licos_be.Controllers
             });
         }
 
+        // GET /api/finalize/leaderboard-preview/{competitionId}?search={search}
         [HttpGet("leaderboard-preview/{competitionId}")]
         [Authorize(Roles = RoleOrganizer)]
         public async Task<IActionResult> GetPreview(Guid competitionId, [FromQuery] string? search)
         {
-            var result = await _finalizeCompetitionService.GetLeaderboardPreview(competitionId, search);
+            var result = await _finalizeCompetitionService.GetLeaderboardPreviewAsync(competitionId, search);
             return Ok(result);
         }
 
         /// UC-52: Publish Competition Result
+        // POST /api/finalize/competition/{competitionId}/publish
         [HttpPost("competition/{competitionId}/publish")]
         [Authorize(Roles = RoleOrganizer)]
         public async Task<IActionResult> PublishResults(Guid competitionId)
@@ -91,6 +95,7 @@ namespace licos_be.Controllers
             });
         }
 
+        //GET /api/finalize/competition/{competitionId}/leaderboard?search={search}
         [HttpGet("competition/{competitionId}/leaderboard")]
         public async Task<IActionResult> GetPublicLeaderboard(Guid competitionId, [FromQuery] string? search)
         {
@@ -102,7 +107,6 @@ namespace licos_be.Controllers
 
             return Ok(result);
         }
-
         private Guid GetCurrentUserId()
         {
             var claim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;

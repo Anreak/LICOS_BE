@@ -40,12 +40,15 @@ public class AppealCaseService : IAppealCaseService
 
         // 5) Create a Conversation for direct communication between member and organizer
         var conversationId = Guid.NewGuid();
+        string rawTitle = $"Appeal: {dto.TargetScoreComponent ?? "Score Issue"} - {competition.Title}";
+        string safeTitle = rawTitle.Length > 200 ? rawTitle.Substring(0, 197) + "..." : rawTitle;
+
         var conversation = new Conversation
         {
             ConversationId = conversationId,
             CompetitionId = dto.CompetitionId,
             ConversationTypeCode = "APPEAL",
-            Title = $"Appeal: {dto.TargetScoreComponent ?? "Score Issue"} - {competition.Title}",
+            Title = safeTitle,
             InitiatorUserId = userId,
             CreatedByUserId = userId,
             IsClosed = false,
@@ -65,15 +68,18 @@ public class AppealCaseService : IAppealCaseService
             JoinedAt = now,
         });
 
-        _db.ConversationParticipants.Add(new ConversationParticipant
+        if (userId != competition.CreatedByUserId)
         {
-            ConversationParticipantId = Guid.NewGuid(),
-            ConversationId = conversationId,
-            UserId = competition.CreatedByUserId,
-            ParticipantRoleCode = "ORGANIZER",
-            IsActive = true,
-            JoinedAt = now,
-        });
+            _db.ConversationParticipants.Add(new ConversationParticipant
+            {
+                ConversationParticipantId = Guid.NewGuid(),
+                ConversationId = conversationId,
+                UserId = competition.CreatedByUserId,
+                ParticipantRoleCode = "ORGANIZER",
+                IsActive = true,
+                JoinedAt = now,
+            });
+        }
 
         // 6) Create AppealCase
         var appealCaseId = Guid.NewGuid();
@@ -85,7 +91,7 @@ public class AppealCaseService : IAppealCaseService
             RequesterUserId = userId,
             DirectConversationId = conversationId,
             OfficialScoreId = officialScore?.OfficialScoreId,
-            StatusCode = "OPEN",
+            StatusCode = "PROCESSING",
             SubmittedAt = now,
             DueAt = competition.AppealCloseAt,
             AssignedOrganizerUserId = competition.CreatedByUserId,
@@ -108,9 +114,16 @@ public class AppealCaseService : IAppealCaseService
                 : "Appeal submitted",
         });
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException($"Lỗi cơ sở dữ liệu: {ex.InnerException?.Message ?? ex.Message}");
+        }
 
-        return MapToResponse(appealCase, officialScore?.FinalScore, new List<AppealEvent>
+        return MapToResponse(appealCase, officialScore?.FinalScore, officialScore?.RankNumber, new List<AppealEvent>
         {
             new()
             {
@@ -136,7 +149,7 @@ public class AppealCaseService : IAppealCaseService
             .ToListAsync();
 
         return appeals.Select(a =>
-            MapToResponse(a, a.OfficialScore?.FinalScore, a.AppealEvents.ToList())
+            MapToResponse(a, a.OfficialScore?.FinalScore, a.OfficialScore?.RankNumber, a.AppealEvents.ToList())
         ).ToList();
     }
 
@@ -155,7 +168,7 @@ public class AppealCaseService : IAppealCaseService
         if (appeal.RequesterUserId != userId)
             throw new UnauthorizedAccessException("You do not have permission to view this appeal.");
 
-        return MapToResponse(appeal, appeal.OfficialScore?.FinalScore, appeal.AppealEvents.ToList());
+        return MapToResponse(appeal, appeal.OfficialScore?.FinalScore, appeal.OfficialScore?.RankNumber, appeal.AppealEvents.ToList());
     }
 
     // ───────── Organizer: Get All Appeals across all competitions ─────────
@@ -187,7 +200,7 @@ public class AppealCaseService : IAppealCaseService
             .ToDictionaryAsync(c => c.CompetitionId, c => c.Title);
 
         return appeals.Select(a =>
-            MapToResponse(a, a.OfficialScore?.FinalScore, a.AppealEvents.ToList(),
+            MapToResponse(a, a.OfficialScore?.FinalScore, a.OfficialScore?.RankNumber, a.AppealEvents.ToList(),
                 competitionTitles.GetValueOrDefault(a.CompetitionId))
         ).ToList();
     }
@@ -213,7 +226,7 @@ public class AppealCaseService : IAppealCaseService
             .ToListAsync();
 
         return appeals.Select(a =>
-            MapToResponse(a, a.OfficialScore?.FinalScore, a.AppealEvents.ToList(), competition.Title)
+            MapToResponse(a, a.OfficialScore?.FinalScore, a.OfficialScore?.RankNumber, a.AppealEvents.ToList(), competition.Title)
         ).ToList();
     }
 
@@ -233,7 +246,7 @@ public class AppealCaseService : IAppealCaseService
         if (appeal.AssignedOrganizerUserId != organizerUserId)
             throw new UnauthorizedAccessException("Only the assigned organizer can resolve this appeal.");
 
-        if (appeal.StatusCode is "RESOLVED" or "REJECTED" or "CLOSED")
+        if (appeal.StatusCode is "PROCESSED" or "REJECTED" or "CLOSED")
             throw new InvalidOperationException($"Appeal case is already {appeal.StatusCode}.");
 
         var now = DateTime.UtcNow;
@@ -242,33 +255,39 @@ public class AppealCaseService : IAppealCaseService
         var newStatus = dto.ActionTaken?.ToUpperInvariant() switch
         {
             "REJECTED" => "REJECTED",
-            _ => "RESOLVED"
+            _ => "PROCESSED"
         };
+
+        // Capture old score before any changes
+        var oldFinalScore = appeal.OfficialScore?.FinalScore;
 
         appeal.StatusCode = newStatus;
         appeal.ResolutionSummary = dto.ResolutionSummary;
         appeal.ResolvedAt = now;
+        appeal.ClosedAt = now;
         appeal.UpdatedAt = now;
 
-        // Create resolution event
+        // Create resolution event with old/new score values
         _db.AppealEvents.Add(new AppealEvent
         {
             AppealEventId = Guid.NewGuid(),
             AppealCaseId = appealCaseId,
-            EventTypeCode = newStatus,
+            EventTypeCode = newStatus == "REJECTED" ? "REJECTED" : "APPROVED",
             EventByUserId = organizerUserId,
             EventAt = now,
-            EventNote = $"Action: {dto.ActionTaken}. {dto.ResolutionSummary}",
+            EventNote = dto.ResolutionSummary,
+            OldValue = oldFinalScore?.ToString(),
+            NewValue = newStatus == "REJECTED" ? oldFinalScore?.ToString() : null,
         });
 
         await _db.SaveChangesAsync();
 
-        return MapToResponse(appeal, appeal.OfficialScore?.FinalScore, appeal.AppealEvents.ToList());
+        return MapToResponse(appeal, appeal.OfficialScore?.FinalScore, appeal.OfficialScore?.RankNumber, appeal.AppealEvents.ToList());
     }
 
     // ───────── Mappers ─────────
     private static AppealCaseResponseDto MapToResponse(
-        AppealCase appealCase, decimal? officialScoreValue, List<AppealEvent> events,
+        AppealCase appealCase, decimal? officialScoreValue, int? rankNumber, List<AppealEvent> events,
         string? competitionTitle = null)
     {
         return new AppealCaseResponseDto
@@ -281,8 +300,10 @@ public class AppealCaseService : IAppealCaseService
             AppealReason = appealCase.AppealReason,
             ResolutionSummary = appealCase.ResolutionSummary,
             OfficialScoreValue = officialScoreValue,
+            RankNumber = rankNumber,
             ConversationId = appealCase.DirectConversationId,
             RequesterUserName = appealCase.RequesterUser?.FullName,
+            RequesterEmail = appealCase.RequesterUser?.Email,
             SubmittedAt = appealCase.SubmittedAt,
             ResolvedAt = appealCase.ResolvedAt,
             ClosedAt = appealCase.ClosedAt,
@@ -295,7 +316,10 @@ public class AppealCaseService : IAppealCaseService
                     EventTypeCode = e.EventTypeCode,
                     EventAt = e.EventAt,
                     EventNote = e.EventNote,
+                    EventByUserId = e.EventByUserId,
                     EventByUserName = e.EventByUser?.FullName,
+                    OldValue = e.OldValue,
+                    NewValue = e.NewValue,
                 }).ToList(),
         };
     }

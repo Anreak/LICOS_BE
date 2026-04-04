@@ -1,4 +1,5 @@
-﻿using licos_be.Interfaces.IServices;
+﻿using licos_be.Constants;
+using licos_be.Interfaces.IServices;
 
 namespace licos_be.Services
 {
@@ -8,44 +9,55 @@ namespace licos_be.Services
             string type,
             Dictionary<string, string> data)
         {
-            switch (type)
+            var baseType = MapType(type);
+
+            switch (baseType)
             {
-                case "COMPETITION_REMINDER":
+                case NotificationTypes.CompetitionReminder:
                     return (
                         $"Reminder: {data["CompetitionName"]}",
                         $"Dear {data["UserName"]},<br/>" +
                         $"Event <b>{data["CompetitionName"]}</b> will start at {data["StartTime"]}."
                     );
 
-                case "COMPETITION_RESULT":
+                case NotificationTypes.CompetitionResult:
                     return (
                         $"Result: {data["CompetitionName"]}",
                         $"The results for <b>{data["CompetitionName"]}</b> have been published."
                     );
 
-                case "COMPETITION_CANCELLED":
+                case NotificationTypes.CompetitionCancelled:
                     return (
                         $"Event Cancelled: {data["CompetitionName"]}",
                         $"We regret to inform that <b>{data["CompetitionName"]}</b> has been cancelled."
                     );
 
-                case "PENDING_ACCESS_REQUEST":
+                case NotificationTypes.PendingAccessRequest:
                     return (
                         "New Access Request",
                         $"User <b>{data["UserName"]}</b> has requested access to the system."
                     );
 
-                case "SUBMISSION_DEADLINE_REMINDER":
+                case NotificationTypes.SubmissionDeadlineReminder:
                     return (
-                        $"Submission Deadline Reminder",
+                        "Submission Deadline Reminder",
                         $"Dear {data["UserName"]},<br/>" +
                         $"Your submission for <b>{data["CompetitionName"]}</b> closes at <b>{data["Deadline"]}</b>."
                     );
 
-                case "SCORE_CHANGED":
+                case NotificationTypes.ScoreChanged:
+                    string previousScore = data.ContainsKey("PreviousScore") ? data["PreviousScore"] : "N/A";
+                    string updatedBy = data.ContainsKey("UpdatedBy") ? data["UpdatedBy"] : "Judge";
+                    string updatedAt = data.ContainsKey("UpdatedAt") ? data["UpdatedAt"] : DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm UTC");
+
                     return (
-                        $"Score Updated",
-                        $"Your score for <b>{data["CompetitionName"]}</b> has been updated to <b>{data["Score"]}</b>."
+                        "Score Updated",
+                        $"Dear {data["UserName"]},<br/>" +
+                        $"Your score for <b>{data["CompetitionName"]}</b> has been updated.<br/>" +
+                        $"<b>Previous Score:</b> {previousScore}<br/>" +
+                        $"<b>New Score:</b> {data["Score"]}<br/>" +
+                        $"<b>Updated By:</b> {updatedBy}<br/>" +
+                        $"<b>Updated At:</b> {updatedAt}<br/>"
                     );
                 case "COMPETITION_SUSPENDED":
                     return (
@@ -73,16 +85,58 @@ namespace licos_be.Services
                         $"Your participant status in <b>{data["CompetitionName"]}</b> was changed to <b>{data["RemovalType"]}</b>.<br/>" +
                         $"Reason: <b>{data["Reason"]}</b>"
                     );
-                case "ACCESS_APPROVED":
+                case NotificationTypes.AccessApproved:
                     return (
                         "Access Approved",
                         $"Dear {data["UserName"]},<br/>" +
                         $"Your access request has been <b>approved</b>.<br/>" +
                         $"You can now log in."
                     );
+
                 default:
                     return ("Notification", "You have a new notification.");
             }
+        }
+
+        // 🔥 FIX CHUẨN: hỗ trợ cả SHORT + FULL
+        private string MapType(string type)
+        {
+            if (string.IsNullOrEmpty(type))
+                return type;
+
+            // SHORT TYPE
+            if (type.StartsWith("CR:"))
+                return NotificationTypes.CompetitionReminder;
+
+            if (type.StartsWith("RS:"))
+                return NotificationTypes.CompetitionResult;
+
+            if (type.StartsWith("CC:"))
+                return NotificationTypes.CompetitionCancelled;
+
+            // FULL TYPE (phòng trường hợp dùng trực tiếp constant)
+            if (type.StartsWith(NotificationTypes.CompetitionReminder))
+                return NotificationTypes.CompetitionReminder;
+
+            if (type.StartsWith(NotificationTypes.CompetitionResult))
+                return NotificationTypes.CompetitionResult;
+
+            if (type.StartsWith(NotificationTypes.CompetitionCancelled))
+                return NotificationTypes.CompetitionCancelled;
+
+            if (type.StartsWith(NotificationTypes.PendingAccessRequest))
+                return NotificationTypes.PendingAccessRequest;
+
+            if (type.StartsWith(NotificationTypes.SubmissionDeadlineReminder))
+                return NotificationTypes.SubmissionDeadlineReminder;
+
+            if (type.StartsWith(NotificationTypes.ScoreChanged))
+                return NotificationTypes.ScoreChanged;
+
+            if (type.StartsWith(NotificationTypes.AccessApproved))
+                return NotificationTypes.AccessApproved;
+
+            return type;
         }
     }
 }

@@ -10,6 +10,7 @@
 
         // UC-47
         public const string PendingAccessRequest = "PENDING_ACCESS_REQUEST";
+        public const string AccessApproved = "ACCESS_APPROVED";
 
         // UC-48
         public const string SubmissionDeadlineReminder = "SUBMISSION_DEADLINE_REMINDER";
@@ -23,6 +24,7 @@
 
         // UC-ORG-04
         public const string ParticipantRemoved = "PARTICIPANT_REMOVED";
+
     }
 }
 

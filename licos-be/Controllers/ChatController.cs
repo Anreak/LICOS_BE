@@ -1,0 +1,65 @@
+﻿using licos_be.DTOs.Chat;
+using licos_be.Interfaces.IServices;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+
+namespace licos_be.Controllers
+{
+    [Authorize]
+    [Route("api/[controller]")]
+    [ApiController]
+    public class ChatController : ControllerBase
+    {
+        private readonly IChatService _service;
+
+        public ChatController(IChatService service)
+        {
+            _service = service;
+        }
+        // GET: api/chat/conversations
+        [HttpGet("conversations")]
+        public async Task<IActionResult> GetConversations()
+        {
+            try
+            {
+                var userId = GetCurrentUserId();
+                var result = await _service.GetConversationsAsync(userId);
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+        }
+
+        // GET: api/chat/{conversationId}/messages
+        [HttpGet("{conversationId}/messages")]
+        public async Task<IActionResult> GetMessages(Guid conversationId, int pageSize = 20, DateTime? before = null)
+        {
+            var userId = GetCurrentUserId();
+            var result = await _service.GetMessagesAsync(conversationId, userId, pageSize, before);
+            return Ok(result);
+        }
+
+        // POST: api/chat/{conversationId}/send
+        [HttpPost("{conversationId}/send")]
+        public async Task<IActionResult> Send(Guid conversationId, [FromBody] SendMessageRequestDto request)
+        {
+            var userId = GetCurrentUserId();
+            var result = await _service.SendMessageAsync(conversationId, userId, request.Content);
+            return Ok(result);
+        }
+    
+        private Guid GetCurrentUserId()
+        {
+            var claim = User.FindFirst(ClaimTypes.NameIdentifier)
+                ?? User.FindFirst("sub");
+
+            if (claim == null)
+                throw new UnauthorizedAccessException("UserId not found");
+
+            return Guid.Parse(claim.Value);
+        }
+    }
+}

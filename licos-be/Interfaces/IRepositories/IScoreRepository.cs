@@ -6,19 +6,41 @@ namespace licos_be.Interfaces.IRepositories
 {
     public interface IScoreRepository
     {
-        Task SaveScoreSheet(JudgeScoreSheet sheet);
-
-        Task SaveScoreItems(List<JudgeScoreItem> items);
-
-        Task UpdateScoreSheet(JudgeScoreSheet sheet);
-
-        Task<List<ScoringCriterion>> GetCriteriaByCompetition(Guid competitionId);
-
-        Task<JudgeScoreSheet?> GetScoreSheet(Guid submissionId, Guid judgeId);
-
-        Task<List<JudgeScoreItem>> GetScoreItems(Guid sheetId);
-        Task<ScoreSubmissionDetailDto?> GetScoreSubmissionDetail(Guid submissionId);
+        // =========================
+        // TRANSACTION
+        // =========================
         Task<IDbContextTransaction> BeginTransactionAsync();
 
+        // =========================
+        // SCORE SHEET (Judge)
+        // =========================
+        Task SaveScoreSheet(JudgeScoreSheet sheet);
+        Task UpdateScoreSheet(JudgeScoreSheet sheet);
+
+        Task<JudgeScoreSheet?> GetScoreSheet(Guid submissionId, Guid judgeId);
+        Task<JudgeScoreSheet?> GetJudgeScoreSheet(Guid submissionId, Guid competitionId);
+
+        // =========================
+        // SCORE ITEMS
+        // =========================
+        Task SaveScoreItems(List<JudgeScoreItem> items);
+        Task<List<JudgeScoreItem>> GetScoreItems(Guid sheetId);
+        Task DeleteScoreItems(Guid sheetId);
+
+        // =========================
+        // CRITERIA
+        // =========================
+        Task<List<ScoringCriterion>> GetCriteriaByCompetition(Guid competitionId);
+
+        // =========================
+        // SUBMISSION DETAIL
+        // =========================
+        Task<ScoreSubmissionDetailDto?> GetScoreSubmissionDetail(Guid submissionId);
+
+        // =========================
+        // USER / COMPETITION SCORE
+        // =========================
+        Task<List<Competition>> GetMyCompetitions(Guid userId);
+        Task<MyCompetitionScoreDto?> GetMyCompetitionScore(Guid competitionId, Guid userId);
     }
 }

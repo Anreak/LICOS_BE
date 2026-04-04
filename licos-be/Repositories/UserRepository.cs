@@ -26,6 +26,21 @@ public class UserRepository : IUserRepository
             .ToListAsync();
     }
 
+    public async Task<User?> GetUserWithRolesAsync(Guid userId)
+    {
+        return await _context.Users
+            .Include(u => u.UserSystemRoleUsers.Where(ur => ur.IsActive))
+            .ThenInclude(ur => ur.Role)
+            .Include(u => u.AvatarMedia)
+            .FirstOrDefaultAsync(u => u.UserId == userId);
+    }
+
+    public async Task UpdateUserAsync(User user)
+    {
+        _context.Users.Update(user);
+        await _context.SaveChangesAsync();
+    }
+
     //UC-46: Notify Admins for Pending Access Requests
     public async Task<List<Guid>> GetAdminIdsAsync()
     {

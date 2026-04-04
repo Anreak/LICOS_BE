@@ -91,6 +91,32 @@ public class CertificateRepository : ICertificateRepository
             .FirstOrDefaultAsync(c => c.CertificateCode == certificateCode);
     }
 
+    public async Task<IEnumerable<IssuedCertificate>> GetIssuedCertificatesByUserIdAsync(Guid userId)
+    {
+        return await _context.IssuedCertificates
+            .Where(c => c.UserId == userId)
+            .Include(c => c.Competition)
+            .Include(c => c.CertificateTemplate)
+            .OrderByDescending(c => c.IssuedAt)
+            .ToListAsync();
+    }
+
+    public async Task<IEnumerable<IssuedCertificate>> GetMyCertificatesByUserIdAsync(Guid userId)
+    {
+        var teamIds = await _context.TeamMembers
+            .Where(tm => tm.UserId == userId)
+            .Select(tm => tm.TeamId)
+            .ToListAsync();
+
+        return await _context.IssuedCertificates
+            .Where(c => c.UserId == userId || (c.TeamId.HasValue && teamIds.Contains(c.TeamId.Value)))
+            .Include(c => c.Competition)
+            .Include(c => c.PrizeAward)
+                .ThenInclude(pa => pa!.Prize)
+            .OrderByDescending(c => c.IssuedAt)
+            .ToListAsync();
+    }
+
     public async Task AddIssuedCertificatesBatchAsync(IEnumerable<IssuedCertificate> certificates)
     {
         await _context.IssuedCertificates.AddRangeAsync(certificates);

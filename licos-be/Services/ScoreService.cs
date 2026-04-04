@@ -1,4 +1,5 @@
-﻿using licos_be.DTOs.Score;
+﻿using Microsoft.EntityFrameworkCore;
+using licos_be.DTOs.Score;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
 using licos_be.Models;
@@ -8,17 +9,23 @@ namespace licos_be.Services
 {
     public class ScoreService : IScoreService
     {
+        private readonly LicosDbContext _context;
         private readonly IScoreRepository _scoreRepository;
         private readonly ISubmissionRepository _submissionRepository;
 
         public ScoreService(
+            LicosDbContext context,
             IScoreRepository scoreRepository,
             ISubmissionRepository submissionRepository)
         {
+            _context = context;
             _scoreRepository = scoreRepository;
             _submissionRepository = submissionRepository;
         }
 
+        // =====================================================
+        // 1. GET SCORE SHEET
+        // =====================================================
         public async Task<List<CriterionScoreDto>> GetScoreSheet(Guid submissionId, Guid judgeId)
         {
             var submission = await _submissionRepository.GetById(submissionId);
@@ -51,100 +58,10 @@ namespace licos_be.Services
                 };
             }).ToList();
         }
-        public async Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request)
-        {
-            if (request.Scores == null || !request.Scores.Any())
-                throw new Exception("Score list cannot be empty");
 
-            // Lay submission tu repository
-            var submission = await _submissionRepository.GetById(submissionId);
-            if (submission == null)
-                throw new Exception("Submission not found");
-
-            if (submission.StatusCode != SubmissionStatus.Submitted.ToString())
-                throw new Exception("Submission is not in a gradable state");
-
-            // Version submission 
-            var latestVersion = submission.SubmissionVersions
-                 .Where(v => v.SubmissionId == submissionId)
-                .OrderByDescending(v => v.VersionNumber)
-                .FirstOrDefault();
-
-            var criteria = await _scoreRepository.GetCriteriaByCompetition(submission.CompetitionId);
-
-            using var transaction = await _scoreRepository.BeginTransactionAsync();
-
-            try
-            {
-                decimal rawTotal = 0;
-                decimal normalizedTotal = 0;
-
-                // Create JudgeScoreSheet
-                var sheet = new JudgeScoreSheet
-                {
-                    JudgeScoreSheetId = Guid.NewGuid(),
-                    CompetitionId = submission.CompetitionId,
-                    SubmissionId = submissionId,
-                    ScoredVersionId = latestVersion.SubmissionVersionId, 
-                    JudgeUserId = judgeId,
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow,
-                    IsFinalized = true
-                };
-
-                await _scoreRepository.SaveScoreSheet(sheet);
-
-                var items = new List<JudgeScoreItem>();
-
-                foreach (var s in request.Scores)
-                {
-                    var criterion = criteria.FirstOrDefault(c => c.CriterionId == s.CriterionId);
-                    if (criterion == null)
-                        throw new Exception("Criterion not found");
-
-                    // Validate Score
-                    if (s.RawScore < 0 || s.RawScore > criterion.MaxScore)
-                    {
-                        throw new Exception($"{criterion.CriterionName} cannot exceed {criterion.MaxScore}");
-                    }
-
-                    rawTotal += s.RawScore;
-                    var weightedScore = (s.RawScore / criterion.MaxScore) * criterion.WeightPct;
-                    normalizedTotal += weightedScore;
-
-                    items.Add(new JudgeScoreItem
-                    {
-                        JudgeScoreItemId = Guid.NewGuid(),
-                        JudgeScoreSheetId = sheet.JudgeScoreSheetId,
-                        CriterionId = s.CriterionId,
-                        RawScore = s.RawScore,
-                        Comment = s.Comment,
-                        CreatedAt = DateTime.UtcNow
-                    });
-                }
-
-                sheet.RawTotalScore = rawTotal;
-                sheet.NormalizedScore = normalizedTotal;
-                sheet.FinalizedAt = DateTime.UtcNow;
-
-                await _scoreRepository.SaveScoreItems(items);
-                await _scoreRepository.UpdateScoreSheet(sheet);
-
-                await _submissionRepository.UpdateSubmissionStatus(
-                 submissionId,
-                 SubmissionStatus.Graded.ToString()
-             );
-
-                await transaction.CommitAsync();
-                return "Score saved successfully.";
-            }
-            catch
-            {
-                await transaction.RollbackAsync();
-                throw;
-            }
-        }
-
+        // =====================================================
+        // 2. GET SCORE PAGE
+        // =====================================================
         public async Task<ScorePageDto> GetScorePage(Guid submissionId, Guid judgeId)
         {
             var submissionDetail = await _scoreRepository.GetScoreSubmissionDetail(submissionId);
@@ -164,6 +81,418 @@ namespace licos_be.Services
                 scoreSubmissionDetail = submissionDetail,
                 Scores = scores
             };
+        }
+
+        // =============================
+        //  3. UC-38: GRADE SUBMISSION
+        // =============================
+      
+        public async Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request)
+        {
+            if (request.Scores == null || request.Scores.Count == 0)
+                throw new Exception("Score list cannot be empty");
+
+            var submission = await _submissionRepository.GetById(submissionId);
+            if (submission == null)
+                throw new Exception("Submission not found");
+
+            if (submission.StatusCode == null)
+                throw new Exception("Invalid submission state");
+
+            // LOCK: chỉ cho chấm 1 lần
+            var existing = await _context.JudgeScoreSheets
+                .FirstOrDefaultAsync(x =>
+                    x.SubmissionId == submissionId &&
+                    x.CompetitionId == submission.CompetitionId &&
+                    x.IsFinalized);
+
+            if (existing != null)
+                throw new Exception("Submission already graded. Locked.");
+
+            var latestVersion = submission.SubmissionVersions
+                .OrderByDescending(v => v.VersionNumber)
+                .FirstOrDefault();
+
+            if (latestVersion == null)
+                throw new Exception("No version found");
+
+            var criteria = await _scoreRepository.GetCriteriaByCompetition(submission.CompetitionId);
+
+            using var transaction = await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                decimal rawTotal = 0;
+                decimal normalizedTotal = 0;
+
+                var sheet = new JudgeScoreSheet
+                {
+                    JudgeScoreSheetId = Guid.NewGuid(),
+                    CompetitionId = submission.CompetitionId,
+                    SubmissionId = submissionId,
+                    ScoredVersionId = latestVersion.SubmissionVersionId,
+                    JudgeUserId = judgeId,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow,
+                    IsFinalized = true,
+                    FinalizedAt = DateTime.UtcNow
+                };
+
+                await _context.JudgeScoreSheets.AddAsync(sheet);
+
+                var items = new List<JudgeScoreItem>();
+
+                foreach (var s in request.Scores)
+                {
+                    var c = criteria.FirstOrDefault(x => x.CriterionId == s.CriterionId);
+                    if (c == null)
+                        throw new Exception("Criterion not found");
+
+                    if (s.RawScore < 0 || s.RawScore > c.MaxScore)
+                        throw new Exception($"{c.CriterionName} invalid");
+
+                    rawTotal += s.RawScore;
+                    normalizedTotal += (s.RawScore / c.MaxScore) * c.WeightPct;
+
+                    items.Add(new JudgeScoreItem
+                    {
+                        JudgeScoreItemId = Guid.NewGuid(),
+                        JudgeScoreSheetId = sheet.JudgeScoreSheetId,
+                        CriterionId = s.CriterionId,
+                        RawScore = s.RawScore,
+                        Comment = s.Comment,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+
+                sheet.RawTotalScore = rawTotal;
+                sheet.NormalizedScore = normalizedTotal;
+
+                await _context.JudgeScoreItems.AddRangeAsync(items);
+
+                await _submissionRepository.UpdateSubmissionStatus(
+                    submissionId,
+                    SubmissionStatus.Graded.ToString()
+                );
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return "Score saved successfully";
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        // =====================================================
+        // 4. UPDATE SCORE 
+        // =====================================================
+        public async Task<string> UpdateScoreAsync(Guid submissionId, Guid judgeId, ScoreRequestDto request)
+        {
+            if (request.Scores == null || request.Scores.Count == 0)
+                throw new Exception("Score list cannot be empty");
+
+            var submission = await _submissionRepository.GetById(submissionId);
+            if (submission == null)
+                throw new Exception("Submission not found");
+
+            var competition = await _context.Competitions
+                .FirstOrDefaultAsync(x => x.CompetitionId == submission.CompetitionId);
+
+            if (competition == null)
+                throw new Exception("Competition not found");
+
+            ValidateEvaluationMode(competition);
+
+            if (competition.StatusCode != CompetitionStatusCode.Finalized &&
+                competition.StatusCode != "RESULTS_PUBLISHED")
+                throw new Exception("Only allow update after finalized");
+
+            var sheet = await _context.JudgeScoreSheets
+                .FirstOrDefaultAsync(x =>
+                    x.SubmissionId == submissionId &&
+                    x.JudgeUserId == judgeId &&
+                    x.IsFinalized);
+
+            if (sheet == null)
+                throw new Exception("Score sheet not found");
+
+            var criteria = await _scoreRepository.GetCriteriaByCompetition(submission.CompetitionId);
+
+            using var transaction = await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                decimal rawTotal = 0;
+                decimal normalizedTotal = 0;
+                var oldItems = _context.JudgeScoreItems
+                    .Where(x => x.JudgeScoreSheetId == sheet.JudgeScoreSheetId);
+
+                _context.JudgeScoreItems.RemoveRange(oldItems);
+
+                var newItems = new List<JudgeScoreItem>();
+
+                foreach (var s in request.Scores)
+                {
+                    var c = criteria.FirstOrDefault(x => x.CriterionId == s.CriterionId);
+                    if (c == null)
+                        throw new Exception("Criterion not found");
+
+                    if (s.RawScore < 0 || s.RawScore > c.MaxScore)
+                        throw new Exception($"{c.CriterionName} invalid");
+
+                    rawTotal += s.RawScore;
+                    normalizedTotal += (s.RawScore / c.MaxScore) * c.WeightPct;
+
+                    newItems.Add(new JudgeScoreItem
+                    {
+                        JudgeScoreItemId = Guid.NewGuid(),
+                        JudgeScoreSheetId = sheet.JudgeScoreSheetId,
+                        CriterionId = s.CriterionId,
+                        RawScore = s.RawScore,
+                        Comment = s.Comment,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+
+                await _context.JudgeScoreItems.AddRangeAsync(newItems);
+
+                sheet.RawTotalScore = rawTotal;
+                sheet.NormalizedScore = normalizedTotal;
+                sheet.UpdatedAt = DateTime.UtcNow;
+
+                _context.JudgeScoreSheets.Update(sheet);
+
+                await _context.SaveChangesAsync();
+                await RecalculateOfficialScores(competition.CompetitionId, judgeId);
+
+                await transaction.CommitAsync();
+
+                return "Updated & leaderboard recalculated successfully";
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        // =====================================================
+        // 5. UC-53: View My Competition Score Detail
+        // =====================================================
+        public async Task<List<MyCompetitionDto>> GetMyCompetitions(Guid userId)
+        {
+            var competitions = await _scoreRepository.GetMyCompetitions(userId);
+
+            return competitions.Select(c => new MyCompetitionDto
+            {
+                CompetitionId = c.CompetitionId,
+                CompetitionCode = c.CompetitionCode,
+                Title = c.Title,
+                StatusCode = c.StatusCode,
+                ParticipationModeCode = c.ParticipationModeCode,
+                OpenAt = c.RegistrationOpenAt,
+                CloseAt = c.ClosedAt
+            }).ToList();
+        }
+
+        public async Task<MyCompetitionScoreDto?> GetMyCompetitionScore(Guid competitionId, Guid userId)
+        {
+            return await _scoreRepository.GetMyCompetitionScore(competitionId, userId);
+        }
+
+        // =====================================================
+        // PRIVATE: RECALCULATE OFFICIAL SCORES
+        // =====================================================
+        private async Task RecalculateOfficialScores(Guid competitionId, Guid userId)
+        {
+            // LOAD COMPETITION
+            var competition = await _context.Competitions
+                .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
+
+            if (competition == null)
+                throw new Exception("Competition not found");
+
+            ValidateEvaluationMode(competition);
+
+            // LOAD SUBMISSIONS
+            var submissions = await _context.Submissions
+                .Where(x => x.CompetitionId == competitionId)
+                .ToListAsync();
+
+            // LOAD OFFICIAL SCORES
+            var officialScores = await _context.OfficialScores
+                .Where(x => x.CompetitionId == competitionId)
+                .ToListAsync();
+
+            // CREATE nếu chưa có
+            if (officialScores.Count == 0)
+            {
+                var latestVersions = await _context.SubmissionVersions
+                    .GroupBy(v => v.SubmissionId)
+                    .Select(g => new
+                    {
+                        SubmissionId = g.Key,
+                        LatestVersionId = g
+                            .OrderByDescending(v => v.CreatedAt)
+                            .Select(v => v.SubmissionVersionId)
+                            .FirstOrDefault()
+                    })
+                    .ToDictionaryAsync(x => x.SubmissionId, x => x.LatestVersionId);
+
+                officialScores = submissions.Select(s => new OfficialScore
+                {
+                    OfficialScoreId = Guid.NewGuid(),
+                    CompetitionId = competitionId,
+                    SubmissionId = s.SubmissionId,
+                    ScoredVersionId = latestVersions[s.SubmissionId],
+
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow,
+                    UpdatedByUserId = userId
+                }).ToList();
+
+                await _context.OfficialScores.AddRangeAsync(officialScores);
+                await _context.SaveChangesAsync(); 
+            }
+
+            // =========================
+            // LOAD JUDGE SCORE
+            // =========================
+            var judgeLookup = await _context.JudgeScoreSheets
+                .Where(x => x.CompetitionId == competitionId && x.IsFinalized)
+                .GroupBy(x => x.SubmissionId)
+                .Select(g => new
+                {
+                    SubmissionId = g.Key,
+                    AvgRaw = g.Average(x => x.RawTotalScore),
+                    AvgScore = g.Average(x => x.NormalizedScore)
+                })
+                .ToDictionaryAsync(x => x.SubmissionId);
+
+            // =========================
+            // LOAD LIKE
+            // =========================
+            var likeDict = await _context.SubmissionLikes
+                .Where(x => x.CompetitionId == competitionId && x.IsActive)
+                .GroupBy(x => x.SubmissionId)
+                .Select(g => new
+                {
+                    SubmissionId = g.Key,
+                    Count = g.Count()
+                })
+                .ToDictionaryAsync(x => x.SubmissionId, x => x.Count);
+
+            var maxLike = likeDict.Count > 0 ? likeDict.Values.Max() : 0;
+
+            // =========================
+            // CALCULATE
+            // =========================
+            foreach (var score in officialScores)
+            {
+                if (!judgeLookup.ContainsKey(score.SubmissionId))
+                    continue;
+
+                var judge = judgeLookup[score.SubmissionId];
+                var like = likeDict.GetValueOrDefault(score.SubmissionId, 0);
+
+                score.OrganizerRawScore = judge.AvgRaw;
+                score.OrganizerNormalizedScore = judge.AvgScore;
+
+                score.LikeCount = like;
+                score.LikeNormalizedScore = maxLike == 0
+                    ? 0
+                    : (decimal)like / maxLike * 100;
+
+                score.FinalScore = CalculateFinalScore(
+                    competition.EvaluationModeCode,
+                    score.OrganizerNormalizedScore,
+                    score.LikeNormalizedScore,
+                    competition.OrganizerWeightPct,
+                    competition.LikeWeightPct
+                );
+
+                score.UpdatedAt = DateTime.UtcNow;
+                score.UpdatedByUserId = userId;
+            }
+
+            // =========================
+            // RANK
+            // =========================
+            var ranked = officialScores
+                .OrderByDescending(x => x.FinalScore)
+                .ThenByDescending(x => x.OrganizerNormalizedScore)
+                .ThenByDescending(x => x.LikeCount)
+                .ToList();
+
+            int rank = 1;
+
+            for (int i = 0; i < ranked.Count; i++)
+            {
+                if (i > 0 && ranked[i].FinalScore < ranked[i - 1].FinalScore)
+                    rank = i + 1;
+
+                ranked[i].RankNumber = rank;
+            }
+
+            _context.OfficialScores.UpdateRange(officialScores);
+
+            await _context.SaveChangesAsync();
+        }
+
+        // =========================
+        // HELPER
+        // =========================
+        private void ValidateEvaluationMode(Competition competition)
+        {
+            switch (competition.EvaluationModeCode)
+            {
+                case EvaluationMode.WEIGHTED:
+                    if (competition.OrganizerWeightPct + competition.LikeWeightPct != 100)
+                        throw new Exception("Weight must = 100");
+                    break;
+
+                case EvaluationMode.ORGANIZER_ONLY:
+                    if (competition.OrganizerWeightPct != 100)
+                        throw new Exception("Invalid ORGANIZER_ONLY");
+                    break;
+
+                case EvaluationMode.LIKE_ONLY:
+                    if (competition.LikeWeightPct != 100)
+                        throw new Exception("Invalid LIKE_ONLY");
+                    break;
+
+                default:
+                    throw new Exception("Invalid mode");
+            }
+        }
+
+        private static decimal CalculateFinalScore(
+            string evaluationMode,
+            decimal organizerScore,
+            decimal likeScore,
+            decimal organizerWeight,
+            decimal likeWeight)
+        {
+            var result = evaluationMode switch
+            {
+                EvaluationMode.WEIGHTED =>
+                    (organizerScore * organizerWeight / 100)
+                  + (likeScore * likeWeight / 100),
+
+                EvaluationMode.ORGANIZER_ONLY =>
+                    organizerScore,
+
+                EvaluationMode.LIKE_ONLY =>
+                    likeScore,
+
+                _ => throw new Exception("Invalid evaluation mode")
+            };
+
+            return Math.Round(result, 2);
         }
     }
 }

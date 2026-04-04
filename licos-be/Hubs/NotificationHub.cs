@@ -22,6 +22,19 @@ namespace licos_be.Hubs
                     Context.ConnectionId,
                     $"{UserGroupPrefix}{userId.Value:D}");
             }
+            try
+            {
+                var userId = GetUserId();
+
+                await Groups.AddToGroupAsync(
+                    Context.ConnectionId,
+                    $"user_{userId}"
+                );
+            }
+            catch
+            {
+                Context.Abort(); 
+            }
 
             await base.OnConnectedAsync();
         }

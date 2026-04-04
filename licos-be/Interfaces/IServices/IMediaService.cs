@@ -18,4 +18,5 @@ public interface IMediaService
     Task DeleteCompetitionMediaAsync(Guid mediaId);
     Task DeleteCompetitionMediaBatchAsync(IEnumerable<Guid> mediaIds);
     Task<IEnumerable<CompetitionMediaUploadResultDto>> GetCompetitionMediaAsync(Guid competitionId);
+    Task<Stream> GetMediaStreamAsync(string url);
 }

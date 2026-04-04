@@ -1,4 +1,5 @@
 using licos_be.DTOs;
+using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
@@ -9,11 +10,16 @@ namespace licos_be.Services;
 public class PrizeService : IPrizeService
 {
     private readonly IPrizeRepository _prizeRepo;
+    private readonly IOfficialScoreRepository _officialScoreRepo;
     private readonly ILogger<PrizeService> _logger;
 
-    public PrizeService(IPrizeRepository prizeRepo, ILogger<PrizeService> logger)
+    public PrizeService(
+        IPrizeRepository prizeRepo, 
+        IOfficialScoreRepository officialScoreRepo,
+        ILogger<PrizeService> logger)
     {
         _prizeRepo = prizeRepo;
+        _officialScoreRepo = officialScoreRepo;
         _logger = logger;
     }
 
@@ -57,11 +63,34 @@ public class PrizeService : IPrizeService
 
         if (dto.RankFrom != null)
         {
+            if (dto.RankTo != null && dto.RankTo < dto.RankFrom)
+            {
+                return new BaseResponse<PrizeDto> { Success = false, Message = "Rank To must be greater than or equal to Rank From." };
+            }
+
             var existingPrizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(dto.CompetitionId);
             var winnerPrizeCount = existingPrizes.Count(p => p.RankFrom != null);
             if (winnerPrizeCount >= 10)
             {
                 return new BaseResponse<PrizeDto> { Success = false, Message = "A competition cannot have more than 10 winner prizes." };
+            }
+        }
+
+        // Length validations
+        if (dto.PrizeName.Length > 200)
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Prize name cannot exceed 200 characters." };
+        
+        if (dto.PrizeDescription?.Length > 1000)
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Prize description cannot exceed 1000 characters." };
+
+        if (dto.Rewards != null)
+        {
+            foreach (var r in dto.Rewards)
+            {
+                if (r.RewardName?.Length > 200)
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Reward name cannot exceed 200 characters." };
+                if (r.Description?.Length > 1000)
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Reward description cannot exceed 1000 characters." };
             }
         }
 
@@ -118,6 +147,29 @@ public class PrizeService : IPrizeService
             return new BaseResponse<PrizeDto> { Success = false, Message = "A prize cannot have more than 5 physical items." };
         }
 
+        if (dto.RankFrom != null && dto.RankTo != null && dto.RankTo < dto.RankFrom)
+        {
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Rank To must be greater than or equal to Rank From." };
+        }
+
+        // Length validations
+        if (dto.PrizeName.Length > 200)
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Prize name cannot exceed 200 characters." };
+        
+        if (dto.PrizeDescription?.Length > 1000)
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Prize description cannot exceed 1000 characters." };
+
+        if (dto.Rewards != null)
+        {
+            foreach (var r in dto.Rewards)
+            {
+                if (r.RewardName?.Length > 200)
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Reward name cannot exceed 200 characters." };
+                if (r.Description?.Length > 1000)
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Reward description cannot exceed 1000 characters." };
+            }
+        }
+
         prize.PrizeName = dto.PrizeName;
         prize.PrizeDescription = dto.PrizeDescription;
         prize.MonetaryValue = dto.MonetaryValue;
@@ -169,6 +221,78 @@ public class PrizeService : IPrizeService
         {
             _logger.LogError(ex, "Error deleting prize {PrizeId}", prizeId);
             return new BaseResponse<bool> { Success = false, Message = $"Lỗi khi xóa phần thưởng: {ex.Message}" };
+        }
+    }
+
+    public async Task AwardPrizesAsync(Guid competitionId)
+    {
+        _logger.LogInformation("Awarding prizes for competition {CompetitionId}", competitionId);
+
+        // 1. Check if already awarded (optional but safe)
+        var existingAwards = await _prizeRepo.GetPrizeAwardsByCompetitionIdAsync(competitionId);
+        if (existingAwards.Any())
+        {
+            _logger.LogWarning("Competition {CompetitionId} already has prize awards. Skipping automation.", competitionId);
+            return;
+        }
+
+        // 2. Get Scores & Prizes
+        var scores = (await _officialScoreRepo.GetByCompetitionIdAsync(competitionId))
+                        .Where(s => s.RankNumber != null)
+                        .OrderBy(s => s.RankNumber)
+                        .ToList();
+
+        var prizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(competitionId);
+        
+        var newAwards = new List<PrizeAward>();
+
+        foreach (var prize in prizes)
+        {
+            if (prize.RankFrom == null) continue;
+
+            int rankFrom = prize.RankFrom.Value;
+            int rankTo = prize.RankTo ?? rankFrom;
+
+            var winners = scores.Where(s => s.RankNumber >= rankFrom && s.RankNumber <= rankTo).ToList();
+
+            foreach (var winner in winners)
+            {
+                var award = new PrizeAward
+                {
+                    PrizeAwardId = Guid.NewGuid(),
+                    PrizeId = prize.PrizeId,
+                    CompetitionId = competitionId,
+                    SubmissionId = winner.SubmissionId,
+                    AwardedAt = DateTime.UtcNow,
+                    AwardNote = $"Automated award for Rank {winner.RankNumber}"
+                };
+
+                // Link to Team (preferred) or User
+                var sub = winner.Submission;
+                if (sub == null)
+                {
+                    _logger.LogWarning("Score {OfficialScoreId} has missing Submission data. Skipping prize award.", winner.OfficialScoreId);
+                    continue;
+                }
+
+                if (sub.TeamId.HasValue)
+                {
+                    award.TeamId = sub.TeamId;
+                }
+                else
+                {
+                    award.UserId = sub.CreatedByUserId;
+                }
+
+                newAwards.Add(award);
+            }
+        }
+
+        if (newAwards.Any())
+        {
+            await _prizeRepo.AddPrizeAwardBatchAsync(newAwards);
+            await _prizeRepo.SaveChangesAsync();
+            _logger.LogInformation("Successfully awarded {Count} prizes for competition {CompetitionId}", newAwards.Count, competitionId);
         }
     }
 }

@@ -8,4 +8,5 @@ public interface IPrizeService
     Task<BaseResponse<PrizeDto>> AddPrizeAsync(CreatePrizeDto dto);
     Task<BaseResponse<PrizeDto>> UpdatePrizeAsync(Guid prizeId, UpdatePrizeDto dto);
     Task<BaseResponse<bool>> DeletePrizeAsync(Guid prizeId);
+    Task AwardPrizesAsync(Guid competitionId);
 }

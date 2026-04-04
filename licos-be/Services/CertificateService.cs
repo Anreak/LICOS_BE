@@ -6,9 +6,12 @@ using QRCoder;
 using licos_be.Interfaces.Repositories;
 using licos_be.Models;
 using licos_be.Constants;
-using licos_be.DTOs;
 using System.Text.Json;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
 using licos_be.Interfaces.Services;
+using licos_be.DTOs;
 
 namespace licos_be.Services;
 
@@ -45,6 +48,24 @@ public class CertificateService : ICertificateService
             template.BackgroundMediaId = uploadResult.MediaId;
         }
 
+        if (template.TemplateName.Length > 200)
+        {
+            throw new ArgumentException("Template name cannot exceed 200 characters.");
+        }
+
+        if (template.Description?.Length > 1000)
+        {
+            throw new ArgumentException("Description cannot exceed 1000 characters.");
+        }
+
+        foreach (var field in fieldList)
+        {
+            if (field.FieldName?.Length > 50)
+                throw new ArgumentException($"Field name '{field.FieldName}' exceeds 50 characters.");
+            if (field.Style?.Length > 500)
+                throw new ArgumentException($"Style for field '{field.FieldName}' exceeds 500 characters.");
+        }
+
         if (await _repo.TemplateNameExistsAsync(template.CreatedByUserId, template.TemplateName))
         {
             throw new Exception($"A template with the name '{template.TemplateName}' already exists.");
@@ -69,6 +90,24 @@ public class CertificateService : ICertificateService
         var existing = await _repo.GetTemplateByIdAsync(templateId) ?? throw new Exception("Template not found");
         
         ValidateNotLockedByRegistration(existing);
+
+        if (templateDto.TemplateName.Length > 200)
+        {
+            throw new ArgumentException("Template name cannot exceed 200 characters.");
+        }
+
+        if (templateDto.Description?.Length > 1000)
+        {
+            throw new ArgumentException("Description cannot exceed 1000 characters.");
+        }
+
+        foreach (var field in fieldList)
+        {
+            if (field.FieldName?.Length > 50)
+                throw new ArgumentException($"Field name '{field.FieldName}' exceeds 50 characters.");
+            if (field.Style?.Length > 500)
+                throw new ArgumentException($"Style for field '{field.FieldName}' exceeds 500 characters.");
+        }
 
         if (await _repo.TemplateNameExistsAsync(existing.CreatedByUserId, templateDto.TemplateName, templateId))
         {
@@ -125,23 +164,38 @@ public class CertificateService : ICertificateService
         return await _repo.GetTemplatesByCreatedUserAsync(userId);
     }
 
-    public async Task<byte[]> GeneratePreviewAsync(Guid? templateId, string? backgroundSource, IEnumerable<CertTemplateField> fields)
+    public async Task<bool> IsTemplateLockedAsync(Guid templateId)
     {
-        Image bgImage;
-        if (!string.IsNullOrEmpty(backgroundSource))
+        var template = await _repo.GetTemplateByIdAsync(templateId);
+        if (template == null) return false;
+        
+        return template.IssuedCertificates.Any() || 
+               (template.Prizes != null && template.Prizes.Any(p => p.Competition != null && p.Competition.RegistrationOpenAt <= DateTime.UtcNow));
+    }
+
+    public async Task<byte[]> GeneratePreviewAsync(Guid? templateId, string? backgroundBase64, IEnumerable<CertTemplateField> fields)
+    {
+        SixLabors.ImageSharp.Image bgImage;
+        if (!string.IsNullOrEmpty(backgroundBase64))
         {
-            if (backgroundSource.StartsWith("http"))
+            if (backgroundBase64.StartsWith("http"))
             {
-                using var client = new HttpClient();
-                var stream = await client.GetStreamAsync(backgroundSource);
-                bgImage = await Image.LoadAsync(stream);
+                try
+                {
+                    var stream = await _mediaService.GetMediaStreamAsync(backgroundBase64);
+                    bgImage = await SixLabors.ImageSharp.Image.LoadAsync(stream);
+                }
+                catch (Exception ex)
+                {
+                    throw new Exception($"Failed to load background from URL: {ex.Message}");
+                }
             }
             else
             {
                 try
                 {
-                    var bytes = Convert.FromBase64String(backgroundSource.Split(',').Last());
-                    bgImage = Image.Load(bytes);
+                    var bytes = Convert.FromBase64String(backgroundBase64.Split(',').Last());
+                    bgImage = SixLabors.ImageSharp.Image.Load(bytes);
                 }
                 catch (FormatException)
                 {
@@ -154,9 +208,8 @@ public class CertificateService : ICertificateService
             var template = await _repo.GetTemplateByIdAsync(templateId.Value);
             if (template?.BackgroundMedia?.Url == null) throw new Exception("Background not found");
             
-            using var client = new HttpClient();
-            var stream = await client.GetStreamAsync(template.BackgroundMedia.Url);
-            bgImage = await Image.LoadAsync(stream);
+            var stream = await _mediaService.GetMediaStreamAsync(template.BackgroundMedia.Url);
+            bgImage = await SixLabors.ImageSharp.Image.LoadAsync(stream);
         }
         else
         {
@@ -182,10 +235,13 @@ public class CertificateService : ICertificateService
             // Check if already has a certificate (assuming PrizeAwardId is unique enough)
             // In a real system, we might check IssuedCertificates table
             
-            var template = award.Prize.CertificateTemplate 
-                          ?? (await _repo.GetTemplatesByCreatedUserAsync(award.Competition.CreatedByUserId)).FirstOrDefault();
+            var template = award.Prize?.CertificateTemplate 
+                          ?? (await _repo.GetTemplatesByCreatedUserAsync(award.Competition?.CreatedByUserId ?? Guid.Empty)).FirstOrDefault();
 
-            if (template == null) continue;
+            if (template?.BackgroundMedia?.Url == null)
+            {
+                 continue;
+            }
 
             var recipientType = award.TeamId.HasValue ? "TEAM" : "USER";
             var recipientName = recipientType == "TEAM" 
@@ -195,8 +251,8 @@ public class CertificateService : ICertificateService
             var data = new Dictionary<string, string>
             {
                 { CertificateFields.WinnerName, recipientName },
-                { CertificateFields.CompetitionName, award.Competition.Title },
-                { CertificateFields.PrizeName, award.Prize.PrizeName },
+                { CertificateFields.CompetitionName, award.Competition?.Title ?? "Competition" },
+                { CertificateFields.PrizeName, award.Prize?.PrizeName ?? "Award" },
                 { CertificateFields.IssueDate, DateTime.UtcNow.ToString("MMMM dd, yyyy") },
                 { CertificateFields.CertificateId, Guid.NewGuid().ToString("N").Substring(0, 12).ToUpper() },
                 { CertificateFields.AwardNote, award.AwardNote ?? "" }
@@ -206,10 +262,8 @@ public class CertificateService : ICertificateService
             var verifyUrl = $"https://licos.example.com/verify/{certCode}"; // Should come from config
 
             // Rendering
-            using var client = new HttpClient();
-            if (template.BackgroundMedia?.Url == null) continue;
-            var streamData = await client.GetStreamAsync(template.BackgroundMedia.Url);
-            using var image = await Image.LoadAsync(streamData);
+            var streamData = await _mediaService.GetMediaStreamAsync(template.BackgroundMedia.Url);
+            using var image = await SixLabors.ImageSharp.Image.LoadAsync(streamData);
             
             RenderFields(image, template.CertTemplateFields, data, verifyUrl);
 
@@ -232,7 +286,7 @@ public class CertificateService : ICertificateService
                 TeamId = award.TeamId,
                 PrizeAwardId = award.PrizeAwardId,
                 FileUrl = uploadResult.Url,
-                IssuedByUserId = award.Competition.CreatedByUserId // Set to organizer
+                IssuedByUserId = award.Competition?.CreatedByUserId ?? Guid.Empty
             };
 
             certificatesToIssue.Add(issuedCert);
@@ -247,37 +301,159 @@ public class CertificateService : ICertificateService
 
     public async Task<object?> VerifyCertificateAsync(string certificateCode)
     {
+        var issued = await _repo.GetIssuedCertificateByUuidAsync(certificateCode);
+        if (issued == null) return null;
+
+        return new
+        {
+            issued.IssuedToName,
+            issued.IssuedAt,
+            CompetitionTitle = issued.Competition.Title,
+            TemplateName = issued.CertificateTemplate.TemplateName,
+            issued.FileUrl
+        };
+    }
+
+    public async Task<byte[]> GenerateCertificatePdfAsync(string certificateCode)
+    {
+        var issued = await _repo.GetIssuedCertificateByUuidAsync(certificateCode);
+        if (issued == null) throw new KeyNotFoundException("Certificate not found.");
+
+        // 1. Get Image Bytes
+        byte[] imageBytes;
+        if (!string.IsNullOrEmpty(issued.FileUrl))
+        {
+            using (var client = new HttpClient())
+            {
+                imageBytes = await client.GetByteArrayAsync(issued.FileUrl);
+            }
+        }
+        else
+        {
+            // If not uploaded yet, render it on the fly
+            var fields = await _repo.GetFieldsByTemplateIdAsync(issued.CertificateTemplateId);
+            var data = new Dictionary<string, string> { { CertificateFields.WinnerName, issued.IssuedToName } };
+            // Add other data if available
+            imageBytes = await RenderCertificateImageAsync(issued.CertificateTemplateId, fields, data, issued.CertificateCode);
+        }
+
+        // 2. Wrap into PDF using QuestPDF
+        return Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                // Set page size to fit image or standard A4 landscape
+                page.Size(PageSizes.A4.Landscape());
+                page.Margin(0);
+
+                page.Content().Element(e =>
+                {
+                    e.Image(imageBytes).FitArea();
+                });
+            });
+        }).GeneratePdf();
+    }
+
+    private async Task<byte[]> RenderCertificateImageAsync(Guid templateId, IEnumerable<CertTemplateField> fields, Dictionary<string, string> data, string code)
+    {
+        var template = await _repo.GetTemplateByIdAsync(templateId);
+        if (template == null) return Array.Empty<byte>();
+
+        byte[] backgroundBytes;
+        using (var stream = await _mediaService.GetMediaStreamAsync(template.BackgroundMedia!.Url!))
+        using (var ms = new MemoryStream())
+        {
+            await stream.CopyToAsync(ms);
+            backgroundBytes = ms.ToArray();
+        }
+
+        using (var image = SixLabors.ImageSharp.Image.Load(backgroundBytes))
+        {
+            RenderFields(image, fields, data, code);
+            using (var ms = new MemoryStream())
+            {
+                await image.SaveAsJpegAsync(ms);
+                return ms.ToArray();
+            }
+        }
+    }
+
+    public async Task<IEnumerable<IssuedCertificateDto>> GetIssuedCertificatesByUserIdAsync(Guid userId)
+    {
+        var certificates = await _repo.GetIssuedCertificatesByUserIdAsync(userId);
+        return certificates.Select(c => new IssuedCertificateDto
+        {
+            IssuedCertificateId = c.IssuedCertificateId,
+            CertificateCode = c.CertificateCode,
+            CompetitionTitle = c.Competition.Title,
+            IssuedAt = c.IssuedAt,
+            FileUrl = c.FileUrl
+        });
+    }
+
+    public async Task<IEnumerable<CertificateCardDto>> GetMyCertificatesAsync(Guid userId)
+    {
+        var certificates = await _repo.GetMyCertificatesByUserIdAsync(userId);
+        return certificates.Select(c => new CertificateCardDto
+        {
+            CompetitionName = c.Competition.Title,
+            CertificateType = c.PrizeAward?.Prize?.PrizeName ?? "Participant",
+            IssuedAt = c.IssuedAt,
+            ThumbnailUrl = c.FileUrl,
+            CertificateCode = c.CertificateCode
+        });
+    }
+
+    public async Task<CertificateDetailDto?> GetCertificateDetailAsync(string certificateCode)
+    {
         var cert = await _repo.GetIssuedCertificateByUuidAsync(certificateCode);
         if (cert == null) return null;
 
-        var result = new
+        var dto = new CertificateDetailDto
         {
-            cert.CertificateCode,
-            cert.IssuedToName,
-            cert.IssuedAt,
-            CompetitionTitle = cert.Competition.Title,
-            PrizeName = cert.PrizeAward?.Prize?.PrizeName,
-            RecipientType = cert.RecipientTypeCode,
-            TeamMembers = cert.RecipientTypeCode == "TEAM" && cert.TeamId.HasValue 
-                ? (await _teamRepo.GetTeamWithMembersAndCompetitionAsync(cert.TeamId.Value))?.TeamMembers.Select(tm => tm.User?.FullName ?? "Unknown")
-                : null
+            CompetitionName = cert.Competition.Title,
+            IssuedToName = cert.IssuedToName,
+            IssuedAt = cert.IssuedAt,
+            CertificateImageUrl = cert.FileUrl,
+            CertificateDescription = cert.CertificateTemplate.Description,
+            IsTeam = cert.TeamId.HasValue,
+            CertificateCode = cert.CertificateCode
         };
 
-        return result;
+        if (cert.TeamId.HasValue)
+        {
+            var teamMembers = await _teamRepo.GetTeamMembersByTeamIdAsync(cert.TeamId.Value);
+            dto.TeamDescription = cert.Team?.TeamDescription;
+            dto.TeamMembers = teamMembers.Select(tm => new CertificateTeamMemberDto
+            {
+                FullName = tm.User.FullName,
+                Role = tm.IsLeader ? "Leader" : "Member"
+            }).ToList();
+        }
+
+        return dto;
     }
 
-    private void RenderFields(Image image, IEnumerable<CertTemplateField> fields, Dictionary<string, string> data, string? verifyUrl = null)
+    private void RenderFields(SixLabors.ImageSharp.Image image, IEnumerable<CertTemplateField> fields, Dictionary<string, string> data, string? verifyUrl = null)
     {
+        float paddingPx = 4f * (image.Width / 1000f);
+
         foreach (var field in fields)
         {
             var style = JsonSerializer.Deserialize<JsonElement>(field.Style ?? "{}");
+            // TODO: Future development - Enable custom label handling
+            /*
             var text = field.FieldName == CertificateFields.CustomText 
                 ? (style.TryGetProperty("text", out var t) ? t.GetString() : "")
                 : (data.ContainsKey(field.FieldName!) ? data[field.FieldName!] : "");
+            */
+            var text = (field.FieldName != CertificateFields.CustomText && data.ContainsKey(field.FieldName!)) 
+                ? data[field.FieldName!] 
+                : "";
 
             if (field.FieldName == CertificateFields.QRCode)
             {
-                RenderQRCode(image, field, verifyUrl ?? "https://licos.example.com/verify/MOCK");
+                RenderQRCode(image, field, paddingPx, verifyUrl ?? "https://licos.example.com/verify/MOCK");
                 continue;
             }
 
@@ -285,121 +461,100 @@ public class CertificateService : ICertificateService
 
             // Extract style properties
             var fontFamilyName = style.TryGetProperty("fontFamily", out var ff) ? ff.GetString() ?? "Arial" : "Arial";
-            var color = Color.ParseHex(style.TryGetProperty("color", out var c) ? c.GetString() ?? "#000000" : "#000000");
+            var color = SixLabors.ImageSharp.Color.ParseHex(style.TryGetProperty("color", out var c) ? c.GetString() ?? "#000000" : "#000000");
             var isBold = style.TryGetProperty("fontWeight", out var fw) && fw.ValueKind == JsonValueKind.String && fw.GetString() == "bold";
             var isItalic = style.TryGetProperty("fontStyle", out var fst) && fst.ValueKind == JsonValueKind.String && fst.GetString() == "italic";
             var textAlignStr = style.TryGetProperty("textAlign", out var ta) ? ta.GetString() ?? "center" : "center";
 
-            var fontStyle = FontStyle.Regular;
-            if (isBold && isItalic) fontStyle = FontStyle.BoldItalic;
-            else if (isBold) fontStyle = FontStyle.Bold;
-            else if (isItalic) fontStyle = FontStyle.Italic;
+            var fontStyle = SixLabors.Fonts.FontStyle.Regular;
+            if (isBold && isItalic) fontStyle = SixLabors.Fonts.FontStyle.BoldItalic;
+            else if (isBold) fontStyle = SixLabors.Fonts.FontStyle.Bold;
+            else if (isItalic) fontStyle = SixLabors.Fonts.FontStyle.Italic;
 
-            var horizontalAlignment = HorizontalAlignment.Center;
-            if (textAlignStr == "left") horizontalAlignment = HorizontalAlignment.Left;
-            else if (textAlignStr == "right") horizontalAlignment = HorizontalAlignment.Right;
+            var horizontalAlignment = SixLabors.Fonts.HorizontalAlignment.Center;
+            if (textAlignStr == "left") horizontalAlignment = SixLabors.Fonts.HorizontalAlignment.Left;
+            else if (textAlignStr == "right") horizontalAlignment = SixLabors.Fonts.HorizontalAlignment.Right;
 
-            var fontSize = GetFontSize(style, image.Width);
-            Font? font = null;
-            try
+            float fontSize = GetFontSize(style, image.Width);
+
+            SixLabors.Fonts.Font? font;
+            try { font = SixLabors.Fonts.SystemFonts.CreateFont(fontFamilyName, fontSize, fontStyle); }
+            catch { font = SixLabors.Fonts.SystemFonts.CreateFont("Arial", fontSize, fontStyle); }
+
+            // Calculate absolute coordinates based on % (0-100)
+            double boxX = (field.PosX ?? 0) * image.Width / 100.0;
+            double boxY = (field.PosY ?? 0) * image.Height / 100.0;
+            double boxW = (field.Width ?? 0) * image.Width / 100.0;
+            
+            // Match UI's padding: 4px on a 1000px width reference 
+            // This ensures the text inside the box aligns perfectly with the FE display.
+
+
+            if (boxW > 0 && font != null)
             {
-                // Try finding the requested font, otherwise fallback to Arial
-                font = SystemFonts.CreateFont(fontFamilyName, fontSize, fontStyle);
-            }
-            catch
-            {
-                font = SystemFonts.CreateFont("Arial", fontSize, fontStyle);
-            }
-
-            var x = (float)((field.PosX ?? 0) * image.Width / 100);
-            var y = (float)((field.PosY ?? 0) * image.Height / 100);
-
-            // Text bounding box clamping
-            var bbWidth = (field.Width ?? 0) > 0 
-                ? (float)(field.Width.Value * image.Width / 100.0) 
-                : 0f;
-
-            if (bbWidth > 0 && font != null)
-            {
-                var options = new TextOptions(font);
-                var measured = TextMeasurer.MeasureSize(text, options);
+                var options = new SixLabors.Fonts.TextOptions(font);
+                var measured = SixLabors.Fonts.TextMeasurer.MeasureSize(text, options);
                 
-                // Shrink text until it fits within the bounding box width (minimum 6px)
-                while (measured.Width > bbWidth && fontSize > 6f)
+                // Shrink text until it fits within the box width (with a safe margin)
+                float safeWidth = (float)boxW - (paddingPx * 2);
+                while (measured.Width > safeWidth && fontSize > 6f)
                 {
                     fontSize -= 0.5f;
-                    try { font = SystemFonts.CreateFont(fontFamilyName, fontSize, fontStyle); }
-                    catch { font = SystemFonts.CreateFont("Arial", fontSize, fontStyle); }
+                    try { font = SixLabors.Fonts.SystemFonts.CreateFont(fontFamilyName, fontSize, fontStyle); }
+                    catch { font = SixLabors.Fonts.SystemFonts.CreateFont("Arial", fontSize, fontStyle); }
                     
-                    options = new TextOptions(font);
-                    measured = TextMeasurer.MeasureSize(text, options);
+                    options = new SixLabors.Fonts.TextOptions(font);
+                    measured = SixLabors.Fonts.TextMeasurer.MeasureSize(text, options);
                 }
             }
-            
-            // Since the UI uses `padding: 4px`, the text visually starts 4 pixels indented from the box boundaries.
-            // But this 4px is in the UI's 1000px coordinate system, so it needs to scale with image.Width.
-            var scaleRatio = image.Width / 1000f;
-            var paddingOffset = 4f * scaleRatio;
 
-            // In HTML/CSS, the text height is line-height: 1.2 * fontSize. 
-            // The symmetrical padding adds 8px total. Wait, the exact center of the UI box is:
-            // Y + paddingTop + (1.2 * fontSize) / 2 = Y + 4px + 0.6 * fontSize.
-            // ImageSharp's VerticalAlignment.Center perfectly aligns the em-box center to the origin!
-            var verticalCenterOffset = 0.6f * fontSize; 
+            // originY is the Bottom of the text. 
+            // On UI, the text bottom is `boxBottom - padding`.
+            float originY = (float)(boxY - paddingPx);
 
-            var originX = x + paddingOffset;
-            var originY = y + paddingOffset + verticalCenterOffset;
-            var vertAlign = VerticalAlignment.Bottom; // Legacy default
+            // originX depends on alignment
+            float originX = (float)boxX + paddingPx; // Left alignment default
+            if (horizontalAlignment == SixLabors.Fonts.HorizontalAlignment.Center)
+                originX = (float)(boxX + (boxW / 2.0));
+            else if (horizontalAlignment == SixLabors.Fonts.HorizontalAlignment.Right)
+                originX = (float)(boxX + boxW - paddingPx);
 
-            if (bbWidth > 0)
-            {
-                // Box mode: use VerticalAlignment.Center at the exact calculated CSS box center
-                vertAlign = VerticalAlignment.Center;
-                
-                if (horizontalAlignment == HorizontalAlignment.Center)
-                    originX = x + (bbWidth / 2);
-                else if (horizontalAlignment == HorizontalAlignment.Right)
-                    originX = x + bbWidth - paddingOffset;
-            }
-            else
-            {
-                // Legacy mode: x,y is Center-Bottom
-                horizontalAlignment = HorizontalAlignment.Center;
-                originX = x;
-                originY = y;
-            }
-
-            var textOptions = new RichTextOptions(font!)
+            var textOptions = new SixLabors.ImageSharp.Drawing.Processing.RichTextOptions(font!)
             {
                 HorizontalAlignment = horizontalAlignment,
-                VerticalAlignment = vertAlign,
-                Origin = new PointF(originX, originY)
+                VerticalAlignment = SixLabors.Fonts.VerticalAlignment.Bottom,
+                Origin = new SixLabors.ImageSharp.PointF(originX, originY)
             };
 
             image.Mutate(ctx => ctx.DrawText(textOptions, text, color));
         }
     }
 
-    private void RenderQRCode(Image image, CertTemplateField field, string content)
+    private void RenderQRCode(SixLabors.ImageSharp.Image image, CertTemplateField field, float paddingPx, string content)
     {
         using var qrGenerator = new QRCodeGenerator();
         using var qrCodeData = qrGenerator.CreateQrCode(content, QRCodeGenerator.ECCLevel.Q);
         using var qrCode = new PngByteQRCode(qrCodeData);
         var qrBytes = qrCode.GetGraphic(20);
-        using var qrImage = Image.Load(qrBytes);
+        using var qrImage = SixLabors.ImageSharp.Image.Load(qrBytes);
 
         var widthPercent = field.Width ?? 10;
         if (widthPercent <= 0) widthPercent = 10; // Fallback
         
-        var targetWidth = (int)((float)widthPercent * image.Width / 100.0f);
+        // targetWidth is the actual QR content size, which is (FullWidthPercent * imageWidth - 2 * padding)
+        var boxWidth = (float)widthPercent * image.Width / 100.0f;
+        var targetWidth = (int)(boxWidth - (2 * paddingPx));
+        if (targetWidth < 1) targetWidth = 1;
+
         qrImage.Mutate(ctx => ctx.Resize(targetWidth, targetWidth));
 
         int x, y;
         if ((field.Width ?? 0) > 0)
         {
-            // Box mode: x,y is Top-Left
-            x = (int)((field.PosX ?? 0) * image.Width / 100);
-            y = (int)((field.PosY ?? 0) * image.Height / 100);
+            // Box mode: field.PosY is the BOTTOM relative position of the box.
+            // DrawImage needs Top-Left, so we subtract targetWidth (height of QR) and padding.
+            x = (int)((field.PosX ?? 0) * image.Width / 100) + (int)paddingPx;
+            y = (int)((field.PosY ?? 0) * image.Height / 100) - targetWidth - (int)paddingPx;
         }
         else
         {
@@ -453,9 +608,9 @@ public class CertificateService : ICertificateService
 
     private void ValidateNotLockedByRegistration(CertificateTemplate template)
     {
-        if (template.Prizes != null && template.Prizes.Any(p => p.Competition != null && p.Competition.RegistrationOpenAt <= DateTime.UtcNow))
+        if (template.IssuedCertificates.Any() || (template.Prizes != null && template.Prizes.Any(p => p.Competition != null && p.Competition.RegistrationOpenAt <= DateTime.UtcNow)))
         {
-            throw new InvalidOperationException("Cannot modify or delete certificate template after competition registration has opened.");
+            throw new InvalidOperationException("Cannot modify or delete certificate template after competition registration has opened or certificates have been issued.");
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using licos_be.Interfaces.IRepositories;
+using licos_be.Interfaces.IRepositories;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,13 +14,21 @@ namespace licos_be.Repositories
             _context = context;
         }
 
+        // =========================
+        // QUERY
+        // =========================
         public async Task<List<OfficialScore>> GetByCompetitionIdAsync(Guid competitionId)
         {
             return await _context.OfficialScores
+                .Include(x => x.Submission)
                 .Where(x => x.CompetitionId == competitionId)
                 .ToListAsync();
         }
 
+
+        // =========================
+        // COMMAND
+        // =========================
         public async Task UpdateRangeAsync(List<OfficialScore> scores)
         {
             _context.OfficialScores.UpdateRange(scores);

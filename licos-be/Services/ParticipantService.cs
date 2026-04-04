@@ -85,7 +85,7 @@ public class ParticipantService : IParticipantService
             RegisteredAt = DateTime.Now
         };
         await _participantRepo.AddParticipantAsync(participant);
-        await _participantRepo.SaveChangesAsync();
+        // await _participantRepo.SaveChangesAsync(); // Removed to prevent early commit
     }
 
     public async Task UnenrollTeamMemberAsync(Guid competitionId, Guid userId)
@@ -97,7 +97,7 @@ public class ParticipantService : IParticipantService
                  return; // Keep history if disqualified
 
             await _participantRepo.RemoveParticipantAsync(existing);
-            await _participantRepo.SaveChangesAsync();
+            // await _participantRepo.SaveChangesAsync(); // Removed to prevent early commit
         }
     }
 

@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
+using System.Net.Http;
 
 namespace licos_be.Services;
 
@@ -16,6 +17,7 @@ public class MediaService : IMediaService
 {
     private readonly Cloudinary _cloudinary;
     private readonly LicosDbContext _dbContext;
+    private static readonly HttpClient _httpClient = new HttpClient();
 
     public MediaService(IOptions<CloudinarySettings> cloudinaryConfig, LicosDbContext dbContext)
     {
@@ -239,10 +241,11 @@ public class MediaService : IMediaService
             throw new KeyNotFoundException("Competition not found.");
         }
 
-        // Validate basic youtube link structure
-        if (!youtubeUrl.Contains("youtube.com") && !youtubeUrl.Contains("youtu.be"))
+        // Validate basic youtube link structure with robust Regex
+        var youtubeRegex = new Regex(@"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})", RegexOptions.IgnoreCase);
+        if (youtubeUrl.Length > 500 || !youtubeRegex.IsMatch(youtubeUrl))
         {
-            throw new ArgumentException("Only YouTube video links are supported.");
+            throw new ArgumentException("Invalid YouTube URL. Please provide a direct link to a video.");
         }
 
         // Create new Media entry for video
@@ -286,7 +289,8 @@ public class MediaService : IMediaService
         foreach (var url in youtubeUrls)
         {
             // Validate basic youtube link structure
-            if (!url.Contains("youtube.com") && !url.Contains("youtu.be"))
+            var youtubeRegex = new Regex(@"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})", RegexOptions.IgnoreCase);
+            if (url.Length > 500 || !youtubeRegex.IsMatch(url))
             {
                 // Skip invalid links silently, or could throw, but for batch skipping is safer
                 continue;
@@ -442,6 +446,16 @@ public class MediaService : IMediaService
         }
         
         return url; // fallback
+    }
+
+    public async Task<Stream> GetMediaStreamAsync(string url)
+    {
+        if (string.IsNullOrEmpty(url))
+        {
+            throw new ArgumentException("URL cannot be null or empty", nameof(url));
+        }
+
+        return await _httpClient.GetStreamAsync(url);
     }
 }
 

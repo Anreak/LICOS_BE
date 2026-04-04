@@ -55,6 +55,29 @@ public class PrizeRepository : IPrizeRepository
         await Task.CompletedTask;
     }
 
+    // Prize Awards
+    public async Task<IEnumerable<PrizeAward>> GetPrizeAwardsByCompetitionIdAsync(Guid competitionId)
+    {
+        return await _context.PrizeAwards
+            .Include(pa => pa.Prize)
+            .Include(pa => pa.Submission)
+            .Include(pa => pa.Team)
+            .Include(pa => pa.User)
+            .Where(pa => pa.CompetitionId == competitionId)
+            .ToListAsync();
+    }
+
+    public async Task AddPrizeAwardBatchAsync(IEnumerable<PrizeAward> awards)
+    {
+        await _context.PrizeAwards.AddRangeAsync(awards);
+    }
+
+    public async Task DeletePrizeAwardsByCompetitionIdAsync(Guid competitionId)
+    {
+        var awards = await _context.PrizeAwards.Where(pa => pa.CompetitionId == competitionId).ToListAsync();
+        _context.PrizeAwards.RemoveRange(awards);
+    }
+
     public async Task SaveChangesAsync()
     {
         await _context.SaveChangesAsync();

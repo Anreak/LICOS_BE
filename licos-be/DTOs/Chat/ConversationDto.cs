@@ -1,0 +1,10 @@
+﻿namespace licos_be.DTOs.Chat
+{
+    public class ConversationDto
+    {
+        public Guid ConversationId { get; set; }
+        public string? Title { get; set; }
+        public string? LastMessage { get; set; }
+        public DateTime? LastMessageTime { get; set; }
+    }
+}

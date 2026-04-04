@@ -1,4 +1,5 @@
-﻿using licos_be.Configuration;
+using licos_be.BackgroundJobs;
+using licos_be.Configuration;
 using licos_be.Hubs;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
@@ -12,8 +13,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
+using QuestPDF.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// QuestPDF License
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 builder.Services.AddCors(options =>
 {
@@ -73,6 +78,18 @@ var jwtKey = jwtSection["Key"]!;
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                // Kiểm tra cookie "access_token"
+                if (context.Request.Cookies.ContainsKey("access_token"))
+                {
+                    context.Token = context.Request.Cookies["access_token"];
+                }
+                return Task.CompletedTask;
+            }
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -114,7 +131,6 @@ builder.Services.AddScoped<IAppealCaseService, licos_be.Services.AppealCaseServi
 
 builder.Services.AddScoped<ITeamRepository, TeamRepository>();
 builder.Services.AddScoped<ICompetitionRepository, CompetitionRepository>();
-builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ITeamService, TeamService>();
 builder.Services.AddScoped<ICompetitionService, CompetitionService>();
@@ -134,17 +150,23 @@ builder.Services.AddScoped<IOfficialScoreRepository, OfficialScoreRepository>();
 builder.Services.AddScoped<ISubmissionLikeRepository, SubmissionLikeRepository>();
 
 // Notification
-builder.Services.AddScoped<IUserRepository, UserRepository>();
-//builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
+builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<INotificationTemplateService, NotificationTemplateService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+// Notification Background Jobs
+builder.Services.AddHostedService<SubmissionReminderJob>();
+builder.Services.AddHostedService<CompetitionReminderJob>();
 
 // Finalize
 builder.Services.AddScoped<IFinalizeCompetitionService, FinalizeCompetitionService>();
 
 // Score
 builder.Services.AddScoped<IScoreService, ScoreService>();
+
+// Chat
+builder.Services.AddScoped<IChatService, ChatService>();
+builder.Services.AddScoped<IChatRepository, ChatRepository>();
 
 // Media
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
@@ -155,6 +177,7 @@ builder.Services.AddScoped<ICertificateService, CertificateService>();
 builder.Services.AddHostedService<CompetitionStatusUpdateWorker>();
 
 builder.Services.AddScoped<IPublicPostService, PublicPostService>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
 
 
 var app = builder.Build();
@@ -171,7 +194,8 @@ if (app.Environment.IsDevelopment())
         if (created)
         {
             Console.WriteLine("--> Commencing Database Seeding...");
-            licos_be.Data.DatabaseSeeder.SeedAsync(db).Wait();
+            var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+            licos_be.Data.DatabaseSeeder.SeedAsync(db, config).Wait();
             Console.WriteLine("--> Database Seeding Completed Successfully.");
         }
     }
@@ -184,13 +208,18 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseMiddleware<licos_be.Middleware.GlobalExceptionMiddleware>();
 app.UseHttpsRedirection();
 
 app.UseCors();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<licos_be.Middleware.LastSeenMiddleware>();
 
+// SignalR 
 app.MapHub<NotificationHub>("/notificationHub");
+app.MapHub<ChatHub>("/chatHub");
+
 app.MapControllers();
 app.Run();
