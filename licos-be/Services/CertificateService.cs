@@ -12,6 +12,7 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using licos_be.Interfaces.Services;
 using licos_be.DTOs;
+using Microsoft.Extensions.Configuration;
 
 namespace licos_be.Services;
 
@@ -21,17 +22,20 @@ public class CertificateService : ICertificateService
     private readonly IMediaService _mediaService;
     private readonly IPrizeRepository _prizeRepo; // Assuming this exists or needed for batch
     private readonly ITeamRepository _teamRepo;
+    private readonly IConfiguration _config;
 
     public CertificateService(
         ICertificateRepository repo, 
         IMediaService mediaService,
         IPrizeRepository prizeRepo,
-        ITeamRepository teamRepo)
+        ITeamRepository teamRepo,
+        IConfiguration config)
     {
         _repo = repo;
         _mediaService = mediaService;
         _prizeRepo = prizeRepo;
         _teamRepo = teamRepo;
+        _config = config;
     }
 
     public async Task<CertificateTemplate?> GetTemplateAsync(Guid templateId)
@@ -310,7 +314,11 @@ public class CertificateService : ICertificateService
             issued.IssuedAt,
             CompetitionTitle = issued.Competition.Title,
             TemplateName = issued.CertificateTemplate.TemplateName,
-            issued.FileUrl
+            issued.FileUrl,
+            issued.RecipientTypeCode,
+            TeamMembers = (issued.RecipientTypeCode == "TEAM" && issued.Team != null)
+                ? issued.Team.TeamMembers.Select(tm => tm.User.FullName).ToList()
+                : null
         };
     }
 
@@ -453,7 +461,9 @@ public class CertificateService : ICertificateService
 
             if (field.FieldName == CertificateFields.QRCode)
             {
-                RenderQRCode(image, field, paddingPx, verifyUrl ?? "https://licos.example.com/verify/MOCK");
+                var frontendUrl = _config["Frontend:BaseUrl"] ?? "https://localhost:7223";
+                var fullUrl = $"{frontendUrl.TrimEnd('/')}/Public/Certificates/Verify?code={Uri.EscapeDataString(verifyUrl ?? "MOCK")}";
+                RenderQRCode(image, field, paddingPx, fullUrl);
                 continue;
             }
 

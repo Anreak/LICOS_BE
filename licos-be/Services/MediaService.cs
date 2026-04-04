@@ -80,7 +80,7 @@ public class MediaService : IMediaService
             Url = cloudinaryResult.Url,
             Type = "image",
             CloudinaryPublicId = cloudinaryResult.PublicId,
-            UploadedAt = DateTime.Now
+            UploadedAt = DateTime.UtcNow
         };
 
         await _dbContext.Media.AddAsync(media);
@@ -113,7 +113,7 @@ public class MediaService : IMediaService
             Url = cloudinaryResult.Url,
             Type = type ?? MediaTypes.GalleryImage,
             CloudinaryPublicId = cloudinaryResult.PublicId,
-            UploadedAt = DateTime.Now
+            UploadedAt = DateTime.UtcNow
         };
 
         await _dbContext.Media.AddAsync(media);
@@ -125,7 +125,7 @@ public class MediaService : IMediaService
             Url = media.Url,
             ThumbnailUrl = GenerateThumbnailUrl(media.Url, media.Type),
             Type = media.Type,
-            UploadedAt = media.UploadedAt ?? DateTime.Now
+            UploadedAt = media.UploadedAt ?? DateTime.UtcNow
         };
     }
 
@@ -149,7 +149,7 @@ public class MediaService : IMediaService
             Url = uploadResult.SecureUrl.AbsoluteUri,
             Type = type ?? MediaTypes.GalleryImage,
             CloudinaryPublicId = uploadResult.PublicId,
-            UploadedAt = DateTime.Now
+            UploadedAt = DateTime.UtcNow
         };
 
         await _dbContext.Media.AddAsync(media);
@@ -203,7 +203,7 @@ public class MediaService : IMediaService
                     Url = cloudinaryResult.Url,
                     Type = type ?? MediaTypes.GalleryImage,
                     CloudinaryPublicId = cloudinaryResult.PublicId,
-                    UploadedAt = DateTime.Now
+                    UploadedAt = DateTime.UtcNow
                 }, file.FileName));
             }
             catch (Exception ex)
@@ -228,7 +228,7 @@ public class MediaService : IMediaService
             ThumbnailUrl = GenerateThumbnailUrl(m.Entity.Url, m.Entity.Type),
             Type = m.Entity.Type,
             OriginalFileName = m.OriginalFileName,
-            UploadedAt = m.Entity.UploadedAt ?? DateTime.Now
+            UploadedAt = m.Entity.UploadedAt ?? DateTime.UtcNow
         });
     }
 
@@ -254,7 +254,7 @@ public class MediaService : IMediaService
             CompetitionId = competitionId,
             Url = youtubeUrl,
             Type = MediaTypes.GalleryVideo,
-            UploadedAt = DateTime.Now
+            UploadedAt = DateTime.UtcNow
         };
 
         await _dbContext.Media.AddAsync(media);
@@ -266,7 +266,7 @@ public class MediaService : IMediaService
             Url = media.Url,
             ThumbnailUrl = GenerateThumbnailUrl(media.Url, media.Type),
             Type = media.Type,
-            UploadedAt = media.UploadedAt ?? DateTime.Now
+            UploadedAt = media.UploadedAt ?? DateTime.UtcNow
         };
     }
 
@@ -301,7 +301,7 @@ public class MediaService : IMediaService
                 CompetitionId = competitionId,
                 Url = url,
                 Type = MediaTypes.GalleryVideo,
-                UploadedAt = DateTime.Now
+                UploadedAt = DateTime.UtcNow
             });
         }
 
@@ -317,7 +317,7 @@ public class MediaService : IMediaService
             Url = m.Url,
             ThumbnailUrl = GenerateThumbnailUrl(m.Url, m.Type),
             Type = m.Type,
-            UploadedAt = m.UploadedAt ?? DateTime.Now
+            UploadedAt = m.UploadedAt ?? DateTime.UtcNow
         });
     }
 
@@ -338,7 +338,7 @@ public class MediaService : IMediaService
             Url = m.Url,
             ThumbnailUrl = GenerateThumbnailUrl(m.Url, m.Type),
             Type = m.Type,
-            UploadedAt = m.UploadedAt ?? DateTime.Now
+            UploadedAt = m.UploadedAt ?? DateTime.UtcNow
         });
     }
 

@@ -54,7 +54,7 @@ public class TeamService : ITeamService
 
         // Rule Enforcement: Check for disqualification
         var participant = await _participantRepo.GetParticipantAsync(team.CompetitionId, viewerId);
-        if (participant != null && participant.RegistrationStatusCode == "DISQUALIFIED")
+        if (participant != null && participant.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
         {
             throw new UnauthorizedAccessException("You have been disqualified from this competition and cannot access team features.");
         }
@@ -85,7 +85,7 @@ public class TeamService : ITeamService
         if (dto.Description?.Length > 1000)
             throw new InvalidOperationException("Description cannot exceed 1000 characters.");
 
-        if (DateTime.Now > competition.RegistrationCloseAt)
+        if (DateTime.UtcNow > competition.RegistrationCloseAt)
             throw new InvalidOperationException("Registration deadline has passed.");
 
         var leaderUser = await _userRepo.GetUserByIdAsync(leaderId);
@@ -112,7 +112,7 @@ public class TeamService : ITeamService
             TeamName = dto.TeamName,
             TeamDescription = dto.Description,
             Status = TeamStatusCode.Draft, // Draft
-            CreatedAt = DateTime.Now
+            CreatedAt = DateTime.UtcNow
         };
 
         await _teamRepo.AddTeamAsync(team);
@@ -122,12 +122,13 @@ public class TeamService : ITeamService
             Team = team,
             UserId = leaderId,
             IsLeader = true,
-            JoinedAt = DateTime.Now
+            State = true,
+            JoinedAt = DateTime.UtcNow
         };
 
         await _teamRepo.AddTeamMemberAsync(leaderMember);
 
-        await _participantService.EnrollTeamMemberAsync(dto.CompetitionId, leaderId);
+        var participant = await _participantService.EnrollTeamMemberAsync(dto.CompetitionId, leaderId);
 
         // Auto-Cleanup: Void other pending invites for same competition
         var pendingInvites = await _teamRepo.GetPendingInvitesForUserAsync(leaderId);
@@ -141,10 +142,9 @@ public class TeamService : ITeamService
         if (competition.MinTeamMembers.HasValue && 1 >= competition.MinTeamMembers.Value)
         {
             team.Status = TeamStatusCode.Participating; // Participating
-            var participant = await _participantRepo.GetParticipantAsync(dto.CompetitionId, leaderId);
             if (participant != null)
             {
-                participant.RegistrationStatusCode = "APPROVED";
+                participant.RegistrationStatusCode = ParticipantRegistrationStatus.Approved;
                 await _participantRepo.UpdateParticipantAsync(participant);
             }
         }
@@ -171,7 +171,7 @@ public class TeamService : ITeamService
         if (team.Competition?.ParticipationModeCode != ParticipationMode.Team)
             throw new InvalidOperationException("Cannot update team details in an individual competition.");
 
-        if (DateTime.Now > team.Competition?.RegistrationCloseAt)
+        if (DateTime.UtcNow > team.Competition?.RegistrationCloseAt)
             throw new InvalidOperationException("Cannot update team info after the registration deadline.");
 
         if (dto.TeamName != null)
@@ -212,7 +212,7 @@ public class TeamService : ITeamService
         var leader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (leader == null) throw new UnauthorizedAccessException("Only the leader can delete the team.");
 
-        if (DateTime.Now > team.Competition?.RegistrationCloseAt)
+        if (DateTime.UtcNow > team.Competition?.RegistrationCloseAt)
             throw new InvalidOperationException("Cannot delete team after the registration deadline.");        // Hard-delete team
         foreach (var member in team.TeamMembers.ToList())
         {
@@ -247,12 +247,12 @@ public class TeamService : ITeamService
         if (competition.ParticipationModeCode != ParticipationMode.Team)
             throw new InvalidOperationException("Cannot invite members to an individual competition.");
 
-        if (DateTime.Now > competition.RegistrationCloseAt)
+        if (DateTime.UtcNow > competition.RegistrationCloseAt)
             throw new InvalidOperationException("Registration deadline has passed.");
 
         // Rule Enforcement: Check if target user is disqualified
         var targetParticipant = await _participantRepo.GetParticipantAsync(team.CompetitionId, dto.UserId);
-        if (targetParticipant != null && targetParticipant.RegistrationStatusCode == "DISQUALIFIED")
+        if (targetParticipant != null && targetParticipant.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
         {
             throw new InvalidOperationException("Target user is disqualified from this competition and cannot be invited.");
         }
@@ -281,7 +281,7 @@ public class TeamService : ITeamService
                     throw new DbUpdateConcurrencyException("User previously declined or was voided. Use Force=true to re-invite.");
 
                 existingInvite.State = (byte)InviteState.Pending;
-                existingInvite.InvitedAt = DateTime.Now;
+                existingInvite.InvitedAt = DateTime.UtcNow;
                 await _teamRepo.UpdateTeamInviteAsync(existingInvite);
             }
             else if (existingInvite.State == (byte)InviteState.Pending)
@@ -296,7 +296,7 @@ public class TeamService : ITeamService
                 TeamId = teamId,
                 ReceiverId = dto.UserId,
                 State = (byte)InviteState.Pending,
-                InvitedAt = DateTime.Now
+                InvitedAt = DateTime.UtcNow
             };
             await _teamRepo.AddTeamInviteAsync(newInvite);
         }
@@ -312,7 +312,7 @@ public class TeamService : ITeamService
         //    Message = $"You have been invited to join team '{team.TeamName}' for competition '{competition.Title}'.",
         //    Type = "TeamInvite",
         //    IsRead = false,
-        //    CreatedAt = DateTime.Now
+        //    CreatedAt = DateTime.UtcNow
         //};
         //await _notificationRepo.AddNotificationAsync(notification);
 
@@ -353,7 +353,7 @@ public class TeamService : ITeamService
         if (team.Competition?.ParticipationModeCode != ParticipationMode.Team)
             throw new InvalidOperationException("Cannot remove members in an individual competition.");
 
-        if (DateTime.Now > team.Competition?.RegistrationCloseAt)
+        if (DateTime.UtcNow > team.Competition?.RegistrationCloseAt)
             throw new InvalidOperationException("Cannot remove member after registration deadline.");
 
         await _teamRepo.RemoveTeamMemberAsync(member);
@@ -374,7 +374,7 @@ public class TeamService : ITeamService
                     var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
                     if (p != null)
                     {
-                        p.RegistrationStatusCode = "REGISTERED";
+                        p.RegistrationStatusCode = ParticipantRegistrationStatus.Registered;
                         await _participantRepo.UpdateParticipantAsync(p);
                     }
                 }
@@ -395,12 +395,12 @@ public class TeamService : ITeamService
 
         if (dto.State == (byte)InviteState.Accepted) // Accept
         {
-            if (DateTime.Now > team.Competition?.RegistrationCloseAt)
+            if (DateTime.UtcNow > team.Competition?.RegistrationCloseAt)
                 throw new InvalidOperationException("Registration deadline has passed.");
 
             // Rule Enforcement: Check if user is disqualified
             var participant = await _participantRepo.GetParticipantAsync(team.CompetitionId, userId);
-            if (participant != null && participant.RegistrationStatusCode == "DISQUALIFIED")
+            if (participant != null && participant.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
             {
                 throw new InvalidOperationException("You have been disqualified from this competition and cannot join any team.");
             }
@@ -422,13 +422,15 @@ public class TeamService : ITeamService
                 TeamId = teamId,
                 UserId = userId,
                 IsLeader = false,
-                JoinedAt = DateTime.Now
+                State = true,
+                JoinedAt = DateTime.UtcNow
             };
             await _teamRepo.AddTeamMemberAsync(newMember);
 
+            CompetitionParticipant? newlyEnrolled = null;
             if (team.CompetitionId != Guid.Empty) 
             {
-                await _participantService.EnrollTeamMemberAsync(team.CompetitionId, userId);
+                newlyEnrolled = await _participantService.EnrollTeamMemberAsync(team.CompetitionId, userId);
             }
 
             // Auto-Cleanup: Void other pending invites for same competition
@@ -453,20 +455,16 @@ public class TeamService : ITeamService
                         var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
                         if (p != null)
                         {
-                            p.RegistrationStatusCode = "APPROVED";
+                            p.RegistrationStatusCode = ParticipantRegistrationStatus.Approved;
                             await _participantRepo.UpdateParticipantAsync(p);
                         }
                     }
                 }
 
-                if (team.CompetitionId != Guid.Empty)
+                if (newlyEnrolled != null)
                 {
-                    var newP = await _participantRepo.GetParticipantAsync(team.CompetitionId, userId);
-                    if (newP != null)
-                    {
-                        newP.RegistrationStatusCode = "APPROVED";
-                        await _participantRepo.UpdateParticipantAsync(newP);
-                    }
+                    newlyEnrolled.RegistrationStatusCode = ParticipantRegistrationStatus.Approved;
+                    await _participantRepo.UpdateParticipantAsync(newlyEnrolled);
                 }
             }
         }
@@ -500,7 +498,7 @@ public class TeamService : ITeamService
             throw new InvalidOperationException("The leader cannot leave the team. Transfer leadership or delete the team.");
         }
 
-        if (DateTime.Now > team.Competition?.RegistrationCloseAt)
+        if (DateTime.UtcNow > team.Competition?.RegistrationCloseAt)
             throw new InvalidOperationException("Cannot leave team after registration deadline.");
 
         var invite = team.TeamInvites.FirstOrDefault(ti => ti.ReceiverId == userId);
@@ -527,7 +525,7 @@ public class TeamService : ITeamService
                     var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
                     if (p != null)
                     {
-                        p.RegistrationStatusCode = "REGISTERED";
+                        p.RegistrationStatusCode = ParticipantRegistrationStatus.Registered;
                         await _participantRepo.UpdateParticipantAsync(p);
                     }
                 }
@@ -562,7 +560,7 @@ public class TeamService : ITeamService
             var participantRecord = participantsInCompetition.FirstOrDefault(pc => pc.UserId == user.UserId);
             
             string status = "Available";
-            if (participantRecord != null && participantRecord.RegistrationStatusCode == "DISQUALIFIED")
+            if (participantRecord != null && participantRecord.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
             {
                 status = "Disqualified";
             }
