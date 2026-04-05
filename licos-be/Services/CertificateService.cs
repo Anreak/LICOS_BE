@@ -46,11 +46,14 @@ public class CertificateService : ICertificateService
     public async Task<Guid> CreateTemplateAsync(CertificateTemplate template, IEnumerable<CertTemplateField> fields, IFormFile? backgroundFile)
     {
         var fieldList = fields.ToList();
-        if (backgroundFile != null)
+        
+        if (backgroundFile == null || backgroundFile.Length == 0)
         {
-            var uploadResult = await _mediaService.UploadMediaAsync(backgroundFile);
-            template.BackgroundMediaId = uploadResult.MediaId;
+            throw new ArgumentException("A background image is required to create a certificate template.");
         }
+
+        var uploadResult = await _mediaService.UploadMediaAsync(backgroundFile);
+        template.BackgroundMediaId = uploadResult.MediaId;
 
         if (template.TemplateName.Length > 200)
         {
