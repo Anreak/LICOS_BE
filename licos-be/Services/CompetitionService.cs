@@ -2335,20 +2335,27 @@ public sealed class CompetitionService(
                 message += $" Note: {note}";
             }
 
-            await _notificationService.NotifyManyAsync(
-                receiverIds: recipientIds,
+            var notificationData = new Dictionary<string, string>
+            {
+                ["CompetitionName"] = competition.Title,
+                ["PreviousStatus"] = previousStatus,
+                ["CurrentStatus"] = newStatus,
+                ["ActionBy"] = actorUserId.ToString(),
+                ["AtUtc"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss 'UTC'"),
+                ["Note"] = note ?? string.Empty,
+                ["title"] = isSuspended ? "Competition Suspended" : "Competition Resumed",
+                ["message"] = message
+            };
+
+            var payloads = recipientIds
+                .Select(userId => (
+                    userId: userId,
+                    data: new Dictionary<string, string>(notificationData)))
+                .ToList();
+
+            await _notificationService.NotifyBulkAsync(
+                payloads: payloads,
                 type: notificationType,
-                data: new Dictionary<string, string>
-                {
-                    ["CompetitionName"] = competition.Title,
-                    ["PreviousStatus"] = previousStatus,
-                    ["CurrentStatus"] = newStatus,
-                    ["ActionBy"] = actorUserId.ToString(),
-                    ["AtUtc"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss 'UTC'"),
-                    ["Note"] = note ?? string.Empty,
-                    ["title"] = isSuspended ? "Competition Suspended" : "Competition Resumed",
-                    ["message"] = message
-                },
                 sendEmail: true);
         }
         catch (Exception ex)
