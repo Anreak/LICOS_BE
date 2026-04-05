@@ -475,12 +475,16 @@ public sealed class CompetitionService(
         var isResultsPublished = IsResultsVisibleForAuthUser(competition.StatusCode, competition.ResultsPublishedAt, nowUtc);
         var prizes = await _competitionRepository.GetPrizesAsync(competitionId, cancellationToken);
         var mediaItems = await _competitionRepository.GetMediaAsync(competitionId, cancellationToken);
+        var filteredGallery = mediaItems
+            .Where(m => m.Type == MediaTypes.GalleryImage || m.Type == MediaTypes.GalleryVideo || m.Type == "image" || m.Type == "video")
+            .ToList();
+
         IReadOnlyCollection<CompetitionResultItemResponse> ranking = isResultsPublished
             ? await _competitionRepository.GetRankingAsync(competitionId, cancellationToken)
             : [];
 
         competition.Prizes = prizes;
-        competition.Gallery = mediaItems;
+        competition.Gallery = filteredGallery;
         competition.IsResultsPublished = isResultsPublished;
         competition.Results = ranking;
 
@@ -2335,20 +2339,27 @@ public sealed class CompetitionService(
                 message += $" Note: {note}";
             }
 
-            await _notificationService.NotifyManyAsync(
-                receiverIds: recipientIds,
+            var notificationData = new Dictionary<string, string>
+            {
+                ["CompetitionName"] = competition.Title,
+                ["PreviousStatus"] = previousStatus,
+                ["CurrentStatus"] = newStatus,
+                ["ActionBy"] = actorUserId.ToString(),
+                ["AtUtc"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss 'UTC'"),
+                ["Note"] = note ?? string.Empty,
+                ["title"] = isSuspended ? "Competition Suspended" : "Competition Resumed",
+                ["message"] = message
+            };
+
+            var payloads = recipientIds
+                .Select(userId => (
+                    userId: userId,
+                    data: new Dictionary<string, string>(notificationData)))
+                .ToList();
+
+            await _notificationService.NotifyBulkAsync(
+                payloads: payloads,
                 type: notificationType,
-                data: new Dictionary<string, string>
-                {
-                    ["CompetitionName"] = competition.Title,
-                    ["PreviousStatus"] = previousStatus,
-                    ["CurrentStatus"] = newStatus,
-                    ["ActionBy"] = actorUserId.ToString(),
-                    ["AtUtc"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss 'UTC'"),
-                    ["Note"] = note ?? string.Empty,
-                    ["title"] = isSuspended ? "Competition Suspended" : "Competition Resumed",
-                    ["message"] = message
-                },
                 sendEmail: true);
         }
         catch (Exception ex)

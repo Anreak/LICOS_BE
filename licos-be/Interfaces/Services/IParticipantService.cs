@@ -6,7 +6,7 @@ public interface IParticipantService
 {
     Task RegisterIndividualAsync(Guid competitionId, Guid userId);
     Task UnregisterIndividualAsync(Guid competitionId, Guid userId);
-    Task EnrollTeamMemberAsync(Guid competitionId, Guid userId);
+    Task<CompetitionParticipant?> EnrollTeamMemberAsync(Guid competitionId, Guid userId);
     Task UnenrollTeamMemberAsync(Guid competitionId, Guid userId);
     Task KickParticipantAsync(Guid competitionId, Guid userId);
 }

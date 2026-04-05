@@ -1,4 +1,4 @@
-﻿using licos_be.Constants;
+using licos_be.Constants;
 using licos_be.DTOs;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Models;
@@ -292,6 +292,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             .Where(x => x.CompetitionId == competitionId)
             .OrderBy(x => x.RankFrom ?? int.MaxValue)
             .ThenBy(x => x.PrizeName)
+            .Include(x => x.CertificateTemplate).ThenInclude(x => x.BackgroundMedia)
             .Select(x => new CompetitionPrizeResponse
             {
                 PrizeId = x.PrizeId,
@@ -301,6 +302,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 RankTo = x.RankTo,
                 MonetaryValue = x.MonetaryValue,
                 CertificateTemplateId = x.CertificateTemplateId,
+                CertificateTemplateImageUrl = x.CertificateTemplate != null && x.CertificateTemplate.BackgroundMedia != null ? x.CertificateTemplate.BackgroundMedia.Url : null,
                 Rewards = x.Rewards.Select(r => new CompetitionPrizeRewardResponse
                 {
                     PrizeRewardId = r.PrizeRewardId,

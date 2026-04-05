@@ -345,6 +345,8 @@ public sealed class CompetitionPrizeResponse
 
     public Guid? CertificateTemplateId { get; init; }
 
+    public string? CertificateTemplateImageUrl { get; init; }
+
     public IReadOnlyCollection<CompetitionPrizeRewardResponse> Rewards { get; init; } = [];
 }
 
