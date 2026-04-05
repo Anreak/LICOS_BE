@@ -21,11 +21,11 @@ namespace licos_be.Interfaces.IServices
         // CORE NOTIFICATION
         // =====================================================
         Task NotifyAsync(Guid receiverId, string type, Dictionary<string, string> data, bool sendEmail = true);
-        //Task NotifyManyAsync(
-        //    List<Guid> receiverIds,
-        //    string type,
-        //    Dictionary<string, string> data,
-        //    bool sendEmail = true);
+        Task NotifyManyAsync(
+            List<Guid> receiverIds,
+            string type,
+            Dictionary<string, string> data,
+            bool sendEmail = true);
         Task NotifyBulkAsync( List<(Guid userId, Dictionary<string, string> data)> payloads, string type, bool sendEmail = true);
         Task SendToUser(Guid userId, object notification);
 

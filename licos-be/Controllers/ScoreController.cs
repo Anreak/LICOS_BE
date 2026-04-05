@@ -41,29 +41,40 @@ namespace licos_be.Controllers
         Guid submissionId,
         [FromBody] ScoreRequestDto request)
         {
-            var judgeId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
-
-            var result = await _scoreService.GradeSubmission(submissionId, judgeId, request);
-
-            return Ok(new
+            try
             {
-                message = result
-            });
+                var judgeId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+                var result = await _scoreService.GradeSubmission(submissionId, judgeId, request);
+                return Ok(new { message = result });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new
+                {
+                    message = ex.Message
+                });
+            }
         }
 
         // PUT: api/score/{submissionId}
         [HttpPut("{submissionId}")]
         [Authorize(Roles = RoleOrganizer)]
         public async Task<IActionResult> UpdateScore(Guid submissionId, [FromBody] ScoreRequestDto request)
-        {
-            var judgeId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
-
-            var result = await _scoreService.UpdateScoreAsync(submissionId, judgeId, request);
-
-            return Ok(new
+        {          
+            try
             {
-                message = result
-            });
+                var judgeId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+                var result = await _scoreService.UpdateScoreAsync(submissionId, judgeId, request);
+                return Ok(new { message = result });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new
+                {
+                    message = ex.Message
+                });
+            }
         }
 
         //UC-53: View My Competition Score Detail

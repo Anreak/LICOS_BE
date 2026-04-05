@@ -161,17 +161,17 @@ public class NotificationService : INotificationService
         }
     }
 
-    //public async Task NotifyManyAsync(
-    //    List<Guid> receiverIds,
-    //    string type,
-    //    Dictionary<string, string> data,
-    //    bool sendEmail = true)
-    //{
-    //    foreach (var id in receiverIds.Distinct())
-    //    {
-    //        await NotifyAsync(id, type, data, sendEmail);
-    //    }
-    //}
+    public async Task NotifyManyAsync(
+        List<Guid> receiverIds,
+        string type,
+        Dictionary<string, string> data,
+        bool sendEmail = true)
+    {
+        foreach (var id in receiverIds.Distinct())
+        {
+            await NotifyAsync(id, type, data, sendEmail);
+        }
+    }
 
     public async Task NotifyBulkAsync( List<(Guid userId, Dictionary<string, string> data)> payloads, string type, bool sendEmail = true)
     {
