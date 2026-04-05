@@ -41,7 +41,7 @@ public class SubmissionService : ISubmissionService
             .FirstOrDefaultAsync(p =>
                 p.CompetitionId == dto.CompetitionId
                 && p.UserId == userId
-                && p.RegistrationStatusCode == "REGISTERED")
+                && p.RegistrationStatusCode == "APPROVED")
             ?? throw new InvalidOperationException("You are not an active participant in this competition.");
 
         var isTeamCompetition = string.Equals(competition.ParticipationModeCode, "TEAM", StringComparison.OrdinalIgnoreCase);
