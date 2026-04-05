@@ -34,7 +34,14 @@ public class ParticipantRepository : IParticipantRepository
 
     public async Task UpdateParticipantAsync(CompetitionParticipant participant)
     {
-        _context.CompetitionParticipants.Update(participant);
+        var entry = _context.Entry(participant);
+        if (entry.State == EntityState.Detached)
+        {
+            _context.CompetitionParticipants.Update(participant);
+        }
+        // If already tracked as 'Added', we don't call Update() because it would try to mark 
+        // a temporary-key entity as 'Modified', which EF Core forbids.
+        // Change tracker will handle the updates during SaveChangesAsync.
         await Task.CompletedTask;
     }
 

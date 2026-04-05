@@ -24,8 +24,6 @@ namespace licos_be.Hubs
             }
             try
             {
-                var userId = GetUserId();
-
                 await Groups.AddToGroupAsync(
                     Context.ConnectionId,
                     $"user_{userId}"

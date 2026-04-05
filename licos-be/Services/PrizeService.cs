@@ -34,6 +34,7 @@ public class PrizeService : IPrizeService
             PrizeDescription = p.PrizeDescription,
             MonetaryValue = p.MonetaryValue,
             CertificateTemplateId = p.CertificateTemplateId,
+            CertificateTemplateImageUrl = p.CertificateTemplate?.BackgroundMedia?.Url,
             RankFrom = p.RankFrom,
             RankTo = p.RankTo,
             Rewards = p.Rewards.Select(r => new PrizeRewardDto
@@ -237,10 +238,8 @@ public class PrizeService : IPrizeService
         }
 
         // 2. Get Scores & Prizes
-        var scores = (await _officialScoreRepo.GetByCompetitionIdAsync(competitionId))
-                        .Where(s => s.RankNumber != null)
-                        .OrderBy(s => s.RankNumber)
-                        .ToList();
+        // Include everyone who has an official score (already submitted and graded)
+        var scores = (await _officialScoreRepo.GetByCompetitionIdAsync(competitionId)).ToList();
 
         var prizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(competitionId);
         
@@ -248,30 +247,42 @@ public class PrizeService : IPrizeService
 
         foreach (var prize in prizes)
         {
-            if (prize.RankFrom == null) continue;
+            List<OfficialScore> recipients;
 
-            int rankFrom = prize.RankFrom.Value;
-            int rankTo = prize.RankTo ?? rankFrom;
+            if (prize.RankFrom != null)
+            {
+                int rankFrom = prize.RankFrom.Value;
+                int rankTo = prize.RankTo ?? rankFrom;
 
-            var winners = scores.Where(s => s.RankNumber >= rankFrom && s.RankNumber <= rankTo).ToList();
+                recipients = scores
+                    .Where(s => s.RankNumber != null && s.RankNumber >= rankFrom && s.RankNumber <= rankTo)
+                    .ToList();
+            }
+            else
+            {
+                // Participant Reward: Everyone who has an official score
+                recipients = scores;
+            }
 
-            foreach (var winner in winners)
+            foreach (var recipient in recipients)
             {
                 var award = new PrizeAward
                 {
                     PrizeAwardId = Guid.NewGuid(),
                     PrizeId = prize.PrizeId,
                     CompetitionId = competitionId,
-                    SubmissionId = winner.SubmissionId,
+                    SubmissionId = recipient.SubmissionId,
                     AwardedAt = DateTime.UtcNow,
-                    AwardNote = $"Automated award for Rank {winner.RankNumber}"
+                    AwardNote = prize.RankFrom != null 
+                        ? $"Automated award for Rank {recipient.RankNumber}" 
+                        : $"Automated participation award: {prize.PrizeName}"
                 };
 
                 // Link to Team (preferred) or User
-                var sub = winner.Submission;
+                var sub = recipient.Submission;
                 if (sub == null)
                 {
-                    _logger.LogWarning("Score {OfficialScoreId} has missing Submission data. Skipping prize award.", winner.OfficialScoreId);
+                    _logger.LogWarning("Score {OfficialScoreId} has missing Submission data. Skipping prize award.", recipient.OfficialScoreId);
                     continue;
                 }
 

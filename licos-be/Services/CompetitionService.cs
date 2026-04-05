@@ -475,12 +475,16 @@ public sealed class CompetitionService(
         var isResultsPublished = IsResultsVisibleForAuthUser(competition.StatusCode, competition.ResultsPublishedAt, nowUtc);
         var prizes = await _competitionRepository.GetPrizesAsync(competitionId, cancellationToken);
         var mediaItems = await _competitionRepository.GetMediaAsync(competitionId, cancellationToken);
+        var filteredGallery = mediaItems
+            .Where(m => m.Type == MediaTypes.GalleryImage || m.Type == MediaTypes.GalleryVideo || m.Type == "image" || m.Type == "video")
+            .ToList();
+
         IReadOnlyCollection<CompetitionResultItemResponse> ranking = isResultsPublished
             ? await _competitionRepository.GetRankingAsync(competitionId, cancellationToken)
             : [];
 
         competition.Prizes = prizes;
-        competition.Gallery = mediaItems;
+        competition.Gallery = filteredGallery;
         competition.IsResultsPublished = isResultsPublished;
         competition.Results = ranking;
 

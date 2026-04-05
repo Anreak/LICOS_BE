@@ -40,6 +40,7 @@ public class CompetitionMediaController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "ORGANIZER")]
     public async Task<IActionResult> UploadMedia(Guid competitionId, IFormFile file, [FromQuery] string? type = null)
     {
         try
@@ -64,6 +65,7 @@ public class CompetitionMediaController : ControllerBase
     }
 
     [HttpPost("batch")]
+    [Authorize(Roles = "ORGANIZER")]
     public async Task<IActionResult> UploadMediaBatch(Guid competitionId, [FromForm] IEnumerable<IFormFile> files, [FromQuery] string? type = null)
     {
         try
@@ -87,6 +89,7 @@ public class CompetitionMediaController : ControllerBase
     }
 
     [HttpPost("video")]
+    [Authorize(Roles = "ORGANIZER")]
     public async Task<IActionResult> UploadVideoLink(Guid competitionId, [FromBody] licos_be.DTOs.VideoLinkUploadDto dto)
     {
         try
@@ -110,6 +113,7 @@ public class CompetitionMediaController : ControllerBase
     }
 
     [HttpPost("video/batch")]
+    [Authorize(Roles = "ORGANIZER")]
     public async Task<IActionResult> UploadVideoLinkBatch(Guid competitionId, [FromBody] licos_be.DTOs.VideoLinkBatchUploadDto dto)
     {
         try
@@ -149,6 +153,7 @@ public class CompetitionMediaController : ControllerBase
     }
 
     [HttpDelete("{mediaId:guid}")]
+    [Authorize(Roles = "ORGANIZER")]
     public async Task<IActionResult> DeleteMedia(Guid competitionId, Guid mediaId)
     {
         try
@@ -168,6 +173,7 @@ public class CompetitionMediaController : ControllerBase
     }
 
     [HttpDelete("batch")]
+    [Authorize(Roles = "ORGANIZER")]
     public async Task<IActionResult> DeleteMediaBatch(Guid competitionId, [FromBody] IEnumerable<Guid> mediaIds)
     {
         try
