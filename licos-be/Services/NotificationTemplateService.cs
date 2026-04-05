@@ -98,7 +98,6 @@ namespace licos_be.Services
             }
         }
 
-        // 🔥 FIX CHUẨN: hỗ trợ cả SHORT + FULL
         private string MapType(string type)
         {
             if (string.IsNullOrEmpty(type))
