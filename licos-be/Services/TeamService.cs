@@ -273,9 +273,13 @@ public class TeamService : ITeamService
             throw new InvalidOperationException("Người dùng đã là thành viên của đội này.");
 
         var existingInvite = await _teamRepo.GetTeamInviteAsync(teamId, dto.UserId);
-        if (existingInvite != null && existingInvite.State != (byte)InviteState.Voided)
+        if (existingInvite != null)
         {
-            if (existingInvite.State == (byte)InviteState.Declined)
+            if (existingInvite.State == (byte)InviteState.Pending)
+            {
+                throw new InvalidOperationException("Người dùng đã có một lời mời đang chờ gia nhập đội này.");
+            }
+            else if (existingInvite.State == (byte)InviteState.Declined)
             {
                 if (!dto.Force)
                     throw new DbUpdateConcurrencyException("Người dùng trước đó đã từ chối hoặc lời mời bị hủy. Sử dụng Force=true để mời lại.");
@@ -284,9 +288,17 @@ public class TeamService : ITeamService
                 existingInvite.InvitedAt = DateTime.UtcNow;
                 await _teamRepo.UpdateTeamInviteAsync(existingInvite);
             }
-            else if (existingInvite.State == (byte)InviteState.Pending)
+            else
             {
-                throw new InvalidOperationException("Người dùng đã có một lời mời đang chờ gia nhập đội này.");
+                // If the latest invite is Accepted or Voided, create a new one to keep history
+                var newInvite = new TeamInvite
+                {
+                    TeamId = teamId,
+                    ReceiverId = dto.UserId,
+                    State = (byte)InviteState.Pending,
+                    InvitedAt = DateTime.UtcNow
+                };
+                await _teamRepo.AddTeamInviteAsync(newInvite);
             }
         }
         else
@@ -390,8 +402,10 @@ public class TeamService : ITeamService
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) throw new KeyNotFoundException("Không tìm thấy đội.");
 
-        var invite = team.TeamInvites.FirstOrDefault(ti => ti.ReceiverId == userId);
-        if (invite == null || invite.State != (byte)InviteState.Pending) throw new InvalidOperationException("Không tìm thấy lời mời đang chờ.");
+        var invite = team.TeamInvites
+            .Where(ti => ti.ReceiverId == userId && ti.State == (byte)InviteState.Pending)
+            .FirstOrDefault();
+        if (invite == null || (invite.State != (byte)InviteState.Pending)) throw new InvalidOperationException("Không tìm thấy lời mời đang chờ.");
 
         if (dto.State == (byte)InviteState.Accepted) // Accept
         {
@@ -556,7 +570,10 @@ public class TeamService : ITeamService
         foreach (var user in users)
         {
             var memberRecord = teamMembersInCompetition.FirstOrDefault(tm => tm.UserId == user.UserId);
-            var inviteRecord = allInvites.FirstOrDefault(ti => ti.ReceiverId == user.UserId);
+            var inviteRecord = allInvites
+                .Where(ti => ti.ReceiverId == user.UserId)
+                .OrderByDescending(ti => ti.InvitedAt)
+                .FirstOrDefault();
             var participantRecord = participantsInCompetition.FirstOrDefault(pc => pc.UserId == user.UserId);
             
             string status = "Sẵn sàng";
@@ -580,6 +597,7 @@ public class TeamService : ITeamService
             {
                 UserId = user.UserId,
                 FullName = user.FullName,
+                Email = user.Email,
                 AvatarUrl = user.AvatarUrl,
                 Status = status
             });
@@ -639,6 +657,7 @@ public class TeamService : ITeamService
             {
                 UserId = tm.UserId,
                 FullName = tm.User?.FullName ?? "Unknown",
+                Email = tm.User?.Email,
                 AvatarUrl = tm.User?.AvatarUrl,
                 IsLeader = tm.IsLeader,
                 JoinedAt = tm.JoinedAt
@@ -649,6 +668,7 @@ public class TeamService : ITeamService
                 {
                     UserId = ti.ReceiverId,
                     FullName = ti.Receiver?.FullName ?? "Invited User",
+                    Email = ti.Receiver?.Email,
                     AvatarUrl = ti.Receiver?.AvatarUrl
                 }).ToList() : new List<TeamPendingInviteDto>()
         };

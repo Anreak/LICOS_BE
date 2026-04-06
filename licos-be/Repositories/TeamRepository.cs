@@ -101,6 +101,7 @@ public class TeamRepository : ITeamRepository
     public async Task<TeamInvite?> GetTeamInviteAsync(Guid teamId, Guid userId)
     {
         return await _context.TeamInvites
+            .OrderByDescending(ti => ti.InvitedAt)
             .FirstOrDefaultAsync(ti => ti.TeamId == teamId && ti.ReceiverId == userId);
     }
 

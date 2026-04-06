@@ -20,6 +20,7 @@ public class TeamPendingInviteDto
 {
     public Guid UserId { get; set; }
     public string FullName { get; set; } = null!;
+    public string? Email { get; set; }
     public string? AvatarUrl { get; set; }
 }
 
@@ -27,6 +28,7 @@ public class TeamMemberDto
 {
     public Guid UserId { get; set; }
     public string FullName { get; set; } = null!;
+    public string? Email { get; set; }
     public string? AvatarUrl { get; set; }
     public bool IsLeader { get; set; }
 
@@ -81,6 +83,7 @@ public class UserSearchDto
 {
     public Guid UserId { get; set; }
     public string FullName { get; set; } = null!;
+    public string? Email { get; set; }
     public string? AvatarUrl { get; set; }
     public string Status { get; set; } = null!; // Available, Invited, Joined, Declined
 }
