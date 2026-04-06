@@ -31,7 +31,7 @@ public class TeamController : ControllerBase
             {
                 return userId;
             }
-            throw new UnauthorizedAccessException("User is not authenticated.");
+            throw new UnauthorizedAccessException("Người dùng chưa được xác thực.");
         }
     }
 
@@ -78,7 +78,7 @@ public class TeamController : ControllerBase
         }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (UnauthorizedAccessException ex) { return Forbid(ex.Message); }
-        catch (DbUpdateConcurrencyException) { return Conflict("The team was modified by another user. Please refresh."); }
+        catch (DbUpdateConcurrencyException) { return Conflict("Thông tin đội đã bị thay đổi bởi người dùng khác. Vui lòng tải lại trang."); }
     }
 
     [HttpDelete("{id}")]
@@ -91,7 +91,7 @@ public class TeamController : ControllerBase
         }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (UnauthorizedAccessException ex) { return Forbid(ex.Message); }
-        catch (DbUpdateConcurrencyException) { return Conflict("Conflict detected while deleting."); }
+        catch (DbUpdateConcurrencyException) { return Conflict("Phát hiện xung đột khi xóa đội."); }
     }
 
     [HttpPost("{id}/invite")]
@@ -100,14 +100,14 @@ public class TeamController : ControllerBase
         try
         {
             await _teamService.InviteMemberAsync(CurrentUserId, id, dto);
-            return Ok(new { message = "Invitation sent." });
+            return Ok(new { message = "Lời mời gia nhập đội đã được gửi." });
         }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (UnauthorizedAccessException ex) { return Forbid(ex.Message); }
         catch (DbUpdateConcurrencyException ex) 
         { 
             if (ex.Message.Contains("previously declined")) return Conflict(ex.Message);
-            return Conflict("A race condition occurred. The team state has changed. Please try again."); 
+            return Conflict("Có lỗi xảy ra do trạng thái đội đã thay đổi. Vui lòng thử lại."); 
         }
         catch (InvalidOperationException ex) { return BadRequest(ex.Message); }
     }
@@ -123,7 +123,7 @@ public class TeamController : ControllerBase
         catch (KeyNotFoundException) { return NotFound(); }
         catch (UnauthorizedAccessException ex) { return Forbid(ex.Message); }
         catch (InvalidOperationException ex) { return BadRequest(ex.Message); }
-        catch (DbUpdateConcurrencyException) { return Conflict("Conflict detected while removing member."); }
+        catch (DbUpdateConcurrencyException) { return Conflict("Phát hiện xung đột khi xóa thành viên."); }
     }
 
     [HttpPost("invites/{id}/respond")]
@@ -132,11 +132,11 @@ public class TeamController : ControllerBase
         try
         {
             await _teamService.RespondInviteAsync(CurrentUserId, id, dto);
-            return Ok(new { message = "Response recorded." });
+            return Ok(new { message = "Phản hồi của bạn đã được ghi nhận." });
         }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (InvalidOperationException ex) { return BadRequest(ex.Message); }
-        catch (DbUpdateConcurrencyException) { return Conflict("Conflict detected while responding to invite."); }
+        catch (DbUpdateConcurrencyException) { return Conflict("Phát hiện xung đột khi xử lý lời mời."); }
     }
 
     [HttpPost("{id}/leave")]
@@ -149,7 +149,7 @@ public class TeamController : ControllerBase
         }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (InvalidOperationException ex) { return BadRequest(ex.Message); }
-        catch (DbUpdateConcurrencyException) { return Conflict("Conflict detected while leaving team."); }
+        catch (DbUpdateConcurrencyException) { return Conflict("Phát hiện xung đột khi rời đội."); }
     }
 
     [HttpPut("{id}/transfer-leader/{newUserId}")]
@@ -163,6 +163,6 @@ public class TeamController : ControllerBase
         catch (KeyNotFoundException) { return NotFound(); }
         catch (UnauthorizedAccessException ex) { return Forbid(ex.Message); }
         catch (InvalidOperationException ex) { return BadRequest(ex.Message); }
-        catch (DbUpdateConcurrencyException) { return Conflict("Conflict detected while transferring leadership."); }
+        catch (DbUpdateConcurrencyException) { return Conflict("Phát hiện xung đột khi chuyển nhượng quyền trưởng đội."); }
     }
 }

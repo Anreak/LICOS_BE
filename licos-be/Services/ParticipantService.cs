@@ -21,22 +21,22 @@ public class ParticipantService : IParticipantService
     public async Task RegisterIndividualAsync(Guid competitionId, Guid userId)
     {
         var comp = await _teamRepo.GetCompetitionByIdAsync(competitionId);
-        if (comp == null) throw new KeyNotFoundException("Competition not found.");
+        if (comp == null) throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
         if (comp.ParticipationModeCode == ParticipationMode.Team)
-            throw new InvalidOperationException("This competition is for teams only.");
+            throw new InvalidOperationException("Cuộc thi này chỉ dành cho đội nhóm.");
         if (DateTime.UtcNow > comp.RegistrationCloseAt)
-            throw new InvalidOperationException("Registration closed.");
+            throw new InvalidOperationException("Thời gian đăng ký đã kết thúc.");
 
         var user = await _userRepo.GetUserByIdAsync(userId);
         if (user != null && user.Status == UserStatus.Prohibited)
-            throw new InvalidOperationException("You are prohibited from participating in any competition.");
+            throw new InvalidOperationException("Bạn đã bị cấm tham gia vào bất kỳ cuộc thi nào.");
 
         var existing = await _participantRepo.GetParticipantAsync(competitionId, userId);
         if (existing != null)
         {
             if (existing.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
-                throw new InvalidOperationException("You have been disqualified from this competition.");
-            throw new InvalidOperationException("Already registered.");
+                throw new InvalidOperationException("Bạn đã bị loại khỏi cuộc thi này.");
+            throw new InvalidOperationException("Đã đăng ký tham gia.");
         }
 
         var participant = new CompetitionParticipant
@@ -53,15 +53,15 @@ public class ParticipantService : IParticipantService
     public async Task UnregisterIndividualAsync(Guid competitionId, Guid userId)
     {
         var comp = await _teamRepo.GetCompetitionByIdAsync(competitionId);
-        if (comp == null) throw new KeyNotFoundException("Competition not found.");
+        if (comp == null) throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
         if (DateTime.UtcNow > comp.RegistrationCloseAt)
-            throw new InvalidOperationException("Registration closed.");
+            throw new InvalidOperationException("Thời gian đăng ký đã kết thúc.");
 
         var existing = await _participantRepo.GetParticipantAsync(competitionId, userId);
-        if (existing == null) throw new KeyNotFoundException("Participant not found.");
+        if (existing == null) throw new KeyNotFoundException("Không tìm thấy người tham gia.");
         
         if (existing.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
-             throw new InvalidOperationException("Cannot unregister because you are disqualified.");
+             throw new InvalidOperationException("Không thể hủy đăng ký vì bạn đã bị loại.");
 
         await _participantRepo.RemoveParticipantAsync(existing);
         await _participantRepo.SaveChangesAsync();
@@ -73,7 +73,7 @@ public class ParticipantService : IParticipantService
         if (existing != null)
         {
             if (existing.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
-                 throw new InvalidOperationException("Cannot enroll. You have been disqualified from this competition.");
+                 throw new InvalidOperationException("Không thể ghi danh. Bạn đã bị loại khỏi cuộc thi này.");
             return existing;
         }
 
@@ -105,7 +105,7 @@ public class ParticipantService : IParticipantService
     public async Task KickParticipantAsync(Guid competitionId, Guid userId)
     {
         var existing = await _participantRepo.GetParticipantAsync(competitionId, userId);
-        if (existing == null) throw new KeyNotFoundException("Participant not found.");
+        if (existing == null) throw new KeyNotFoundException("Không tìm thấy người tham gia.");
 
         existing.RegistrationStatusCode = ParticipantRegistrationStatus.Disqualified;
         existing.DisqualifiedAt = DateTime.UtcNow;
