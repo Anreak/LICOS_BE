@@ -112,7 +112,7 @@ public class ProfileService : IProfileService
         var now = DateTime.UtcNow;
 
         var result = await _context.Competitions
-            // 👉 user tham gia
+            //user tham gia
             .Where(c => c.CompetitionParticipants.Any(cp => cp.UserId == userId))
             .Where(c => c.ClosedAt != null && c.ClosedAt < now)
 

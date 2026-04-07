@@ -1,4 +1,5 @@
-﻿using licos_be.Interfaces.IRepositories;
+﻿using licos_be.Constants;
+using licos_be.Interfaces.IRepositories;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,6 +43,25 @@ namespace licos_be.Repositories
             return await _context.Users.FindAsync(userId);
         }
 
+        public async Task<Conversation?> GetPrivateChatAsync(Guid competitionId, Guid memberId, Guid organizerId)
+        {
+            return await _context.Conversations
+                .Include(c => c.ConversationParticipants)
+                .FirstOrDefaultAsync(c =>
+                    c.CompetitionId == competitionId &&
+                    c.ConversationTypeCode == ConversationTypeCode.PRIVATE &&
+                    c.ConversationParticipants.Any(p => p.UserId == memberId) &&
+                    c.ConversationParticipants.Any(p => p.UserId == organizerId));
+        }
+
+        public async Task<Conversation?> GetCompetitionGroupChatAsync(Guid competitionId)
+        {
+            return await _context.Conversations
+                .Include(c => c.ConversationParticipants)
+                .FirstOrDefaultAsync(c =>
+                    c.CompetitionId == competitionId &&
+                    c.ConversationTypeCode == ConversationTypeCode.GROUP);
+        }
         // =========================
         // COMMAND
         // =========================
@@ -50,6 +70,15 @@ namespace licos_be.Repositories
             await _context.Messages.AddAsync(message);
         }
 
+        public async Task AddConversationAsync(Conversation conversation)
+        {
+            await _context.Conversations.AddAsync(conversation);
+        }
+
+        public async Task AddConversationParticipantAsync(ConversationParticipant participant)
+        {
+            await _context.ConversationParticipants.AddAsync(participant);
+        }
         // =========================
         // UNIT OF WORK
         // =========================

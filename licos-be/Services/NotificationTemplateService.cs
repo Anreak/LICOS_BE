@@ -15,49 +15,49 @@ namespace licos_be.Services
             {
                 case NotificationTypes.CompetitionReminder:
                     return (
-                        $"Reminder: {data["CompetitionName"]}",
-                        $"Dear {data["UserName"]},<br/>" +
-                        $"Event <b>{data["CompetitionName"]}</b> will start at {data["StartTime"]}."
+                        $"Nhắc nhở: {data["CompetitionName"]}",
+                        $"Xin chào {data["UserName"]},<br/>" +
+                        $"Sự kiện <b>{data["CompetitionName"]}</b> sẽ bắt đầu vào lúc {data["StartTime"]}."
                     );
 
                 case NotificationTypes.CompetitionResult:
                     return (
-                        $"Result: {data["CompetitionName"]}",
-                        $"The results for <b>{data["CompetitionName"]}</b> have been published."
+                        $"Kết quả: {data["CompetitionName"]}",
+                        $"Kết quả của <b>{data["CompetitionName"]}</b> đã được công bố."
                     );
 
                 case NotificationTypes.CompetitionCancelled:
                     return (
-                        $"Event Cancelled: {data["CompetitionName"]}",
-                        $"We regret to inform that <b>{data["CompetitionName"]}</b> has been cancelled."
+                        $"Sự kiện đã hủy: {data["CompetitionName"]}",
+                        $"Chúng tôi rất tiếc thông báo rằng <b>{data["CompetitionName"]}</b> đã bị hủy."
                     );
 
                 case NotificationTypes.PendingAccessRequest:
                     return (
-                        "New Access Request",
-                        $"User <b>{data["UserName"]}</b> has requested access to the system."
+                        "Yêu cầu truy cập mới",
+                        $"Người dùng <b>{data["UserName"]}</b> đã yêu cầu truy cập vào hệ thống."
                     );
 
                 case NotificationTypes.SubmissionDeadlineReminder:
                     return (
-                        "Submission Deadline Reminder",
-                        $"Dear {data["UserName"]},<br/>" +
-                        $"Your submission for <b>{data["CompetitionName"]}</b> closes at <b>{data["Deadline"]}</b>."
+                        "Nhắc nhở hạn nộp bài",
+                        $"Xin chào {data["UserName"]},<br/>" +
+                        $"Hạn nộp bài cho <b>{data["CompetitionName"]}</b> là lúc <b>{data["Deadline"]}</b>."
                     );
 
                 case NotificationTypes.ScoreChanged:
                     string previousScore = data.ContainsKey("PreviousScore") ? data["PreviousScore"] : "N/A";
-                    string updatedBy = data.ContainsKey("UpdatedBy") ? data["UpdatedBy"] : "Judge";
+                    string updatedBy = data.ContainsKey("UpdatedBy") ? data["UpdatedBy"] : "Ban giám khảo";
                     string updatedAt = data.ContainsKey("UpdatedAt") ? data["UpdatedAt"] : DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm UTC");
 
                     return (
-                        "Score Updated",
-                        $"Dear {data["UserName"]},<br/>" +
-                        $"Your score for <b>{data["CompetitionName"]}</b> has been updated.<br/>" +
-                        $"<b>Previous Score:</b> {previousScore}<br/>" +
-                        $"<b>New Score:</b> {data["Score"]}<br/>" +
-                        $"<b>Updated By:</b> {updatedBy}<br/>" +
-                        $"<b>Updated At:</b> {updatedAt}<br/>"
+                        "Điểm số đã được cập nhật",
+                        $"Xin chào {data["UserName"]},<br/>" +
+                        $"Điểm số của bạn cho <b>{data["CompetitionName"]}</b> đã được cập nhật.<br/>" +
+                        $"<b>Điểm cũ:</b> {previousScore}<br/>" +
+                        $"<b>Điểm mới:</b> {data["Score"]}<br/>" +
+                        $"<b>Cập nhật bởi:</b> {updatedBy}<br/>" +
+                        $"<b>Thời gian cập nhật:</b> {updatedAt}<br/>"
                     );
                 case "COMPETITION_SUSPENDED":
                     return (
@@ -87,14 +87,14 @@ namespace licos_be.Services
                     );
                 case NotificationTypes.AccessApproved:
                     return (
-                        "Access Approved",
-                        $"Dear {data["UserName"]},<br/>" +
-                        $"Your access request has been <b>approved</b>.<br/>" +
-                        $"You can now log in."
+                        "Quyền truy cập được chấp thuận",
+                        $"Xin chào {data["UserName"]},<br/>" +
+                        $"Yêu cầu truy cập của bạn đã được <b>chấp thuận</b>.<br/>" +
+                        $"Bạn có thể đăng nhập vào hệ thống ngay bây giờ."
                     );
 
                 default:
-                    return ("Notification", "You have a new notification.");
+                    return ("Thông báo", "Bạn có một thông báo mới.");
             }
         }
 
@@ -103,7 +103,7 @@ namespace licos_be.Services
             if (string.IsNullOrEmpty(type))
                 return type;
 
-            // SHORT TYPE
+            // Kiểu rút gọn
             if (type.StartsWith("CR:"))
                 return NotificationTypes.CompetitionReminder;
 
@@ -113,7 +113,7 @@ namespace licos_be.Services
             if (type.StartsWith("CC:"))
                 return NotificationTypes.CompetitionCancelled;
 
-            // FULL TYPE (phòng trường hợp dùng trực tiếp constant)
+            // Kiểu đầy đủ (trường hợp dùng trực tiếp constant)
             if (type.StartsWith(NotificationTypes.CompetitionReminder))
                 return NotificationTypes.CompetitionReminder;
 
