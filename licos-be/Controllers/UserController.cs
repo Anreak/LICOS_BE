@@ -107,6 +107,13 @@ public class UserController : ControllerBase
         {
             return StatusCode(500, new { message = "An error occurred while uploading the file.", details = ex.Message });
         }
+
+    }
+    [HttpGet("profile/{userId}/competitions")]
+    public async Task<IActionResult> GetUserCompetitions(Guid userId)
+    {
+        var result = await _profileService.GetUserCompetitionsAsync(userId);
+        return Ok(result);
     }
 
     // ───────── All Members (public list) ─────────
