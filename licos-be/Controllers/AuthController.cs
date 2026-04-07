@@ -26,7 +26,7 @@ public class AuthController : ControllerBase
             var clientIp = HttpContext.Connection.RemoteIpAddress?.ToString();
             var userAgent = Request.Headers.UserAgent.ToString();
 
-            var result = await _authService.LoginWithGoogleAsync(dto.IdToken, clientIp, userAgent);
+            var result = await _authService.LoginWithGoogleAsync(dto.IdToken, clientIp, userAgent, dto.TimeZoneId);
             return Ok(result);
         }
         catch (UnauthorizedAccessException ex)
@@ -78,14 +78,71 @@ public class AuthController : ControllerBase
     // GET /api/auth/me  (requires Bearer token)
     [HttpGet("me")]
     [Authorize]
-    public IActionResult Me()
+    public async Task<IActionResult> Me()
     {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var timeZoneId = "UTC";
+        if (Guid.TryParse(userIdClaim, out var userId))
+        {
+            try
+            {
+                timeZoneId = await _authService.GetUserTimeZoneAsync(userId);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Keep UTC fallback for compatibility.
+            }
+        }
+
         return Ok(new
         {
-            userId = User.FindFirstValue(ClaimTypes.NameIdentifier),
+            userId = userIdClaim,
             email = User.FindFirstValue(ClaimTypes.Email),
             roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList(),
-            googleSub = User.FindFirst("google_sub")?.Value
+            googleSub = User.FindFirst("google_sub")?.Value,
+            timeZoneId
         });
+    }
+
+    [HttpGet("me/timezone")]
+    [Authorize]
+    public async Task<IActionResult> GetMyTimeZoneAsync()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized(new { message = "Invalid token." });
+        }
+
+        try
+        {
+            var timeZoneId = await _authService.GetUserTimeZoneAsync(userId);
+            return Ok(new UserTimeZoneResponseDto { TimeZoneId = timeZoneId });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Unauthorized(new { message = ex.Message });
+        }
+    }
+
+    [HttpPut("me/timezone")]
+    [Authorize]
+    public async Task<IActionResult> UpdateMyTimeZoneAsync([FromBody] UpdateTimeZoneRequestDto request)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized(new { message = "Invalid token." });
+        }
+
+        try
+        {
+            var updatedTimeZoneId = await _authService.UpdateUserTimeZoneAsync(userId, request.TimeZoneId);
+            return Ok(new UserTimeZoneResponseDto { TimeZoneId = updatedTimeZoneId });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Unauthorized(new { message = ex.Message });
+        }
     }
 }

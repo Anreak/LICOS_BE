@@ -7,7 +7,6 @@ namespace licos_be.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "ORGANIZER")] // Secure with ORGANIZER role as per preconditions
 public class PrizeController : ControllerBase
 {
     private readonly IPrizeService _prizeService;
@@ -18,6 +17,7 @@ public class PrizeController : ControllerBase
     }
 
     [HttpGet("competition/{competitionId}")]
+    [Authorize(Roles = "ORGANIZER,MENTOR,MEMBER")]
     public async Task<IActionResult> GetPrizes(Guid competitionId)
     {
         var prizes = await _prizeService.GetPrizesForCompetitionAsync(competitionId);
@@ -25,6 +25,7 @@ public class PrizeController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "ORGANIZER")]
     public async Task<IActionResult> AddPrize([FromBody] CreatePrizeDto dto)
     {
         var result = await _prizeService.AddPrizeAsync(dto);
@@ -33,6 +34,7 @@ public class PrizeController : ControllerBase
     }
 
     [HttpPut("{prizeId}")]
+    [Authorize(Roles = "ORGANIZER")]
     public async Task<IActionResult> UpdatePrize(Guid prizeId, [FromBody] UpdatePrizeDto dto)
     {
         var result = await _prizeService.UpdatePrizeAsync(prizeId, dto);
@@ -41,6 +43,7 @@ public class PrizeController : ControllerBase
     }
 
     [HttpDelete("{prizeId}")]
+    [Authorize(Roles = "ORGANIZER")]
     public async Task<IActionResult> DeletePrize(Guid prizeId)
     {
         var result = await _prizeService.DeletePrizeAsync(prizeId);

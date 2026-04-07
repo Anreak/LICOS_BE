@@ -1,9 +1,11 @@
 using System.Security.Claims;
 using licos_be.DTOs;
+using licos_be.Hubs;
 using licos_be.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +17,7 @@ namespace licos_be.Controllers;
 public sealed class CompetitionsController(
     ICompetitionService competitionService,
     ICompetitionStatusUpdateService competitionStatusUpdateService,
+    IHubContext<NotificationHub> hubContext,
     ILogger<CompetitionsController> logger) : ControllerBase
 {
     private const string RoleOrganizer = "ORGANIZER";
@@ -23,6 +26,7 @@ public sealed class CompetitionsController(
 
     private readonly ICompetitionService _competitionService = competitionService;
     private readonly ICompetitionStatusUpdateService _competitionStatusUpdateService = competitionStatusUpdateService;
+    private readonly IHubContext<NotificationHub> _hubContext = hubContext;
     private readonly ILogger<CompetitionsController> _logger = logger;
 
     [HttpGet]
@@ -39,6 +43,75 @@ public sealed class CompetitionsController(
 
         var competitions = await _competitionService.ListAsync(currentUserId, status, mine, cancellationToken);
         return Ok(competitions);
+    }
+
+    [HttpGet("mentor-review-queue")]
+    [Authorize(Roles = RoleMentor)]
+    public async Task<ActionResult<IReadOnlyCollection<CompetitionResponse>>> GetMentorReviewQueueAsync(
+        CancellationToken cancellationToken)
+    {
+        var queue = await _competitionService.GetMentorReviewQueueAsync(cancellationToken);
+        return Ok(queue);
+    }
+
+    [HttpGet("mentor-monitor")]
+    [Authorize(Roles = RoleMentor)]
+    public async Task<ActionResult<IReadOnlyCollection<CompetitionResponse>>> GetMentorMonitorQueueAsync(
+        CancellationToken cancellationToken)
+    {
+        var queue = await _competitionService.GetMentorMonitorQueueAsync(cancellationToken);
+        return Ok(queue);
+    }
+
+    [HttpGet("{competitionId:guid}/participants")]
+    [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
+    public async Task<ActionResult<IReadOnlyCollection<CompetitionParticipantSummaryResponse>>> GetParticipantsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var participants = await _competitionService.GetParticipantsAsync(competitionId, cancellationToken);
+            return Ok(participants);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+    }
+
+    [HttpPost("{competitionId:guid}/participants/{participantId:guid}/remove")]
+    [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
+    public async Task<ActionResult<CompetitionParticipantRemoveResponse>> RemoveParticipantAsync(
+        Guid competitionId,
+        Guid participantId,
+        [FromBody] CompetitionParticipantRemoveRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var result = await _competitionService.RemoveParticipantAsync(
+                competitionId,
+                participantId,
+                currentUserId,
+                request,
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to remove participant.");
+        }
     }
 
     [HttpGet("{competitionId:guid}", Name = "GetCompetitionById")]
@@ -122,11 +195,19 @@ public sealed class CompetitionsController(
                 request,
                 cancellationToken);
 
+            await BroadcastCompetitionConfigurationUpdatedAsync(competitionId, currentUserId, cancellationToken);
             return Ok(payload);
         }
         catch (CompetitionServiceException ex)
         {
             return HandleServiceException(ex);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return await HandleDbConcurrencyExceptionAsync(
+                competitionId,
+                "Competition was modified by another user while replacing scoring criteria.",
+                cancellationToken);
         }
         catch (DbUpdateException ex)
         {
@@ -183,15 +264,72 @@ public sealed class CompetitionsController(
                 request,
                 cancellationToken);
 
+            await BroadcastCompetitionConfigurationUpdatedAsync(competitionId, currentUserId, cancellationToken);
             return Ok(competition);
         }
         catch (CompetitionServiceException ex)
         {
             return HandleServiceException(ex);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            return await HandleDbConcurrencyExceptionAsync(
+                competitionId,
+                "Competition was modified by another user while updating settings.",
+                cancellationToken);
+        }
         catch (DbUpdateException ex)
         {
             return HandleDbUpdateException(ex, "Unable to update competition settings.");
+        }
+    }
+
+    [HttpPut("{competitionId:guid}/configuration")]
+    [Authorize(Roles = RoleOrganizer)]
+    public async Task<ActionResult<CompetitionResponse>> UpdateCompetitionConfigurationAsync(
+        Guid competitionId,
+        [FromBody] CompetitionConfigurationUpdateRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var competition = await _competitionService.UpdateCompetitionConfigurationAsync(
+                competitionId,
+                currentUserId,
+                request,
+                cancellationToken);
+
+            await BroadcastCompetitionConfigurationUpdatedAsync(competitionId, currentUserId, cancellationToken);
+            return Ok(competition);
+        }
+        catch (CompetitionConcurrencyException ex)
+        {
+            return Conflict(new CompetitionConcurrencyConflictResponse
+            {
+                Message = ex.Message,
+                CurrentUpdatedAt = ex.CurrentUpdatedAt,
+                CurrentVersionToken = ex.CurrentVersionToken
+            });
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return await HandleDbConcurrencyExceptionAsync(
+                competitionId,
+                "Competition was modified by another user while saving the configuration.",
+                cancellationToken);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to update competition configuration.");
         }
     }
 
@@ -322,6 +460,84 @@ public sealed class CompetitionsController(
         }
     }
 
+    [HttpPost("{competitionId:guid}/mentor-suspend")]
+    [Authorize(Roles = RoleMentor)]
+    public async Task<ActionResult<CompetitionResponse>> MentorSuspendAsync(
+        Guid competitionId,
+        [FromBody] CompetitionWorkflowActionRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var competition = await _competitionService.MentorSuspendAsync(
+                competitionId,
+                currentUserId,
+                request?.Note,
+                cancellationToken);
+
+            await BroadcastCompetitionStatusChangedAsync(
+                competitionId: competition.CompetitionId,
+                previousStatusCode: competition.PreviousStatusCode ?? string.Empty,
+                newStatusCode: competition.StatusCode,
+                ruleCode: "MANUAL_MENTOR_SUSPEND",
+                cancellationToken: cancellationToken);
+
+            return Ok(competition);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to suspend competition.");
+        }
+    }
+
+    [HttpPost("{competitionId:guid}/mentor-continue")]
+    [Authorize(Roles = RoleMentor)]
+    public async Task<ActionResult<CompetitionResponse>> MentorContinueAsync(
+        Guid competitionId,
+        [FromBody] CompetitionWorkflowActionRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var competition = await _competitionService.MentorContinueAsync(
+                competitionId,
+                currentUserId,
+                request?.Note,
+                cancellationToken);
+
+            await BroadcastCompetitionStatusChangedAsync(
+                competitionId: competition.CompetitionId,
+                previousStatusCode: "PAUSED",
+                newStatusCode: competition.StatusCode,
+                ruleCode: "MANUAL_MENTOR_CONTINUE",
+                cancellationToken: cancellationToken);
+
+            return Ok(competition);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to continue competition.");
+        }
+    }
+
     [HttpPost("internal/status-update-cycle")]
     [Authorize(Roles = RoleAdmin + "," + RoleMentor)]
     public async Task<ActionResult<CompetitionStatusUpdateSummary>> TriggerStatusUpdateCycleAsync(
@@ -384,6 +600,11 @@ public sealed class CompetitionsController(
 
             if (sqlException.Number is >= 50010 and <= 50099)
             {
+                if (sqlException.Number is 50029 or 50030)
+                {
+                    return Conflict(sqlException.Message);
+                }
+
                 return BadRequest(sqlException.Message);
             }
 
@@ -403,6 +624,90 @@ public sealed class CompetitionsController(
             title: title,
             detail: ex.GetBaseException().Message,
             statusCode: StatusCodes.Status500InternalServerError);
+    }
+
+    private async Task<ActionResult> HandleDbConcurrencyExceptionAsync(
+        Guid competitionId,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        _logger.LogWarning("DbUpdateConcurrencyException on CompetitionId={CompetitionId}. Message={Message}", competitionId, message);
+        try
+        {
+            var current = await _competitionService.GetByIdAsync(competitionId, cancellationToken);
+            return Conflict(new CompetitionConcurrencyConflictResponse
+            {
+                Message = message,
+                CurrentUpdatedAt = current.UpdatedAt,
+                CurrentVersionToken = current.VersionToken
+            });
+        }
+        catch (CompetitionServiceException ex) when (ex.StatusCode == StatusCodes.Status404NotFound)
+        {
+            return Conflict(new CompetitionConcurrencyConflictResponse
+            {
+                Message = message
+            });
+        }
+    }
+
+    private async Task BroadcastCompetitionConfigurationUpdatedAsync(
+        Guid competitionId,
+        Guid updatedByUserId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _hubContext.Clients.Group(NotificationHub.GetCompetitionGroupName(competitionId)).SendAsync(
+                "competition-config-updated",
+                new
+                {
+                    CompetitionId = competitionId,
+                    UpdatedByUserId = updatedByUserId,
+                    OccurredAtUtc = DateTime.UtcNow
+                },
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to push competition configuration update event. CompetitionId={CompetitionId}, UpdatedBy={UpdatedByUserId}",
+                competitionId,
+                updatedByUserId);
+        }
+    }
+
+    private async Task BroadcastCompetitionStatusChangedAsync(
+        Guid competitionId,
+        string previousStatusCode,
+        string newStatusCode,
+        string ruleCode,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _hubContext.Clients.All.SendAsync(
+                "CompetitionStatusChanged",
+                new
+                {
+                    CompetitionId = competitionId,
+                    PreviousStatusCode = previousStatusCode,
+                    NewStatusCode = newStatusCode,
+                    RuleCode = ruleCode,
+                    OccurredAtUtc = DateTime.UtcNow
+                },
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to push competition status changed event. CompetitionId={CompetitionId}, PreviousStatus={PreviousStatus}, NewStatus={NewStatus}",
+                competitionId,
+                previousStatusCode,
+                newStatusCode);
+        }
     }
 
     private bool TryGetCurrentUserId(out Guid userId)

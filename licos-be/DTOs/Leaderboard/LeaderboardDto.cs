@@ -11,5 +11,8 @@
         public decimal LikeNormalizedScore { get; set; }
 
         public bool IsPublished { get; set; }
+
+        public decimal OrganizerWeightPct { get; set; }
+        public decimal LikeWeightPct { get; set; }
     }
 }

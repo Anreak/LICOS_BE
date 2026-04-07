@@ -144,6 +144,8 @@ namespace licos_be.Services
                     .ThenInclude(s => s.Team)
                 .Include(x => x.Submission)
                     .ThenInclude(s => s.CreatedByUser)
+                .Include(x => x.Submission)
+                    .ThenInclude(s => s.Competition)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(search))
@@ -175,7 +177,9 @@ namespace licos_be.Services
                     FinalScore = x.FinalScore,
                     OrganizerNormalizedScore = x.OrganizerNormalizedScore,
                     LikeNormalizedScore = x.LikeNormalizedScore,
-                    IsPublished = x.IsPublished
+                    IsPublished = x.IsPublished,
+                    OrganizerWeightPct = x.Submission.Competition.OrganizerWeightPct,
+                    LikeWeightPct = x.Submission.Competition.LikeWeightPct
                 })
                 .ToListAsync();
 
@@ -214,7 +218,7 @@ namespace licos_be.Services
                     .Where(x => x.CompetitionId == competitionId)
                     .ToListAsync();
 
-                if (!submissions.Any())
+                if (submissions.Count == 0)
                     throw new Exception("No submissions found");
 
                 // 6. CHECK ALL GRADED (FIX N+1)
@@ -228,7 +232,7 @@ namespace licos_be.Services
                     .Where(s => !gradedSubmissionIds.Contains(s.SubmissionId))
                     .ToList();
 
-                if (ungraded.Any())
+                if (ungraded.Count > 0)
                     throw new Exception($"{ungraded.Count} submissions are not graded");
 
                 // 7. LOAD JUDGE SCORES (RAW + NORMALIZED)
@@ -277,7 +281,7 @@ namespace licos_be.Services
                     .Where(x => x.CompetitionId == competitionId)
                     .ToListAsync();
 
-                if (!scores.Any())
+                if (scores.Count == 0)
                 {
                     scores = submissions.Select(s =>
                     {
@@ -414,7 +418,7 @@ namespace licos_be.Services
                     .ToListAsync();
 
                 // A2 – NO PARTICIPANTS
-                if (!scores.Any())
+                if (scores.Count == 0)
                     throw new Exception("No participants available for ranking");
 
                 // 5. VALIDATE RANKING (safety)
@@ -512,7 +516,7 @@ namespace licos_be.Services
         // =========================
         // HELPER
         // =========================
-        private void ValidateEvaluationMode(Competition competition)
+        private static void ValidateEvaluationMode(Competition competition)
         {
             switch (competition.EvaluationModeCode)
             {
@@ -536,7 +540,7 @@ namespace licos_be.Services
             }
         }
 
-        private decimal CalculateFinalScore(
+        private static decimal CalculateFinalScore(
             string evaluationMode,
             decimal organizerScore,
             decimal likeScore,

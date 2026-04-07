@@ -16,6 +16,10 @@ public sealed class CompetitionUpsertRequest
 
     public required string EvaluationModeCode { get; init; }
 
+    public required string FundingSourceCode { get; init; }
+
+    public decimal TotalBudgetVnd { get; init; }
+
     public decimal OrganizerWeightPct { get; init; }
 
     public decimal LikeWeightPct { get; init; }
@@ -35,6 +39,15 @@ public sealed class CompetitionUpsertRequest
     public DateTime? VotingOpenAt { get; init; }
 
     public DateTime? VotingCloseAt { get; init; }
+}
+
+public sealed class CompetitionConfigurationUpdateRequest
+{
+    public required CompetitionUpsertRequest Settings { get; init; }
+
+    public IReadOnlyCollection<ScoringCriterionUpsertRequest> Criteria { get; init; } = [];
+
+    public required string ExpectedVersionToken { get; init; }
 }
 
 public sealed class CompetitionWorkflowActionRequest
@@ -85,9 +98,15 @@ public sealed class CompetitionResponse
 
     public required string StatusCode { get; init; }
 
+    public string? PreviousStatusCode { get; init; }
+
     public required string ParticipationModeCode { get; init; }
 
     public required string EvaluationModeCode { get; init; }
+
+    public required string FundingSourceCode { get; init; }
+
+    public decimal TotalBudgetVnd { get; init; }
 
     public decimal OrganizerWeightPct { get; init; }
 
@@ -117,13 +136,42 @@ public sealed class CompetitionResponse
 
     public Guid? ApprovedByUserId { get; init; }
 
+    public required string MentorReviewStatusCode { get; init; }
+
+    public DateTime? MentorReviewRequestedAt { get; init; }
+
+    public Guid? MentorReviewRequestedByUserId { get; init; }
+
+    public DateTime? MentorReviewedAt { get; init; }
+
+    public Guid? MentorReviewedByUserId { get; init; }
+
+    public string? MentorReviewNote { get; init; }
+
     public required Guid CreatedByUserId { get; init; }
 
     public Guid? UpdatedByUserId { get; init; }
 
+    public DateTime? PausedAt { get; init; }
+
+    public Guid? PausedByUserId { get; init; }
+
+    public string? PauseReason { get; init; }
+
     public DateTime CreatedAt { get; init; }
 
     public DateTime UpdatedAt { get; init; }
+
+    public string? VersionToken { get; init; }
+}
+
+public sealed class CompetitionConcurrencyConflictResponse
+{
+    public required string Message { get; init; }
+
+    public DateTime? CurrentUpdatedAt { get; init; }
+
+    public string? CurrentVersionToken { get; init; }
 }
 
 public sealed class ScoringCriterionResponse
@@ -176,6 +224,10 @@ public sealed class AuthCompetitionSummaryResponse
 
     public required string EvaluationModeCode { get; init; }
 
+    public required string FundingSourceCode { get; init; }
+
+    public decimal TotalBudgetVnd { get; init; }
+
     public DateTime RegistrationOpenAt { get; init; }
 
     public DateTime RegistrationCloseAt { get; init; }
@@ -209,6 +261,10 @@ public sealed class AuthCompetitionDetailResponse
 
     public required string EvaluationModeCode { get; init; }
 
+    public required string FundingSourceCode { get; init; }
+
+    public decimal TotalBudgetVnd { get; init; }
+
     public decimal OrganizerWeightPct { get; init; }
 
     public decimal LikeWeightPct { get; init; }
@@ -234,6 +290,10 @@ public sealed class AuthCompetitionDetailResponse
     public DateTime? AppealCloseAt { get; init; }
 
     public DateTime? ClosedAt { get; init; }
+
+    public required string MentorReviewStatusCode { get; init; }
+
+    public DateTime? MentorReviewRequestedAt { get; init; }
 
     public string? BannerUrl { get; init; }
 
@@ -285,6 +345,8 @@ public sealed class CompetitionPrizeResponse
 
     public Guid? CertificateTemplateId { get; init; }
 
+    public string? CertificateTemplateImageUrl { get; init; }
+
     public IReadOnlyCollection<CompetitionPrizeRewardResponse> Rewards { get; init; } = [];
 }
 
@@ -331,4 +393,65 @@ public sealed class CompetitionResultItemResponse
     public long? LikeCount { get; init; }
 
     public DateTime? LatestSubmittedAt { get; init; }
+}
+
+public sealed class CompetitionParticipantSummaryResponse
+{
+    public Guid ParticipantId { get; init; }
+
+    public Guid CompetitionId { get; init; }
+
+    public Guid UserId { get; init; }
+
+    public string DisplayName { get; init; } = string.Empty;
+
+    public string? Email { get; init; }
+
+    public string? AvatarUrl { get; init; }
+
+    public string RegistrationStatusCode { get; init; } = string.Empty;
+
+    public DateTime RegisteredAt { get; init; }
+
+    public DateTime? WithdrawnAt { get; init; }
+
+    public DateTime? DisqualifiedAt { get; init; }
+
+    public string? Notes { get; init; }
+
+    public Guid? TeamId { get; init; }
+
+    public string? TeamName { get; init; }
+
+    public bool IsActiveTeamMember { get; init; }
+
+    public bool IsTeamLeader { get; init; }
+}
+
+public sealed class CompetitionParticipantRemoveRequest
+{
+    public string? RemovalTypeCode { get; init; }
+
+    public string? Reason { get; init; }
+
+    public Guid? ReplacementCaptainUserId { get; init; }
+}
+
+public sealed class CompetitionParticipantRemoveResponse
+{
+    public required CompetitionParticipantSummaryResponse Participant { get; init; }
+
+    public required string PreviousParticipantStatusCode { get; init; }
+
+    public required string NewParticipantStatusCode { get; init; }
+
+    public bool TeamMemberDeactivated { get; init; }
+
+    public bool CaptainReassigned { get; init; }
+
+    public bool TeamSubmissionDisqualified { get; init; }
+
+    public Guid? TeamId { get; init; }
+
+    public string? TeamName { get; init; }
 }

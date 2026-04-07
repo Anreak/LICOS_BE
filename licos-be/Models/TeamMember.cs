@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace licos_be.Models;
@@ -9,7 +9,7 @@ public partial class TeamMember
 
     public Guid UserId { get; set; }
 
-    public bool State { get; set; }
+    public bool State { get; set; } = true;
 
     public bool IsLeader { get; set; }
 

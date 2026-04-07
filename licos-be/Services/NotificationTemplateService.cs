@@ -59,7 +59,32 @@ namespace licos_be.Services
                         $"<b>Updated By:</b> {updatedBy}<br/>" +
                         $"<b>Updated At:</b> {updatedAt}<br/>"
                     );
-
+                case "COMPETITION_SUSPENDED":
+                    return (
+                        $"Competition Suspended: {data["CompetitionName"]}",
+                        $"Competition <b>{data["CompetitionName"]}</b> was suspended.<br/>" +
+                        $"Previous status: <b>{data["PreviousStatus"]}</b><br/>" +
+                        $"Current status: <b>{data["CurrentStatus"]}</b><br/>" +
+                        $"Action by: <b>{data["ActionBy"]}</b><br/>" +
+                        $"At: <b>{data["AtUtc"]}</b><br/>" +
+                        (string.IsNullOrWhiteSpace(data["Note"]) ? "" : $"Note: {data["Note"]}")
+                    );
+                case "COMPETITION_RESUMED":
+                    return (
+                        $"Competition Resumed: {data["CompetitionName"]}",
+                        $"Competition <b>{data["CompetitionName"]}</b> was resumed.<br/>" +
+                        $"Previous status: <b>{data["PreviousStatus"]}</b><br/>" +
+                        $"Current status: <b>{data["CurrentStatus"]}</b><br/>" +
+                        $"Action by: <b>{data["ActionBy"]}</b><br/>" +
+                        $"At: <b>{data["AtUtc"]}</b><br/>" +
+                        (string.IsNullOrWhiteSpace(data["Note"]) ? "" : $"Note: {data["Note"]}")
+                    );
+                case "PARTICIPANT_REMOVED":
+                    return (
+                        $"Participation Updated: {data["CompetitionName"]}",
+                        $"Your participant status in <b>{data["CompetitionName"]}</b> was changed to <b>{data["RemovalType"]}</b>.<br/>" +
+                        $"Reason: <b>{data["Reason"]}</b>"
+                    );
                 case NotificationTypes.AccessApproved:
                     return (
                         "Access Approved",
