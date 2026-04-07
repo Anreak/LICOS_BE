@@ -198,9 +198,22 @@ public class CertificateController : ControllerBase
     }
 
     [HttpGet("{code}/download-pdf")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<IActionResult> DownloadPdf(string code)
     {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
+        // Take the highest role or just check if any role is ADMIN/ORGANIZER
+        var priorityRole = roles.Contains("ADMIN") ? "ADMIN" : (roles.Contains("ORGANIZER") ? "ORGANIZER" : "USER");
+
+        var isAuthorized = await _certificateService.IsUserAuthorizedToDownloadAsync(code, userId.Value, priorityRole);
+        if (!isAuthorized)
+        {
+            return Forbid();
+        }
+
         try
         {
             var bytes = await _certificateService.GenerateCertificatePdfAsync(code);

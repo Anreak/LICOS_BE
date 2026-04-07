@@ -24,6 +24,7 @@ public interface ICertificateService
 
     // PDF Export
     Task<byte[]> GenerateCertificatePdfAsync(string certificateCode);
+    Task<bool> IsUserAuthorizedToDownloadAsync(string certificateCode, Guid userId, string userRole);
 
     Task<IEnumerable<IssuedCertificateDto>> GetIssuedCertificatesByUserIdAsync(Guid userId);
 

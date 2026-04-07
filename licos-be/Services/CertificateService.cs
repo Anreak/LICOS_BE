@@ -314,13 +314,14 @@ public class CertificateService : ICertificateService
         return new
         {
             issued.IssuedToName,
+            RecipientEmail = issued.User?.Email,
             issued.IssuedAt,
             CompetitionTitle = issued.Competition.Title,
             TemplateName = issued.CertificateTemplate.TemplateName,
             issued.FileUrl,
             issued.RecipientTypeCode,
             TeamMembers = (issued.RecipientTypeCode == "TEAM" && issued.Team != null)
-                ? issued.Team.TeamMembers.Select(tm => tm.User.FullName).ToList()
+                ? issued.Team.TeamMembers.Select(tm => new { tm.User.FullName, tm.User.Email }).ToList()
                 : null
         };
     }
@@ -443,6 +444,30 @@ public class CertificateService : ICertificateService
         }
 
         return dto;
+    }
+
+    public async Task<bool> IsUserAuthorizedToDownloadAsync(string certificateCode, Guid userId, string userRole)
+    {
+        // 1. Organizer and Admin always have access
+        if (userRole == "ORGANIZER" || userRole == "ADMIN")
+            return true;
+
+        var issued = await _repo.GetIssuedCertificateByUuidAsync(certificateCode);
+        if (issued == null) return false;
+
+        // 2. Individual owner check
+        if (!issued.TeamId.HasValue && issued.UserId == userId)
+            return true;
+
+        // 3. Team member check
+        if (issued.TeamId.HasValue)
+        {
+            var members = await _teamRepo.GetTeamMembersByTeamIdAsync(issued.TeamId.Value);
+            if (members.Any(m => m.UserId == userId))
+                return true;
+        }
+
+        return false;
     }
 
     private void RenderFields(SixLabors.ImageSharp.Image image, IEnumerable<CertTemplateField> fields, Dictionary<string, string> data, string? verifyUrl = null)
