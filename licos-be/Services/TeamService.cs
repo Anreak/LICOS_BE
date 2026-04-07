@@ -29,14 +29,16 @@ public class TeamService : ITeamService
     private readonly IUserRepository _userRepo;
     private readonly IParticipantService _participantService;
     private readonly IParticipantRepository _participantRepo;
+    private readonly IChatService _chatService;
 
-    public TeamService(ITeamRepository teamRepo, INotificationService notificationService, IUserRepository userRepo, IParticipantService participantService, IParticipantRepository participantRepo)
+    public TeamService(ITeamRepository teamRepo, INotificationService notificationService, IUserRepository userRepo, IParticipantService participantService, IParticipantRepository participantRepo, IChatService chatService)
     {
         _teamRepo = teamRepo;
         _notificationService = notificationService;
         _userRepo = userRepo;
         _participantService = participantService;
         _participantRepo = participantRepo;
+        _chatService = chatService;
     }
 
     public async Task<TeamDto?> GetTeamAsync(Guid viewerId, Guid teamId)
@@ -128,6 +130,8 @@ public class TeamService : ITeamService
         await _teamRepo.AddTeamMemberAsync(leaderMember);
 
         await _participantService.EnrollTeamMemberAsync(dto.CompetitionId, leaderId);
+        // JOIN CHAT
+        await _chatService.AutoJoinCompetitionChatAsync(dto.CompetitionId, leaderId);
 
         // Auto-Cleanup: Void other pending invites for same competition
         var pendingInvites = await _teamRepo.GetPendingInvitesForUserAsync(leaderId);
@@ -429,6 +433,8 @@ public class TeamService : ITeamService
             if (team.CompetitionId != Guid.Empty) 
             {
                 await _participantService.EnrollTeamMemberAsync(team.CompetitionId, userId);
+                // Auto-Join Competition Chat
+                await _chatService.AutoJoinCompetitionChatAsync(team.CompetitionId, userId);
             }
 
             // Auto-Cleanup: Void other pending invites for same competition

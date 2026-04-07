@@ -86,4 +86,6 @@ public interface ICompetitionRepository
     Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    Task<bool> IsUserRegisteredAsync(Guid competitionId, Guid userId);
 }

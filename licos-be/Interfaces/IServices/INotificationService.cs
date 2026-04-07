@@ -43,8 +43,6 @@ namespace licos_be.Interfaces.IServices
         Task SendSubmissionDeadlineRemindersAsync(TimeSpan reminderWindow);
         Task SendReminder(Guid userId, string userName, string competitionName, DateTime deadline);
 
-        //UC-48:Notify Affected Participants on Score Change After Publication
-        Task NotifyScoreChangedAsync(Submission submission, decimal previousTotalScore, decimal newTotalScore);
         // Invite Team
         Task NotifyTeamInviteAsync(Guid userId, string userName, string teamName, string competitionName);
     }

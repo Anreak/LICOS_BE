@@ -307,8 +307,8 @@ public class NotificationService : INotificationService
                         ["UserName"] = user.FullName ?? "User",
                         ["CompetitionName"] = competition.Title,
                         ["StartTime"] = competition.RegistrationOpenAt.ToString("yyyy-MM-dd HH:mm UTC"),
-                        ["title"] = "Competition Reminder",
-                        ["message"] = $"Competition {competition.Title} will open at {competition.RegistrationOpenAt:yyyy-MM-dd HH:mm} UTC.",
+                        ["title"] = "Nhắc nhở cuộc thi",
+                        ["message"] = $"Cuộc thi <b>{competition.Title}</b> sẽ mở đăng ký vào {competition.RegistrationOpenAt:yyyy-MM-dd HH:mm} UTC.",
                         ["CompetitionId"] = competition.CompetitionId.ToString()
                     }
                 );
@@ -335,8 +335,8 @@ public class NotificationService : INotificationService
             {
                 ["UserName"] = user.FullName,
                 ["Email"] = user.Email,
-                ["title"] = "New Access Request",
-                ["message"] = $"User {user.FullName} has requested access."
+                ["title"] = "Yêu cầu truy cập mới",
+                ["message"] = $"Người dùng <b>{user.FullName}</b> đã gửi yêu cầu truy cập hệ thống."
             }
         )).ToList();
 
@@ -352,8 +352,8 @@ public class NotificationService : INotificationService
             new Dictionary<string, string>
             {
                 ["UserName"] = user.FullName,
-                ["title"] = "Access Approved",
-                ["message"] = "Your access request has been approved."
+                ["title"] = "Truy cập được chấp thuận",
+                ["message"] = "Yêu cầu truy cập của bạn đã được chấp thuận."
             },
             sendEmail: true
         );
@@ -420,8 +420,8 @@ public class NotificationService : INotificationService
             ["UserName"] = userName,
             ["CompetitionName"] = competitionName,
             ["Deadline"] = deadline.ToString("yyyy-MM-dd HH:mm UTC"),
-            ["title"] = "Submission Deadline Reminder",
-            ["message"] = $"Dear {userName}, your submission for {competitionName} closes at {deadline:yyyy-MM-dd HH:mm} UTC."
+            ["title"] = "Nhắc nhở hạn nộp bài",
+            ["message"] = $"Xin chào {userName}, hạn nộp bài cho cuộc thi <b>{competitionName}</b> là {deadline:yyyy-MM-dd HH:mm} UTC."
         };
 
         try
@@ -434,58 +434,6 @@ public class NotificationService : INotificationService
         }
     }
 
-    //UC-48: Notify Affected Participants on Score Change After Publication
-    public async Task NotifyScoreChangedAsync(Submission submission, decimal previousTotalScore, decimal newTotalScore)
-    {
-        if (submission == null) return;
-
-        var competition = await _finalizeRepository.GetByIdAsync(submission.CompetitionId);
-        if (competition == null) return;
-
-        // Chỉ notify khi competition đã publish và điểm thực sự thay đổi
-        if (competition.StatusCode != CompetitionStatusCode.Result_Published.ToString() ||
-            previousTotalScore == newTotalScore)
-            return;
-
-        var judgeName = submission.JudgeScoreSheets
-          .OrderByDescending(s => s.UpdatedAt)
-          .FirstOrDefault()?.JudgeUser?.FullName ?? "Judge";
-
-        // Build danh sách userId cần notify
-        List<(Guid userId, string fullName)> affectedUsers = new();
-
-        if (competition.ParticipationModeCode == "INDIVIDUAL" && submission.ParticipantId.HasValue)
-        {
-            affectedUsers.Add((submission.ParticipantId.Value, submission.CompetitionParticipant?.User.FullName ?? "Participant"));
-        }
-        else if (competition.ParticipationModeCode == "TEAM" && submission.Team != null)
-        {
-            affectedUsers.AddRange(submission.Team.TeamMembers
-                .Select(tm => (tm.UserId, tm.User.FullName ?? "Participant")));
-        }
-
-        if (!affectedUsers.Any()) return;
-
-        // Build payloads để gọi NotifyBulkAsync
-        var payloads = affectedUsers.Select(u => (
-            u.userId,
-            new Dictionary<string, string>
-            {
-                ["UserName"] = u.fullName,
-                ["CompetitionName"] = competition.Title,
-                ["Score"] = newTotalScore.ToString("0.##"),
-                ["PreviousScore"] = previousTotalScore.ToString("0.##"),
-                ["UpdatedBy"] = judgeName,
-                ["UpdatedAt"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm UTC"),
-                ["title"] = "Score Updated",
-                ["message"] = $"Your score for {competition.Title} has changed from {previousTotalScore:0.##} to {newTotalScore:0.##}."
-            }
-        )).ToList();
-
-        // Gọi bulk notification
-        await NotifyBulkAsync(payloads, NotificationTypes.ScoreChanged);
-    }
-
     // Notification Invite Team
     public async Task NotifyTeamInviteAsync(Guid userId, string userName, string teamName, string competitionName)
     {
@@ -494,8 +442,8 @@ public class NotificationService : INotificationService
             ["UserName"] = userName,
             ["TeamName"] = teamName,
             ["CompetitionName"] = competitionName,
-            ["title"] = "Team Invitation",
-            ["message"] = $"You have been invited to join team '{teamName}' for competition '{competitionName}'."
+            ["title"] = "Lời mời tham gia đội",
+            ["message"] = $"\"Bạn đã được mời tham gia đội <b>{{teamName}}</b> cho cuộc thi <b>{{competitionName}}</b>."
         };
 
         await NotifyAsync(

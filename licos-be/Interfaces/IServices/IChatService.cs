@@ -10,9 +10,17 @@ namespace licos_be.Interfaces.IServices
         Task<List<ConversationDto>> GetConversationsAsync(Guid userId);
         Task<List<MessageResponseDto>> GetMessagesAsync(Guid conversationId, Guid userId, int pageSize, DateTime? before);
 
+        //UC-23
+        Task<Guid> GetOrCreatePrivateChatAsync(Guid competitionId, Guid memberId);
+
         // =========================
         // COMMAND
         // =========================
         Task<MessageResponseDto> SendMessageAsync(Guid conversationId, Guid senderId, string content);
+
+        Task RemoveUserFromCompetitionChatAsync(Guid competitionId, Guid userId);
+        // UC-54
+        Task AutoJoinCompetitionChatAsync(Guid competitionId, Guid userId);
+        Task AutoJoinTeamAsync(Guid competitionId, List<Guid> teamMemberIds);
     }
 }

@@ -1,4 +1,5 @@
-using licos_be.Constants;
+﻿using licos_be.Constants;
+using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
@@ -10,12 +11,16 @@ public class ParticipantService : IParticipantService
     private readonly IParticipantRepository _participantRepo;
     private readonly ITeamRepository _teamRepo;
     private readonly IUserRepository _userRepo;
+    private readonly IChatService _chatService;
+    private readonly INotificationService _notificationService;
 
-    public ParticipantService(IParticipantRepository participantRepo, ITeamRepository teamRepo, IUserRepository userRepo)
+    public ParticipantService(IParticipantRepository participantRepo, ITeamRepository teamRepo, IUserRepository userRepo, IChatService chatService, INotificationService notificationService)
     {
         _participantRepo = participantRepo;
         _teamRepo = teamRepo;
         _userRepo = userRepo;
+        _chatService = chatService;
+        _notificationService = notificationService;
     }
 
     public async Task RegisterIndividualAsync(Guid competitionId, Guid userId)
@@ -48,6 +53,9 @@ public class ParticipantService : IParticipantService
         };
         await _participantRepo.AddParticipantAsync(participant);
         await _participantRepo.SaveChangesAsync();
+
+        // ADD CHAT JOIN
+        await _chatService.AutoJoinCompetitionChatAsync(competitionId, userId);
     }
 
     public async Task UnregisterIndividualAsync(Guid competitionId, Guid userId)
@@ -86,6 +94,10 @@ public class ParticipantService : IParticipantService
         };
         await _participantRepo.AddParticipantAsync(participant);
         // await _participantRepo.SaveChangesAsync(); // Removed to prevent early commit
+
+        // ADD CHAT JOIN
+        await _chatService.AutoJoinCompetitionChatAsync(competitionId, userId);
+
     }
 
     public async Task UnenrollTeamMemberAsync(Guid competitionId, Guid userId)
@@ -110,6 +122,19 @@ public class ParticipantService : IParticipantService
         existing.DisqualifiedAt = DateTime.Now;
         await _participantRepo.UpdateParticipantAsync(existing);
 
+        // REMOVE KHỎI CHAT
+        await _chatService.RemoveUserFromCompetitionChatAsync(competitionId, userId);
+        // NOTIFY USER
+        await _notificationService.NotifyAsync(
+            userId,
+            "KICKED_FROM_COMPETITION",
+            new Dictionary<string, string>
+            {
+                ["title"] = "Bạn đã bị loại",
+                ["message"] = "Bạn đã bị loại khỏi cuộc thi và không thể tiếp tục tham gia."
+            },
+            sendEmail: false
+        );
         // Remove from any teams as well in this competition
         var teamMembers = await _teamRepo.GetTeamMembersByCompetitionAsync(userId, competitionId);
         foreach (var tm in teamMembers)
