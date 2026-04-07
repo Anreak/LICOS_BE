@@ -116,13 +116,6 @@ public class UserController : ControllerBase
         return Ok(result);
     }
 
-    [HttpGet("profile/{userId}/competitions")]
-    public async Task<IActionResult> GetUserCompetitions(Guid userId)
-    {
-        var result = await _profileService.GetUserCompetitionsAsync(userId);
-        return Ok(result);
-    }
-
     // ───────── All Members (public list) ─────────
 
     /// <summary>
