@@ -10,4 +10,5 @@ public interface IProfileService
     Task<string> UploadBackgroundAsync(Guid userId, IFormFile file);
 
     Task<List<UserCompetitionProfileDto>> GetUserCompetitionsAsync(Guid userId);
+
 }
