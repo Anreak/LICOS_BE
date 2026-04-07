@@ -671,6 +671,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             UpdatedAt = competition.UpdatedAt,
             VersionToken = Convert.ToBase64String(competition.RowVersion)
         };
+    }
 
     //UC-23: Chat between organizer and participants
     public async Task<bool> IsUserRegisteredAsync(Guid competitionId, Guid userId)
