@@ -50,7 +50,30 @@ namespace licos_be.Controllers
             var result = await _service.SendMessageAsync(conversationId, userId, request.Content);
             return Ok(result);
         }
-    
+
+        // POST: api/chat/private/{competitionId}
+        [HttpPost("private/{competitionId}")]
+        public async Task<IActionResult> GetOrCreatePrivateChat(Guid competitionId)
+        {
+            try
+            {
+                var userId = GetCurrentUserId();
+
+                var conversationId = await _service
+                    .GetOrCreatePrivateChatAsync(competitionId, userId);
+
+                return Ok(new { conversationId });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(403, new { message = ex.Message }); 
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
         private Guid GetCurrentUserId()
         {
             var claim = User.FindFirst(ClaimTypes.NameIdentifier)

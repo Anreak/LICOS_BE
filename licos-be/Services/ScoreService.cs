@@ -2,6 +2,7 @@
 using licos_be.DTOs.Score;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Repositories;
 using licos_be.Models;
 using licos_be.Constants;
 
@@ -12,15 +13,21 @@ namespace licos_be.Services
         private readonly LicosDbContext _context;
         private readonly IScoreRepository _scoreRepository;
         private readonly ISubmissionRepository _submissionRepository;
+        private readonly INotificationService _notificationService;
+        private readonly IUserRepository _userRepository;
 
         public ScoreService(
             LicosDbContext context,
             IScoreRepository scoreRepository,
-            ISubmissionRepository submissionRepository)
+            ISubmissionRepository submissionRepository,
+            INotificationService notificationService,
+            IUserRepository userRepository)
         {
             _context = context;
             _scoreRepository = scoreRepository;
             _submissionRepository = submissionRepository;
+            _notificationService = notificationService;
+            _userRepository = userRepository;
         }
 
         // =====================================================
@@ -260,6 +267,7 @@ namespace licos_be.Services
 
                 await _context.JudgeScoreItems.AddRangeAsync(newItems);
 
+                var previousTotalScore = sheet.RawTotalScore;
                 sheet.RawTotalScore = rawTotal;
                 sheet.NormalizedScore = normalizedTotal;
                 sheet.UpdatedAt = DateTime.UtcNow;
@@ -271,7 +279,40 @@ namespace licos_be.Services
 
                 await transaction.CommitAsync();
 
-                return "Updated & leaderboard recalculated successfully";
+                // UC-48: Notify participant if competition published & score changed
+                bool isPublished = competition.StatusCode == "RESULTS_PUBLISHED";
+
+                if (isPublished && previousTotalScore != rawTotal)
+                {
+                    var participant = await _userRepository.GetUserByIdAsync(submission.CreatedByUserId);
+                    var updatedBy = await _userRepository.GetUserByIdAsync(judgeId);
+
+                    if (participant != null)
+                    {
+                        var payloads = new List<(Guid userId, Dictionary<string, string> data)>
+                    {
+                        (
+                            participant.UserId,
+                            new Dictionary<string, string>
+                            {
+                                ["UserName"] = participant.FullName ?? "User",
+                                ["CompetitionName"] = competition.Title,
+                                ["SubmissionId"] = submission.SubmissionId.ToString(),
+                                ["PreviousScore"] = previousTotalScore.ToString("0.##"),
+                                ["Score"] = rawTotal.ToString("0.##"),
+                                ["UpdatedBy"] = updatedBy?.FullName ?? "Judge",
+                                ["UpdatedAt"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm UTC"),
+                                ["title"] = "Điểm số đã được cập nhật",
+                                ["message"] = $"Điểm số của bạn cho <b>{competition.Title}</b> đã được cập nhật từ {previousTotalScore:0.##} lên {rawTotal:0.##}."
+                            }
+                        )
+                    };
+
+                        await _notificationService.NotifyBulkAsync(payloads, NotificationTypes.ScoreChanged);
+                    }
+                }
+
+                    return "Updated & leaderboard recalculated successfully";
             }
             catch
             {

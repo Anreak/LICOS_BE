@@ -672,4 +672,26 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             VersionToken = Convert.ToBase64String(competition.RowVersion)
         };
     }
+
+    //UC-23: Chat between organizer and participants
+    public async Task<bool> IsUserRegisteredAsync(Guid competitionId, Guid userId)
+    {
+        // 1. Individual registration
+        var isIndividual = await _dbContext.CompetitionParticipants
+            .AnyAsync(cp =>
+                cp.CompetitionId == competitionId &&
+                cp.UserId == userId &&
+                cp.WithdrawnAt == null &&
+                cp.DisqualifiedAt == null);
+
+        // 2. Team member
+        var isTeamMember = await _dbContext.TeamMembers
+            .Include(tm => tm.Team)
+            .AnyAsync(tm =>
+                tm.UserId == userId &&
+                tm.Team.CompetitionId == competitionId);
+
+        return isIndividual || isTeamMember;
+
+    }
 }

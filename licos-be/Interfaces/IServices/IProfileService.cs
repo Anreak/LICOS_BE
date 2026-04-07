@@ -8,4 +8,7 @@ public interface IProfileService
     Task<UserProfileDto> GetProfileAsync(Guid userId);
     Task<UserProfileDto> UpdateProfileAsync(Guid userId, UpdateProfileDto dto);
     Task<string> UploadBackgroundAsync(Guid userId, IFormFile file);
+
+    Task<List<UserCompetitionProfileDto>> GetUserCompetitionsAsync(Guid userId);
+
 }

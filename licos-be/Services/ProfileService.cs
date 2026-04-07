@@ -1,4 +1,4 @@
-using licos_be.DTOs.Auth;
+﻿using licos_be.DTOs.Auth;
 using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
@@ -105,5 +105,39 @@ public class ProfileService : IProfileService
             isOnline,
             user.IsContactPublic,
             roles);
+    }
+
+    public async Task<List<UserCompetitionProfileDto>> GetUserCompetitionsAsync(Guid userId)
+    {
+        var now = DateTime.UtcNow;
+
+        var result = await _context.Competitions
+            //user tham gia
+            .Where(c => c.CompetitionParticipants.Any(cp => cp.UserId == userId))
+            .Where(c => c.ClosedAt != null && c.ClosedAt < now)
+
+            .Select(c => new UserCompetitionProfileDto
+            {
+                CompetitionId = c.CompetitionId,
+                CompetitionCode = c.CompetitionCode,
+                Title = c.Title,
+                ParticipationModeCode = c.ParticipationModeCode,
+                OpenAt = c.RegistrationCloseAt,
+                CloseAt = c.ClosedAt,
+
+                RankNumber = _context.Submissions
+                    .Where(s => s.CompetitionId == c.CompetitionId && s.CreatedByUserId == userId)
+                    .Join(_context.OfficialScores,
+                        s => s.SubmissionId,
+                        o => o.SubmissionId,
+                        (s, o) => o.RankNumber)
+                    .FirstOrDefault()
+            })
+            .OrderBy(x => x.RankNumber == null)   
+            .ThenBy(x => x.RankNumber)            
+            .ThenByDescending(x => x.CloseAt)     
+            .ToListAsync();
+
+        return result;
     }
 }
