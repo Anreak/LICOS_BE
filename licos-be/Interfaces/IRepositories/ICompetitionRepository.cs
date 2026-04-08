@@ -125,8 +125,19 @@ public interface ICompetitionRepository
     Task<IReadOnlyCollection<Guid>> GetActiveOrganizerUserIdsAsync(
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<OrganizerJudgeCandidateResponse>> GetOrganizerJudgeCandidatesAsync(
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyCollection<Guid>> GetActiveParticipantUserIdsAsync(
         Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<CompetitionOrganizerJudge>> GetOrganizerJudgeAssignmentsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<Media?> GetMediaByIdAsync(
+        Guid mediaId,
         CancellationToken cancellationToken);
 
     void AddCompetition(Competition competition);
@@ -138,6 +149,10 @@ public interface ICompetitionRepository
     void RemoveScoringCriteria(IEnumerable<ScoringCriterion> criteria);
 
     void AddAuditLog(AuditLog auditLog);
+
+    void AddOrganizerJudgeAssignments(IEnumerable<CompetitionOrganizerJudge> assignments);
+
+    void RemoveOrganizerJudgeAssignments(IEnumerable<CompetitionOrganizerJudge> assignments);
 
     Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 

@@ -63,6 +63,15 @@ public sealed class CompetitionsController(
         return Ok(queue);
     }
 
+    [HttpGet("organizer-judge-candidates")]
+    [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
+    public async Task<ActionResult<IReadOnlyCollection<OrganizerJudgeCandidateResponse>>> GetOrganizerJudgeCandidatesAsync(
+        CancellationToken cancellationToken)
+    {
+        var candidates = await _competitionService.GetOrganizerJudgeCandidatesAsync(cancellationToken);
+        return Ok(candidates);
+    }
+
     [HttpGet("{competitionId:guid}/participants")]
     [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
     public async Task<ActionResult<IReadOnlyCollection<CompetitionParticipantSummaryResponse>>> GetParticipantsAsync(
@@ -600,7 +609,19 @@ public sealed class CompetitionsController(
 
             if (sqlException.Number is >= 50010 and <= 50099)
             {
-                if (sqlException.Number is 50029 or 50030)
+                if (sqlException.Number is 50019
+                    or 50020
+                    or 50021
+                    or 50022
+                    or 50023
+                    or 50024
+                    or 50025
+                    or 50026
+                    or 50029
+                    or 50030
+                    or 50031
+                    or 50034
+                    or 50035)
                 {
                     return Conflict(sqlException.Message);
                 }

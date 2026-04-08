@@ -24,6 +24,9 @@ public interface ICompetitionService
         Guid competitionId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<OrganizerJudgeCandidateResponse>> GetOrganizerJudgeCandidatesAsync(
+        CancellationToken cancellationToken);
+
     Task<CompetitionParticipantRemoveResponse> RemoveParticipantAsync(
         Guid competitionId,
         Guid participantId,

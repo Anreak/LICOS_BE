@@ -12,6 +12,12 @@ public sealed class CompetitionUpsertRequest
 
     public string? RulesText { get; init; }
 
+    public required string SubmissionDriveUrl { get; init; }
+
+    public Guid? BannerId { get; init; }
+
+    public IReadOnlyCollection<Guid> OrganizerJudgeUserIds { get; init; } = [];
+
     public required string ParticipationModeCode { get; init; }
 
     public required string EvaluationModeCode { get; init; }
@@ -96,6 +102,12 @@ public sealed class CompetitionResponse
 
     public string? RulesText { get; init; }
 
+    public required string SubmissionDriveUrl { get; init; }
+
+    public Guid? BannerId { get; init; }
+
+    public IReadOnlyCollection<Guid> OrganizerJudgeUserIds { get; init; } = [];
+
     public required string StatusCode { get; init; }
 
     public string? PreviousStatusCode { get; init; }
@@ -163,6 +175,17 @@ public sealed class CompetitionResponse
     public DateTime UpdatedAt { get; init; }
 
     public string? VersionToken { get; init; }
+}
+
+public sealed class OrganizerJudgeCandidateResponse
+{
+    public Guid UserId { get; init; }
+
+    public string Email { get; init; } = string.Empty;
+
+    public string? FullName { get; init; }
+
+    public string? AvatarUrl { get; init; }
 }
 
 public sealed class CompetitionConcurrencyConflictResponse

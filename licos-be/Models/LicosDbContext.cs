@@ -33,6 +33,8 @@ public partial class LicosDbContext : DbContext
 
     public virtual DbSet<CompetitionComment> CompetitionComments { get; set; }
 
+    public virtual DbSet<CompetitionOrganizerJudge> CompetitionOrganizerJudges { get; set; }
+
     public virtual DbSet<CompetitionParticipant> CompetitionParticipants { get; set; }
 
     public virtual DbSet<Conversation> Conversations { get; set; }

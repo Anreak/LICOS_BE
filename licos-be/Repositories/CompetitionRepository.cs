@@ -21,6 +21,11 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             Summary = competition.Summary,
             Description = competition.Description,
             RulesText = competition.RulesText,
+            SubmissionDriveUrl = competition.SubmissionDriveUrl,
+            BannerId = competition.BannerId,
+            OrganizerJudgeUserIds = competition.CompetitionOrganizerJudges
+                .Select(j => j.OrganizerUserId)
+                .ToList(),
             StatusCode = competition.StatusCode,
             PreviousStatusCode = competition.PreviousStatusCode,
             ParticipationModeCode = competition.ParticipationModeCode,
@@ -203,6 +208,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
     {
         var competition = await _dbContext.Competitions
             .AsNoTracking()
+            .Include(x => x.CompetitionOrganizerJudges)
             .SingleOrDefaultAsync(x => x.CompetitionId == competitionId, cancellationToken);
 
         return competition is null
@@ -527,6 +533,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
     public async Task<Competition?> GetCompetitionAsync(Guid competitionId, CancellationToken cancellationToken)
     {
         return await _dbContext.Competitions
+            .Include(x => x.CompetitionOrganizerJudges)
             .SingleOrDefaultAsync(x => x.CompetitionId == competitionId, cancellationToken);
     }
 
@@ -576,6 +583,35 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<OrganizerJudgeCandidateResponse>> GetOrganizerJudgeCandidatesAsync(
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.UserSystemRoles
+            .AsNoTracking()
+            .Where(x =>
+                x.IsActive
+                && x.Role.RoleCode == "ORGANIZER"
+                && x.User.Status == "ACTIVE")
+            .Select(x => new
+            {
+                x.User.UserId,
+                x.User.Email,
+                x.User.FullName,
+                x.User.AvatarUrl
+            })
+            .Distinct()
+            .OrderBy(x => x.FullName ?? x.Email)
+            .ThenBy(x => x.Email)
+            .Select(x => new OrganizerJudgeCandidateResponse
+            {
+                UserId = x.UserId,
+                Email = x.Email,
+                FullName = x.FullName,
+                AvatarUrl = x.AvatarUrl
+            })
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyCollection<Guid>> GetActiveParticipantUserIdsAsync(
         Guid competitionId,
         CancellationToken cancellationToken)
@@ -589,6 +625,24 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             .Select(x => x.UserId)
             .Distinct()
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<CompetitionOrganizerJudge>> GetOrganizerJudgeAssignmentsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.CompetitionOrganizerJudges
+            .Where(x => x.CompetitionId == competitionId)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Media?> GetMediaByIdAsync(
+        Guid mediaId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Media
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.MediaId == mediaId, cancellationToken);
     }
 
     public void AddCompetition(Competition competition)
@@ -616,6 +670,16 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
         _dbContext.AuditLogs.Add(auditLog);
     }
 
+    public void AddOrganizerJudgeAssignments(IEnumerable<CompetitionOrganizerJudge> assignments)
+    {
+        _dbContext.CompetitionOrganizerJudges.AddRange(assignments);
+    }
+
+    public void RemoveOrganizerJudgeAssignments(IEnumerable<CompetitionOrganizerJudge> assignments)
+    {
+        _dbContext.CompetitionOrganizerJudges.RemoveRange(assignments);
+    }
+
     public async Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken)
     {
         return await _dbContext.Database.BeginTransactionAsync(cancellationToken);
@@ -636,6 +700,11 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             Summary = competition.Summary,
             Description = competition.Description,
             RulesText = competition.RulesText,
+            SubmissionDriveUrl = competition.SubmissionDriveUrl,
+            BannerId = competition.BannerId,
+            OrganizerJudgeUserIds = competition.CompetitionOrganizerJudges
+                .Select(x => x.OrganizerUserId)
+                .ToList(),
             StatusCode = competition.StatusCode,
             PreviousStatusCode = competition.PreviousStatusCode,
             ParticipationModeCode = competition.ParticipationModeCode,
