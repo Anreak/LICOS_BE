@@ -324,20 +324,57 @@ namespace licos_be.Services
         // =====================================================
         // 5. UC-53: View My Competition Score Detail
         // =====================================================
+        //public async Task<List<MyCompetitionDto>> GetMyCompetitions(Guid userId)
+        //{
+        //    var competitions = await _scoreRepository.GetMyCompetitions(userId);
+
+        //    return competitions.Select(c => new MyCompetitionDto
+        //    {
+        //        CompetitionId = c.CompetitionId,
+        //        CompetitionCode = c.CompetitionCode,
+        //        Title = c.Title,
+        //        StatusCode = c.StatusCode,
+        //        ParticipationModeCode = c.ParticipationModeCode,
+        //        OpenAt = c.RegistrationOpenAt,
+        //        CloseAt = c.ClosedAt,
+        //        FinalScore = c.FinalScore,
+        //        RankNumber = c.RankNumber
+        //    }).ToList();
+        //}
         public async Task<List<MyCompetitionDto>> GetMyCompetitions(Guid userId)
         {
-            var competitions = await _scoreRepository.GetMyCompetitions(userId);
+            return await _context.Competitions
+                .Where(c => c.CompetitionParticipants
+                    .Any(cp => cp.UserId == userId))
+                .Select(c => new
+                {
+                    Competition = c,
+                    BestScore = _context.OfficialScores
+                        .Where(os => os.CompetitionId == c.CompetitionId
+                                  && os.Submission.CreatedByUserId == userId
+                                  && os.IsPublished)
+                        .OrderByDescending(os => os.FinalScore)
+                        .Select(os => new
+                        {
+                            os.FinalScore,
+                            os.RankNumber
+                        })
+                        .FirstOrDefault()
+                })
+                .Select(x => new MyCompetitionDto
+                {
+                    CompetitionId = x.Competition.CompetitionId,
+                    CompetitionCode = x.Competition.CompetitionCode,
+                    Title = x.Competition.Title,
+                    StatusCode = x.Competition.StatusCode,
+                    ParticipationModeCode = x.Competition.ParticipationModeCode,
+                    OpenAt = x.Competition.RegistrationOpenAt,
+                    CloseAt = x.Competition.ClosedAt,
 
-            return competitions.Select(c => new MyCompetitionDto
-            {
-                CompetitionId = c.CompetitionId,
-                CompetitionCode = c.CompetitionCode,
-                Title = c.Title,
-                StatusCode = c.StatusCode,
-                ParticipationModeCode = c.ParticipationModeCode,
-                OpenAt = c.RegistrationOpenAt,
-                CloseAt = c.ClosedAt
-            }).ToList();
+                    FinalScore = x.BestScore != null ? x.BestScore.FinalScore : null,
+                    RankNumber = x.BestScore != null ? x.BestScore.RankNumber : null
+                })
+                .ToListAsync();
         }
 
         public async Task<MyCompetitionScoreDto?> GetMyCompetitionScore(Guid competitionId, Guid userId)
