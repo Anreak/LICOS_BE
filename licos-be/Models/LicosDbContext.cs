@@ -897,7 +897,10 @@ public partial class LicosDbContext : DbContext
         {
             entity.HasKey(e => e.CriterionId);
 
-            entity.ToTable("ScoringCriteria", "competition");
+            entity.ToTable("ScoringCriteria", "competition", tb =>
+            {
+                tb.HasTrigger("trg_ScoringCriteria_EnforceDraftOnlyEdit");
+            });
 
             entity.HasIndex(e => new { e.CompetitionId, e.CriterionCode }, "UQ_ScoringCriteria_CompetitionCode").IsUnique();
 

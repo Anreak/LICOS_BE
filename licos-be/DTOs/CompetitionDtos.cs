@@ -45,6 +45,10 @@ public sealed class CompetitionUpsertRequest
     public DateTime? VotingOpenAt { get; init; }
 
     public DateTime? VotingCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? AppealCloseAt { get; init; }
 }
 
 public sealed class CompetitionConfigurationUpdateRequest

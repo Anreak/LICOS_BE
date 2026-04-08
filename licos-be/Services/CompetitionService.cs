@@ -661,9 +661,35 @@ public sealed class CompetitionService(
             statusCodeForViolation: StatusCodes.Status409Conflict,
             cancellationToken: cancellationToken);
 
-        await ValidateOrganizerJudgeAssignmentsAsync(
+        IReadOnlyCollection<Guid> activeOrganizerIds = [];
+        if (RequiresOrganizerJudgeAssignments(normalized.EvaluationModeCode))
+        {
+            activeOrganizerIds = await _competitionRepository.GetActiveOrganizerUserIdsAsync(cancellationToken);
+            if (!activeOrganizerIds.Contains(currentUserId))
+            {
+                throw new CompetitionServiceException(
+                    StatusCodes.Status400BadRequest,
+                    "CREATOR_MUST_BE_ACTIVE_ORGANIZER: Competition creator must be an ACTIVE user with active ORGANIZER role.");
+            }
+        }
+
+        var organizerJudgeAssignmentsForCreate = ResolveOrganizerJudgeAssignmentsForCreate(
+            currentUserId,
             normalized.EvaluationModeCode,
             normalized.OrganizerJudgeUserIds,
+            activeOrganizerIds);
+
+        _logger.LogInformation(
+            "CreateDraft requested. UserId={UserId}, CompetitionCode={CompetitionCode}, EvaluationMode={EvaluationMode}, RequestedJudgeCount={RequestedJudgeCount}, EffectiveJudgeCount={EffectiveJudgeCount}",
+            currentUserId,
+            normalized.CompetitionCode,
+            normalized.EvaluationModeCode,
+            normalized.OrganizerJudgeUserIds.Count,
+            organizerJudgeAssignmentsForCreate.Count);
+
+        await ValidateOrganizerJudgeAssignmentsAsync(
+            normalized.EvaluationModeCode,
+            organizerJudgeAssignmentsForCreate,
             cancellationToken);
 
         var now = DateTime.UtcNow;
@@ -693,8 +719,8 @@ public sealed class CompetitionService(
             SubmissionCloseAt = normalized.SubmissionCloseAt,
             VotingOpenAt = normalized.VotingOpenAt,
             VotingCloseAt = normalized.VotingCloseAt,
-            ResultsPublishedAt = null,
-            AppealCloseAt = null,
+            ResultsPublishedAt = normalized.ResultsPublishedAt,
+            AppealCloseAt = normalized.AppealCloseAt,
             AwardedAt = null,
             ClosedAt = null,
             ApprovedAt = null,
@@ -735,13 +761,18 @@ public sealed class CompetitionService(
             await SyncOrganizerJudgeAssignmentsAsync(
                 competition.CompetitionId,
                 currentUserId,
-                normalized.OrganizerJudgeUserIds,
+                organizerJudgeAssignmentsForCreate,
                 cancellationToken);
 
             await _competitionRepository.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             await RefreshOrganizerJudgeAssignmentsAsync(competition, cancellationToken);
+            _logger.LogInformation(
+                "CreateDraft succeeded. CompetitionId={CompetitionId}, CompetitionCode={CompetitionCode}, CreatedBy={CreatedByUserId}",
+                competition.CompetitionId,
+                competition.CompetitionCode,
+                currentUserId);
             return MapCompetition(competition);
         }
         catch
@@ -810,7 +841,7 @@ public sealed class CompetitionService(
         }
 
         if (!TryValidateVotingTimelineAgainstExistingResults(
-                competition.ResultsPublishedAt,
+                normalized.ResultsPublishedAt,
                 normalized.VotingCloseAt,
                 out var votingTimelineError))
         {
@@ -848,6 +879,8 @@ public sealed class CompetitionService(
         competition.SubmissionCloseAt = normalized.SubmissionCloseAt;
         competition.VotingOpenAt = normalized.VotingOpenAt;
         competition.VotingCloseAt = normalized.VotingCloseAt;
+        competition.ResultsPublishedAt = normalized.ResultsPublishedAt;
+        competition.AppealCloseAt = normalized.AppealCloseAt;
         competition.UpdatedByUserId = currentUserId;
         competition.UpdatedAt = DateTime.UtcNow;
 
@@ -950,7 +983,7 @@ public sealed class CompetitionService(
         }
 
         if (!TryValidateVotingTimelineAgainstExistingResults(
-                competition.ResultsPublishedAt,
+                normalized.ResultsPublishedAt,
                 normalized.VotingCloseAt,
                 out var votingTimelineError))
         {
@@ -991,6 +1024,8 @@ public sealed class CompetitionService(
             competition.SubmissionCloseAt = normalized.SubmissionCloseAt;
             competition.VotingOpenAt = normalized.VotingOpenAt;
             competition.VotingCloseAt = normalized.VotingCloseAt;
+            competition.ResultsPublishedAt = normalized.ResultsPublishedAt;
+            competition.AppealCloseAt = normalized.AppealCloseAt;
             competition.UpdatedByUserId = currentUserId;
             competition.UpdatedAt = now;
 
@@ -1627,6 +1662,8 @@ public sealed class CompetitionService(
         var submissionCloseAt = EnsureUtc(request.SubmissionCloseAt);
         var votingOpenAt = request.VotingOpenAt.HasValue ? EnsureUtc(request.VotingOpenAt.Value) : (DateTime?)null;
         var votingCloseAt = request.VotingCloseAt.HasValue ? EnsureUtc(request.VotingCloseAt.Value) : (DateTime?)null;
+        var resultsPublishedAt = request.ResultsPublishedAt.HasValue ? EnsureUtc(request.ResultsPublishedAt.Value) : (DateTime?)null;
+        var appealCloseAt = request.AppealCloseAt.HasValue ? EnsureUtc(request.AppealCloseAt.Value) : (DateTime?)null;
 
         if (registrationOpenAt >= registrationCloseAt)
         {
@@ -1661,6 +1698,30 @@ public sealed class CompetitionService(
         if (votingOpenAt.HasValue && votingOpenAt.Value < submissionCloseAt)
         {
             validationError = "VotingOpenAt must be on or after SubmissionCloseAt.";
+            return false;
+        }
+
+        if (resultsPublishedAt.HasValue != appealCloseAt.HasValue)
+        {
+            validationError = "ResultsPublishedAt and AppealCloseAt must both be provided or both be null.";
+            return false;
+        }
+
+        if (resultsPublishedAt.HasValue && appealCloseAt.HasValue && appealCloseAt.Value <= resultsPublishedAt.Value)
+        {
+            validationError = "AppealCloseAt must be later than ResultsPublishedAt.";
+            return false;
+        }
+
+        if (resultsPublishedAt.HasValue && resultsPublishedAt.Value < submissionCloseAt)
+        {
+            validationError = "ResultsPublishedAt must be on or after SubmissionCloseAt.";
+            return false;
+        }
+
+        if (resultsPublishedAt.HasValue && votingCloseAt.HasValue && votingCloseAt.Value > resultsPublishedAt.Value)
+        {
+            validationError = "VotingCloseAt must be on or before ResultsPublishedAt.";
             return false;
         }
 
@@ -1699,7 +1760,9 @@ public sealed class CompetitionService(
             SubmissionOpenAt: submissionOpenAt,
             SubmissionCloseAt: submissionCloseAt,
             VotingOpenAt: votingOpenAt,
-            VotingCloseAt: votingCloseAt);
+            VotingCloseAt: votingCloseAt,
+            ResultsPublishedAt: resultsPublishedAt,
+            AppealCloseAt: appealCloseAt);
 
         return true;
     }
@@ -1752,6 +1815,29 @@ public sealed class CompetitionService(
                 statusCodeForViolation,
                 $"{BannerPolicyViolationCode}: BannerId must reference an uploaded PNG/JPEG image from the competition media pipeline.");
         }
+    }
+
+    private static IReadOnlyCollection<Guid> ResolveOrganizerJudgeAssignmentsForCreate(
+        Guid currentUserId,
+        string evaluationModeCode,
+        IReadOnlyCollection<Guid> requestedOrganizerJudgeUserIds,
+        IReadOnlyCollection<Guid> activeOrganizerIds)
+    {
+        var requestedDistinct = requestedOrganizerJudgeUserIds
+            .Distinct()
+            .ToList();
+
+        if (!RequiresOrganizerJudgeAssignments(evaluationModeCode) || requestedDistinct.Count > 0)
+        {
+            return requestedDistinct;
+        }
+
+        if (activeOrganizerIds.Contains(currentUserId))
+        {
+            return [currentUserId];
+        }
+
+        return requestedDistinct;
     }
 
     private async Task ValidateOrganizerJudgeAssignmentsAsync(
@@ -1973,7 +2059,7 @@ public sealed class CompetitionService(
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "Only RegistrationCloseAt, SubmissionOpenAt, SubmissionCloseAt, VotingOpenAt, and VotingCloseAt can be updated when effective status is REGISTRATION_OPEN.");
+                        "Only RegistrationCloseAt, SubmissionOpenAt, SubmissionCloseAt, VotingOpenAt, VotingCloseAt, ResultsPublishedAt, and AppealCloseAt can be updated when effective status is REGISTRATION_OPEN.");
                 }
 
                 if (changes.IsRegistrationCloseChanged && normalized.RegistrationCloseAt < competition.RegistrationCloseAt)
@@ -2010,6 +2096,20 @@ public sealed class CompetitionService(
                         StatusCodes.Status409Conflict,
                         "VotingCloseAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
                 }
+
+                if (changes.IsResultsPublishedChanged && !IsNullableDateMovedLaterOrEqual(competition.ResultsPublishedAt, normalized.ResultsPublishedAt))
+                {
+                    return new ConfigurationPolicyViolation(
+                        StatusCodes.Status409Conflict,
+                        "ResultsPublishedAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
+                }
+
+                if (changes.IsAppealCloseChanged && !IsNullableDateMovedLaterOrEqual(competition.AppealCloseAt, normalized.AppealCloseAt))
+                {
+                    return new ConfigurationPolicyViolation(
+                        StatusCodes.Status409Conflict,
+                        "AppealCloseAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
+                }
             }
 
             if (string.Equals(effectiveStatus, StatusSubmissionOpen, StringComparison.OrdinalIgnoreCase))
@@ -2018,7 +2118,7 @@ public sealed class CompetitionService(
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "Only SubmissionCloseAt, VotingOpenAt, and VotingCloseAt can be updated when effective status is SUBMISSION_OPEN.");
+                        "Only SubmissionCloseAt, VotingOpenAt, VotingCloseAt, ResultsPublishedAt, and AppealCloseAt can be updated when effective status is SUBMISSION_OPEN.");
                 }
 
                 if (changes.IsSubmissionCloseChanged && normalized.SubmissionCloseAt < competition.SubmissionCloseAt)
@@ -2040,6 +2140,20 @@ public sealed class CompetitionService(
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
                         "VotingCloseAt can only be moved later or kept the same when effective status is SUBMISSION_OPEN.");
+                }
+
+                if (changes.IsResultsPublishedChanged && !IsNullableDateMovedLaterOrEqual(competition.ResultsPublishedAt, normalized.ResultsPublishedAt))
+                {
+                    return new ConfigurationPolicyViolation(
+                        StatusCodes.Status409Conflict,
+                        "ResultsPublishedAt can only be moved later or kept the same when effective status is SUBMISSION_OPEN.");
+                }
+
+                if (changes.IsAppealCloseChanged && !IsNullableDateMovedLaterOrEqual(competition.AppealCloseAt, normalized.AppealCloseAt))
+                {
+                    return new ConfigurationPolicyViolation(
+                        StatusCodes.Status409Conflict,
+                        "AppealCloseAt can only be moved later or kept the same when effective status is SUBMISSION_OPEN.");
                 }
             }
         }
@@ -2138,6 +2252,8 @@ public sealed class CompetitionService(
             IsSubmissionCloseChanged: competition.SubmissionCloseAt != normalized.SubmissionCloseAt,
             IsVotingOpenChanged: competition.VotingOpenAt != normalized.VotingOpenAt,
             IsVotingCloseChanged: competition.VotingCloseAt != normalized.VotingCloseAt,
+            IsResultsPublishedChanged: competition.ResultsPublishedAt != normalized.ResultsPublishedAt,
+            IsAppealCloseChanged: competition.AppealCloseAt != normalized.AppealCloseAt,
             IsCriteriaChanged: isCriteriaChanged);
     }
 
@@ -2221,6 +2337,8 @@ public sealed class CompetitionService(
         if (changes.IsSubmissionCloseChanged) codes.Add("SubmissionCloseAt");
         if (changes.IsVotingOpenChanged) codes.Add("VotingOpenAt");
         if (changes.IsVotingCloseChanged) codes.Add("VotingCloseAt");
+        if (changes.IsResultsPublishedChanged) codes.Add("ResultsPublishedAt");
+        if (changes.IsAppealCloseChanged) codes.Add("AppealCloseAt");
         if (changes.IsCriteriaChanged) codes.Add("ScoringCriteria");
 
         return codes;
@@ -2800,6 +2918,8 @@ public sealed class CompetitionService(
         bool IsSubmissionCloseChanged,
         bool IsVotingOpenChanged,
         bool IsVotingCloseChanged,
+        bool IsResultsPublishedChanged,
+        bool IsAppealCloseChanged,
         bool IsCriteriaChanged)
     {
         public bool IsTextFieldChanged =>
@@ -2828,7 +2948,9 @@ public sealed class CompetitionService(
             || IsSubmissionOpenChanged
             || IsSubmissionCloseChanged
             || IsVotingOpenChanged
-            || IsVotingCloseChanged;
+            || IsVotingCloseChanged
+            || IsResultsPublishedChanged
+            || IsAppealCloseChanged;
 
         public bool IsDraftOnlyFieldChanged =>
             IsCompetitionCodeChanged
@@ -2882,7 +3004,9 @@ public sealed class CompetitionService(
         DateTime SubmissionOpenAt,
         DateTime SubmissionCloseAt,
         DateTime? VotingOpenAt,
-        DateTime? VotingCloseAt);
+        DateTime? VotingCloseAt,
+        DateTime? ResultsPublishedAt,
+        DateTime? AppealCloseAt);
 
     private sealed record NormalizedScoringCriterion(
         string CriterionCode,
