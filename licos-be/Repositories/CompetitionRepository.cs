@@ -53,6 +53,9 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             MentorReviewedByUserId = competition.MentorReviewedByUserId,
             MentorReviewNote = competition.MentorReviewNote,
             CreatedByUserId = competition.CreatedByUserId,
+            CreatedByDisplayName = competition.CreatedByUser.FullName,
+            CreatedByEmail = competition.CreatedByUser.Email,
+            CreatedByAvatarUrl = competition.CreatedByUser.AvatarUrl,
             UpdatedByUserId = competition.UpdatedByUserId,
             PausedAt = competition.PausedAt,
             PausedByUserId = competition.PausedByUserId,
@@ -209,6 +212,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
         var competition = await _dbContext.Competitions
             .AsNoTracking()
             .Include(x => x.CompetitionOrganizerJudges)
+            .Include(x => x.CreatedByUser)
             .SingleOrDefaultAsync(x => x.CompetitionId == competitionId, cancellationToken);
 
         return competition is null
@@ -534,6 +538,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
     {
         return await _dbContext.Competitions
             .Include(x => x.CompetitionOrganizerJudges)
+            .Include(x => x.CreatedByUser)
             .SingleOrDefaultAsync(x => x.CompetitionId == competitionId, cancellationToken);
     }
 
@@ -732,6 +737,9 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             MentorReviewedByUserId = competition.MentorReviewedByUserId,
             MentorReviewNote = competition.MentorReviewNote,
             CreatedByUserId = competition.CreatedByUserId,
+            CreatedByDisplayName = competition.CreatedByUser?.FullName,
+            CreatedByEmail = competition.CreatedByUser?.Email,
+            CreatedByAvatarUrl = competition.CreatedByUser?.AvatarUrl,
             UpdatedByUserId = competition.UpdatedByUserId,
             PausedAt = competition.PausedAt,
             PausedByUserId = competition.PausedByUserId,

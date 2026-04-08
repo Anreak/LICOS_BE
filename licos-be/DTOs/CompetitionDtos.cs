@@ -166,6 +166,12 @@ public sealed class CompetitionResponse
 
     public required Guid CreatedByUserId { get; init; }
 
+    public string? CreatedByDisplayName { get; init; }
+
+    public string? CreatedByEmail { get; init; }
+
+    public string? CreatedByAvatarUrl { get; init; }
+
     public Guid? UpdatedByUserId { get; init; }
 
     public DateTime? PausedAt { get; init; }
