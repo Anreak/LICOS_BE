@@ -134,6 +134,7 @@ builder.Services.AddScoped<ICompetitionRepository, CompetitionRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ITeamService, TeamService>();
 builder.Services.AddScoped<ICompetitionService, CompetitionService>();
+builder.Services.AddScoped<ICompetitionCommentService, CompetitionCommentService>();
 builder.Services.AddScoped<ICompetitionStatusUpdateService, CompetitionStatusUpdateService>();
 builder.Services.AddScoped<IParticipantRepository, ParticipantRepository>();
 builder.Services.AddScoped<IPrizeRepository, PrizeRepository>();

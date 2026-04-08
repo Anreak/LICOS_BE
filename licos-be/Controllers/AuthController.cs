@@ -140,6 +140,10 @@ public class AuthController : ControllerBase
             var updatedTimeZoneId = await _authService.UpdateUserTimeZoneAsync(userId, request.TimeZoneId);
             return Ok(new UserTimeZoneResponseDto { TimeZoneId = updatedTimeZoneId });
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
         catch (UnauthorizedAccessException ex)
         {
             return Unauthorized(new { message = ex.Message });
