@@ -2099,6 +2099,7 @@ public sealed class CompetitionService(
             Summary = competition.Summary,
             Description = competition.Description,
             RulesText = competition.RulesText,
+            SubmissionDriveUrl = competition.SubmissionDriveUrl,
             StatusCode = competition.StatusCode,
             PreviousStatusCode = competition.PreviousStatusCode,
             ParticipationModeCode = competition.ParticipationModeCode,

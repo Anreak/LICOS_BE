@@ -17,6 +17,8 @@ public partial class Competition
 
     public string? RulesText { get; set; }
 
+    public string? SubmissionDriveUrl { get; set; }
+
     public Guid? BannerId { get; set; }
 
     public string StatusCode { get; set; } = null!;

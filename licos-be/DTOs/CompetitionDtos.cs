@@ -96,6 +96,8 @@ public sealed class CompetitionResponse
 
     public string? RulesText { get; init; }
 
+    public string? SubmissionDriveUrl { get; init; }
+
     public required string StatusCode { get; init; }
 
     public string? PreviousStatusCode { get; init; }
@@ -254,6 +256,8 @@ public sealed class AuthCompetitionDetailResponse
     public string? Description { get; init; }
 
     public string? RulesText { get; init; }
+
+    public string? SubmissionDriveUrl { get; init; }
 
     public required string StatusCode { get; init; }
 
