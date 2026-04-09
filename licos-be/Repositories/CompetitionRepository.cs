@@ -147,6 +147,64 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<MentorMonitorMetricsData> GetMentorMonitorMetricsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        var closedAppealStatuses = new[] { "PROCESSED", "REJECTED", "CLOSED" };
+
+        var registeredCount = await _dbContext.CompetitionParticipants
+            .AsNoTracking()
+            .Where(x =>
+                x.CompetitionId == competitionId
+                && (x.RegistrationStatusCode == "REGISTERED" || x.RegistrationStatusCode == "APPROVED"))
+            .CountAsync(cancellationToken);
+
+        var submissionCount = await _dbContext.Submissions
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId)
+            .CountAsync(cancellationToken);
+
+        var openAppealCount = await _dbContext.AppealCases
+            .AsNoTracking()
+            .Where(x =>
+                x.CompetitionId == competitionId
+                && !closedAppealStatuses.Contains(x.StatusCode))
+            .CountAsync(cancellationToken);
+
+        return new MentorMonitorMetricsData
+        {
+            RegisteredCount = registeredCount,
+            SubmissionCount = submissionCount,
+            OpenAppealCount = openAppealCount
+        };
+    }
+
+    public async Task<IReadOnlyCollection<MentorMonitorActivityLogResponse>> GetMentorMonitorActivityLogsAsync(
+        Guid competitionId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var safeTake = Math.Clamp(take, 1, 100);
+
+        return await _dbContext.AuditLogs
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId)
+            .OrderByDescending(x => x.OccurredAt)
+            .Take(safeTake)
+            .Select(x => new MentorMonitorActivityLogResponse
+            {
+                AuditLogId = x.AuditLogId,
+                OccurredAtUtc = x.OccurredAt,
+                ActionCode = x.ActionCode,
+                ActorUserId = x.ActorUserId,
+                ActorDisplayName = x.ActorUser == null ? null : x.ActorUser.FullName,
+                ActorEmail = x.ActorUser == null ? null : x.ActorUser.Email,
+                DetailsJson = x.DetailsJson
+            })
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyCollection<OrganizerDashboardCompetitionData>> GetOrganizerDashboardCompetitionsAsync(
         Guid organizerUserId,
         CancellationToken cancellationToken)

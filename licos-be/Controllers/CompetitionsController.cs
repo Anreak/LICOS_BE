@@ -154,6 +154,23 @@ public sealed class CompetitionsController(
         }
     }
 
+    [HttpGet("{competitionId:guid}/mentor-monitor")]
+    [Authorize(Roles = RoleMentor)]
+    public async Task<ActionResult<MentorMonitorDetailResponse>> GetMentorMonitorDetailAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var detail = await _competitionService.GetMentorMonitorDetailAsync(competitionId, cancellationToken);
+            return Ok(detail);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+    }
+
     [HttpGet("auth/list")]
     public async Task<ActionResult<AuthCompetitionGroupedListResponse>> GetAuthCompetitionListAsync(
         [FromQuery] string? status,

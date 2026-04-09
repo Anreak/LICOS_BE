@@ -286,6 +286,98 @@ public sealed class OrganizerDashboardCompetitionData
     public int UnreadChatCount { get; init; }
 }
 
+public sealed class MentorMonitorDetailResponse
+{
+    public DateTime GeneratedAtUtc { get; init; }
+
+    public MentorMonitorCompetitionResponse Competition { get; init; } = new();
+
+    public MentorMonitorMetricsResponse Metrics { get; init; } = new();
+
+    public MentorMonitorControlsResponse Controls { get; init; } = new();
+
+    public IReadOnlyCollection<MentorMonitorActivityLogResponse> ActivityLogs { get; init; } = [];
+}
+
+public sealed class MentorMonitorCompetitionResponse
+{
+    public Guid CompetitionId { get; init; }
+
+    public string CompetitionCode { get; init; } = string.Empty;
+
+    public string Title { get; init; } = string.Empty;
+
+    public string StatusCode { get; init; } = string.Empty;
+
+    public string? PreviousStatusCode { get; init; }
+
+    public DateTime RegistrationOpenAt { get; init; }
+
+    public DateTime RegistrationCloseAt { get; init; }
+
+    public DateTime SubmissionOpenAt { get; init; }
+
+    public DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime? VotingOpenAt { get; init; }
+
+    public DateTime? VotingCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? AppealCloseAt { get; init; }
+
+    public DateTime? PausedAt { get; init; }
+
+    public Guid? PausedByUserId { get; init; }
+
+    public string? PauseReason { get; init; }
+}
+
+public sealed class MentorMonitorMetricsResponse
+{
+    public string ActiveStageCode { get; init; } = "UNKNOWN";
+
+    public int RegisteredCount { get; init; }
+
+    public int SubmissionCount { get; init; }
+
+    public int OpenAppealCount { get; init; }
+}
+
+public sealed class MentorMonitorControlsResponse
+{
+    public bool CanSuspend { get; init; }
+
+    public bool CanContinue { get; init; }
+}
+
+public sealed class MentorMonitorActivityLogResponse
+{
+    public Guid AuditLogId { get; init; }
+
+    public DateTime OccurredAtUtc { get; init; }
+
+    public string ActionCode { get; init; } = string.Empty;
+
+    public Guid? ActorUserId { get; init; }
+
+    public string? ActorDisplayName { get; init; }
+
+    public string? ActorEmail { get; init; }
+
+    public string? DetailsJson { get; init; }
+}
+
+public sealed class MentorMonitorMetricsData
+{
+    public int RegisteredCount { get; init; }
+
+    public int SubmissionCount { get; init; }
+
+    public int OpenAppealCount { get; init; }
+}
+
 public sealed class CompetitionConcurrencyConflictResponse
 {
     public required string Message { get; init; }

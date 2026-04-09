@@ -108,6 +108,76 @@ public sealed class CompetitionService(
         return await _competitionRepository.GetMentorMonitorQueueAsync(cancellationToken);
     }
 
+    public async Task<MentorMonitorDetailResponse> GetMentorMonitorDetailAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        var competition = await _competitionRepository.GetCompetitionAsync(competitionId, cancellationToken);
+        if (competition is null)
+        {
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound);
+        }
+
+        if (!MentorMonitorStatuses.Contains(competition.StatusCode, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Only ongoing competitions can be monitored.");
+        }
+
+        var metrics = await _competitionRepository.GetMentorMonitorMetricsAsync(
+            competitionId,
+            cancellationToken);
+        var logs = await _competitionRepository.GetMentorMonitorActivityLogsAsync(
+            competitionId,
+            take: 60,
+            cancellationToken);
+
+        var activeStageCode = ResolveMonitorActiveStageCode(
+            competition.StatusCode,
+            competition.PreviousStatusCode);
+        var canContinue = string.Equals(competition.StatusCode, StatusPaused, StringComparison.OrdinalIgnoreCase)
+            && CanResumePausedCompetition(competition.PreviousStatusCode);
+        var canSuspend = !string.Equals(competition.StatusCode, StatusPaused, StringComparison.OrdinalIgnoreCase);
+
+        return new MentorMonitorDetailResponse
+        {
+            GeneratedAtUtc = DateTime.UtcNow,
+            Competition = new MentorMonitorCompetitionResponse
+            {
+                CompetitionId = competition.CompetitionId,
+                CompetitionCode = competition.CompetitionCode,
+                Title = competition.Title,
+                StatusCode = competition.StatusCode,
+                PreviousStatusCode = competition.PreviousStatusCode,
+                RegistrationOpenAt = competition.RegistrationOpenAt,
+                RegistrationCloseAt = competition.RegistrationCloseAt,
+                SubmissionOpenAt = competition.SubmissionOpenAt,
+                SubmissionCloseAt = competition.SubmissionCloseAt,
+                VotingOpenAt = competition.VotingOpenAt,
+                VotingCloseAt = competition.VotingCloseAt,
+                ResultsPublishedAt = competition.ResultsPublishedAt,
+                AppealCloseAt = competition.AppealCloseAt,
+                PausedAt = competition.PausedAt,
+                PausedByUserId = competition.PausedByUserId,
+                PauseReason = competition.PauseReason
+            },
+            Metrics = new MentorMonitorMetricsResponse
+            {
+                ActiveStageCode = activeStageCode,
+                RegisteredCount = metrics.RegisteredCount,
+                SubmissionCount = metrics.SubmissionCount,
+                OpenAppealCount = metrics.OpenAppealCount
+            },
+            Controls = new MentorMonitorControlsResponse
+            {
+                CanSuspend = canSuspend,
+                CanContinue = canContinue
+            },
+            ActivityLogs = logs
+        };
+    }
+
     public async Task<OrganizerDashboardResponse> GetOrganizerDashboardAsync(
         Guid currentUserId,
         CancellationToken cancellationToken)
@@ -1527,7 +1597,7 @@ public sealed class CompetitionService(
         }
 
         var previousStatus = NullIfWhiteSpace(competition.PreviousStatusCode)?.ToUpperInvariant();
-        if (previousStatus is null || !MentorMonitorStatuses.Contains(previousStatus, StringComparer.OrdinalIgnoreCase) || string.Equals(previousStatus, StatusPaused, StringComparison.OrdinalIgnoreCase))
+        if (!CanResumePausedCompetition(previousStatus))
         {
             _logger.LogWarning(
                 "Cannot continue paused competition {CompetitionId} due to missing/invalid PreviousStatusCode={PreviousStatusCode}.",
@@ -1539,9 +1609,10 @@ public sealed class CompetitionService(
                 "Paused competition cannot be continued because previous status is missing or invalid.");
         }
 
+        var resumedStatus = previousStatus!;
         var normalizedNote = NullIfWhiteSpace(note);
         var now = DateTime.UtcNow;
-        competition.StatusCode = previousStatus;
+        competition.StatusCode = resumedStatus;
         competition.PreviousStatusCode = null;
         competition.PausedAt = null;
         competition.PausedByUserId = null;
@@ -1567,7 +1638,7 @@ public sealed class CompetitionService(
             currentUserId,
             isSuspended: false,
             previousStatus: StatusPaused,
-            newStatus: competition.StatusCode,
+            newStatus: resumedStatus,
             note: normalizedNote,
             cancellationToken);
 
@@ -2515,6 +2586,28 @@ public sealed class CompetitionService(
         return string.IsNullOrWhiteSpace(statusCode)
             ? "(UNKNOWN)"
             : statusCode.Trim().ToUpperInvariant();
+    }
+
+    private static string ResolveMonitorActiveStageCode(string? statusCode, string? previousStatusCode)
+    {
+        if (string.Equals(statusCode, StatusPaused, StringComparison.OrdinalIgnoreCase))
+        {
+            return string.IsNullOrWhiteSpace(previousStatusCode)
+                ? "UNKNOWN"
+                : previousStatusCode.Trim().ToUpperInvariant();
+        }
+
+        return string.IsNullOrWhiteSpace(statusCode)
+            ? "UNKNOWN"
+            : statusCode.Trim().ToUpperInvariant();
+    }
+
+    private static bool CanResumePausedCompetition(string? previousStatusCode)
+    {
+        var normalizedPreviousStatus = NullIfWhiteSpace(previousStatusCode)?.ToUpperInvariant();
+        return normalizedPreviousStatus is not null
+            && MentorMonitorStatuses.Contains(normalizedPreviousStatus, StringComparer.OrdinalIgnoreCase)
+            && !string.Equals(normalizedPreviousStatus, StatusPaused, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool AreNullableStringsEqual(string? left, string? right)

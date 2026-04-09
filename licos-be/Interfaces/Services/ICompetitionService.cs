@@ -20,6 +20,10 @@ public interface ICompetitionService
     Task<IReadOnlyCollection<CompetitionResponse>> GetMentorMonitorQueueAsync(
         CancellationToken cancellationToken);
 
+    Task<MentorMonitorDetailResponse> GetMentorMonitorDetailAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
     Task<OrganizerDashboardResponse> GetOrganizerDashboardAsync(
         Guid currentUserId,
         CancellationToken cancellationToken);
