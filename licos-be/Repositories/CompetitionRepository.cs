@@ -147,6 +147,55 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<OrganizerDashboardCompetitionData>> GetOrganizerDashboardCompetitionsAsync(
+        Guid organizerUserId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Competitions
+            .AsNoTracking()
+            .Where(x => x.CreatedByUserId == organizerUserId)
+            .Select(x => new OrganizerDashboardCompetitionData
+            {
+                CompetitionId = x.CompetitionId,
+                CompetitionCode = x.CompetitionCode,
+                Title = x.Title,
+                StatusCode = x.StatusCode,
+                RegistrationOpenAt = x.RegistrationOpenAt,
+                RegistrationCloseAt = x.RegistrationCloseAt,
+                SubmissionOpenAt = x.SubmissionOpenAt,
+                SubmissionCloseAt = x.SubmissionCloseAt,
+                ResultsPublishedAt = x.ResultsPublishedAt,
+                AppealCloseAt = x.AppealCloseAt,
+                ParticipantCount = x.CompetitionParticipants.Count(p =>
+                    p.RegistrationStatusCode == "REGISTERED" || p.RegistrationStatusCode == "APPROVED"),
+                TeamCount = x.Teams.Count(team => team.Status != TeamStatusCode.Deleted),
+                SubmissionCount = x.Submissions.Count(),
+                PendingSubmissionCount = x.Submissions.Count(submission => submission.StatusCode == SubmissionStatus.Submitted),
+                UnreadChatCount = x.Conversations
+                    .Where(conversation => conversation.ConversationParticipants.Any(participant =>
+                        participant.UserId == organizerUserId
+                        && participant.IsActive))
+                    .SelectMany(conversation => conversation.Messages)
+                    .Count(message =>
+                        message.DeletedAt == null
+                        && message.SenderUserId != organizerUserId
+                        && !message.MessageReads.Any(read => read.UserId == organizerUserId))
+            })
+            .OrderByDescending(x => x.SubmissionCloseAt)
+            .ThenByDescending(x => x.RegistrationOpenAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> GetUnreadNotificationCountAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Notifications
+            .AsNoTracking()
+            .Where(notification => notification.ReceiverId == userId && !notification.IsRead)
+            .CountAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyCollection<CompetitionParticipantSummaryResponse>> GetParticipantSummariesAsync(
         Guid competitionId,
         CancellationToken cancellationToken)

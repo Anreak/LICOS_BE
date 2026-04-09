@@ -108,6 +108,65 @@ public sealed class CompetitionService(
         return await _competitionRepository.GetMentorMonitorQueueAsync(cancellationToken);
     }
 
+    public async Task<OrganizerDashboardResponse> GetOrganizerDashboardAsync(
+        Guid currentUserId,
+        CancellationToken cancellationToken)
+    {
+        var competitions = await _competitionRepository.GetOrganizerDashboardCompetitionsAsync(
+            currentUserId,
+            cancellationToken);
+        var unreadNotificationCount = await _competitionRepository.GetUnreadNotificationCountAsync(
+            currentUserId,
+            cancellationToken);
+
+        var nowUtc = DateTime.UtcNow;
+        var competitionCards = competitions
+            .Select(competition => new OrganizerDashboardCompetitionResponse
+            {
+                CompetitionId = competition.CompetitionId,
+                CompetitionCode = competition.CompetitionCode,
+                Title = competition.Title,
+                StatusCode = competition.StatusCode,
+                Group = ResolveOrganizerDashboardGroup(competition.StatusCode),
+                RegistrationOpenAt = competition.RegistrationOpenAt,
+                RegistrationCloseAt = competition.RegistrationCloseAt,
+                SubmissionOpenAt = competition.SubmissionOpenAt,
+                SubmissionCloseAt = competition.SubmissionCloseAt,
+                ResultsPublishedAt = competition.ResultsPublishedAt,
+                AppealCloseAt = competition.AppealCloseAt,
+                ParticipantCount = competition.ParticipantCount,
+                TeamCount = competition.TeamCount,
+                SubmissionCount = competition.SubmissionCount,
+                UnreadChatCount = competition.UnreadChatCount,
+                TimelineProgressPct = CalculateTimelineProgressPct(
+                    competition.RegistrationOpenAt,
+                    competition.SubmissionCloseAt,
+                    nowUtc)
+            })
+            .OrderBy(competition => competition.Group switch
+            {
+                "ongoing" => 0,
+                "draft" => 1,
+                _ => 2
+            })
+            .ThenBy(competition => competition.SubmissionCloseAt)
+            .ThenBy(competition => competition.CompetitionCode)
+            .ToList();
+
+        return new OrganizerDashboardResponse
+        {
+            GeneratedAtUtc = nowUtc,
+            Summary = new OrganizerDashboardSummaryResponse
+            {
+                TotalCompetitions = competitions.Count,
+                ActiveParticipants = competitions.Sum(x => x.ParticipantCount),
+                PendingSubmissions = competitions.Sum(x => x.PendingSubmissionCount),
+                UnreadMessages = unreadNotificationCount
+            },
+            Competitions = competitionCards
+        };
+    }
+
     public async Task<IReadOnlyCollection<CompetitionParticipantSummaryResponse>> GetParticipantsAsync(
         Guid competitionId,
         CancellationToken cancellationToken)
@@ -2666,6 +2725,65 @@ public sealed class CompetitionService(
     {
         return string.Equals(statusCode, StatusClosed, StringComparison.OrdinalIgnoreCase)
             || string.Equals(statusCode, StatusCancelled, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ResolveOrganizerDashboardGroup(string? statusCode)
+    {
+        if (string.Equals(statusCode, StatusClosed, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusCancelled, StringComparison.OrdinalIgnoreCase))
+        {
+            return "completed";
+        }
+
+        if (IsOrganizerDashboardOngoingStatus(statusCode))
+        {
+            return "ongoing";
+        }
+
+        return "draft";
+    }
+
+    private static bool IsOrganizerDashboardOngoingStatus(string? statusCode)
+    {
+        return string.Equals(statusCode, StatusRegistrationOpen, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusSubmissionOpen, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusJudging, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusAwarding, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusPaused, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int CalculateTimelineProgressPct(
+        DateTime registrationOpenAt,
+        DateTime submissionCloseAt,
+        DateTime nowUtc)
+    {
+        if (submissionCloseAt <= registrationOpenAt)
+        {
+            return 0;
+        }
+
+        if (nowUtc <= registrationOpenAt)
+        {
+            return 0;
+        }
+
+        if (nowUtc >= submissionCloseAt)
+        {
+            return 100;
+        }
+
+        var totalWindow = submissionCloseAt - registrationOpenAt;
+        if (totalWindow.TotalSeconds <= 0)
+        {
+            return 0;
+        }
+
+        var elapsed = nowUtc - registrationOpenAt;
+        var ratio = elapsed.TotalSeconds / totalWindow.TotalSeconds;
+        var clamped = Math.Clamp(ratio, 0d, 1d);
+        return (int)Math.Round(clamped * 100d, MidpointRounding.AwayFromZero);
     }
 
     private static bool RequiresOrganizerScoringCriteria(string? evaluationModeCode)

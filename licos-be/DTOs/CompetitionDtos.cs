@@ -198,6 +198,94 @@ public sealed class OrganizerJudgeCandidateResponse
     public string? AvatarUrl { get; init; }
 }
 
+public sealed class OrganizerDashboardResponse
+{
+    public DateTime GeneratedAtUtc { get; init; }
+
+    public OrganizerDashboardSummaryResponse Summary { get; init; } = new();
+
+    public IReadOnlyCollection<OrganizerDashboardCompetitionResponse> Competitions { get; init; } = [];
+}
+
+public sealed class OrganizerDashboardSummaryResponse
+{
+    public int TotalCompetitions { get; init; }
+
+    public int ActiveParticipants { get; init; }
+
+    public int PendingSubmissions { get; init; }
+
+    public int UnreadMessages { get; init; }
+}
+
+public sealed class OrganizerDashboardCompetitionResponse
+{
+    public Guid CompetitionId { get; init; }
+
+    public string CompetitionCode { get; init; } = string.Empty;
+
+    public string Title { get; init; } = string.Empty;
+
+    public string StatusCode { get; init; } = string.Empty;
+
+    public string Group { get; init; } = "draft";
+
+    public DateTime RegistrationOpenAt { get; init; }
+
+    public DateTime RegistrationCloseAt { get; init; }
+
+    public DateTime SubmissionOpenAt { get; init; }
+
+    public DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? AppealCloseAt { get; init; }
+
+    public int ParticipantCount { get; init; }
+
+    public int TeamCount { get; init; }
+
+    public int SubmissionCount { get; init; }
+
+    public int UnreadChatCount { get; init; }
+
+    public int TimelineProgressPct { get; init; }
+}
+
+public sealed class OrganizerDashboardCompetitionData
+{
+    public Guid CompetitionId { get; init; }
+
+    public string CompetitionCode { get; init; } = string.Empty;
+
+    public string Title { get; init; } = string.Empty;
+
+    public string StatusCode { get; init; } = string.Empty;
+
+    public DateTime RegistrationOpenAt { get; init; }
+
+    public DateTime RegistrationCloseAt { get; init; }
+
+    public DateTime SubmissionOpenAt { get; init; }
+
+    public DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? AppealCloseAt { get; init; }
+
+    public int ParticipantCount { get; init; }
+
+    public int TeamCount { get; init; }
+
+    public int SubmissionCount { get; init; }
+
+    public int PendingSubmissionCount { get; init; }
+
+    public int UnreadChatCount { get; init; }
+}
+
 public sealed class CompetitionConcurrencyConflictResponse
 {
     public required string Message { get; init; }

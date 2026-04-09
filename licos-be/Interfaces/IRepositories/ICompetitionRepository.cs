@@ -20,6 +20,14 @@ public interface ICompetitionRepository
     Task<IReadOnlyCollection<CompetitionResponse>> GetMentorMonitorQueueAsync(
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<OrganizerDashboardCompetitionData>> GetOrganizerDashboardCompetitionsAsync(
+        Guid organizerUserId,
+        CancellationToken cancellationToken);
+
+    Task<int> GetUnreadNotificationCountAsync(
+        Guid userId,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyCollection<CompetitionParticipantSummaryResponse>> GetParticipantSummariesAsync(
         Guid competitionId,
         CancellationToken cancellationToken);

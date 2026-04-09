@@ -63,6 +63,20 @@ public sealed class CompetitionsController(
         return Ok(queue);
     }
 
+    [HttpGet("organizer/dashboard")]
+    [Authorize(Roles = RoleOrganizer)]
+    public async Task<ActionResult<OrganizerDashboardResponse>> GetOrganizerDashboardAsync(
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var dashboard = await _competitionService.GetOrganizerDashboardAsync(currentUserId, cancellationToken);
+        return Ok(dashboard);
+    }
+
     [HttpGet("organizer-judge-candidates")]
     [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
     public async Task<ActionResult<IReadOnlyCollection<OrganizerJudgeCandidateResponse>>> GetOrganizerJudgeCandidatesAsync(
