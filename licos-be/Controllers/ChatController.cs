@@ -27,9 +27,13 @@ namespace licos_be.Controllers
                 var result = await _service.GetConversationsAsync(userId);
                 return Ok(result);
             }
-            catch (Exception ex)
+            catch (UnauthorizedAccessException ex)
             {
                 return Unauthorized(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
             }
         }
 
