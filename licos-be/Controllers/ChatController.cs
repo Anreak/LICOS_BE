@@ -74,6 +74,60 @@ namespace licos_be.Controllers
             }
         }
 
+        // POST: api/chat/{conversationId}/read
+        [HttpPost("{conversationId}/read")]
+        public async Task<IActionResult> MarkAsRead(Guid conversationId)
+        {
+            try
+            {
+                var userId = GetCurrentUserId();
+
+                var result = await _service.MarkAsReadAsync(conversationId, userId);
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        // PUT: api/chat/message/{messageId}
+        [HttpPut("message/{messageId}")]
+        public async Task<IActionResult> EditMessage(Guid messageId, [FromBody] SendMessageRequestDto request)
+        {
+            try
+            {
+                var userId = GetCurrentUserId();
+
+                var result = await _service.EditMessageAsync(messageId, userId, request.Content);
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        // DELETE: api/chat/message/{messageId}
+        [HttpDelete("message/{messageId}")]
+        public async Task<IActionResult> DeleteMessage(Guid messageId)
+        {
+            try
+            {
+                var userId = GetCurrentUserId();
+
+                await _service.DeleteMessageAsync(messageId, userId);
+
+                return Ok(new { success = true });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
         private Guid GetCurrentUserId()
         {
             var claim = User.FindFirst(ClaimTypes.NameIdentifier)
