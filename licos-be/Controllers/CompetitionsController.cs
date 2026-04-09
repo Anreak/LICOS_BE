@@ -137,6 +137,74 @@ public sealed class CompetitionsController(
         }
     }
 
+    [HttpPost("{competitionId:guid}/teams/{teamId:guid}/suspend")]
+    [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
+    public async Task<ActionResult<CompetitionTeamActionResponse>> SuspendTeamAsync(
+        Guid competitionId,
+        Guid teamId,
+        [FromBody] CompetitionTeamActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var result = await _competitionService.SuspendTeamAsync(
+                competitionId,
+                teamId,
+                currentUserId,
+                request,
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to suspend team.");
+        }
+    }
+
+    [HttpPost("{competitionId:guid}/teams/{teamId:guid}/remove")]
+    [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
+    public async Task<ActionResult<CompetitionTeamActionResponse>> RemoveTeamAsync(
+        Guid competitionId,
+        Guid teamId,
+        [FromBody] CompetitionTeamActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var result = await _competitionService.RemoveTeamAsync(
+                competitionId,
+                teamId,
+                currentUserId,
+                request,
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to remove team.");
+        }
+    }
+
     [HttpGet("{competitionId:guid}", Name = "GetCompetitionById")]
     [Authorize(Roles = RoleOrganizer + "," + RoleMentor)]
     public async Task<ActionResult<CompetitionResponse>> GetByIdAsync(

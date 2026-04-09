@@ -55,6 +55,9 @@ public sealed class CompetitionService(
     private const string ParticipantWithdrawn = "WITHDRAWN";
     private const string ParticipantDisqualified = "DISQUALIFIED";
 
+    private const string TeamActionSuspend = "SUSPEND_TEAM";
+    private const string TeamActionRemove = "REMOVE_TEAM";
+
     private const string SubmissionStatusDisqualified = "DISQUALIFIED";
     private const string SubmissionStatusWithdrawn = "WITHDRAWN";
 
@@ -274,7 +277,7 @@ public sealed class CompetitionService(
                 "RemovalTypeCode must be WITHDRAWN or DISQUALIFIED.");
         }
 
-        var reason = NullIfWhiteSpace(request.Reason);
+        var reason = NullIfWhiteSpace(request?.Reason);
         if (reason is null)
         {
             throw new CompetitionServiceException(
@@ -532,6 +535,46 @@ public sealed class CompetitionService(
             TeamId = affectedTeamId,
             TeamName = affectedTeamName
         };
+    }
+
+    public async Task<CompetitionTeamActionResponse> SuspendTeamAsync(
+        Guid competitionId,
+        Guid teamId,
+        Guid currentUserId,
+        CompetitionTeamActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        return await ApplyTeamActionAsync(
+            competitionId: competitionId,
+            teamId: teamId,
+            currentUserId: currentUserId,
+            request: request,
+            actionCode: TeamActionSuspend,
+            participantStatusApplied: ParticipantDisqualified,
+            teamStatusCode: TeamStatusCode.Draft,
+            teamSubmissionStatusCode: SubmissionStatusDisqualified,
+            auditActionCode: "COMPETITION_TEAM_SUSPENDED",
+            cancellationToken: cancellationToken);
+    }
+
+    public async Task<CompetitionTeamActionResponse> RemoveTeamAsync(
+        Guid competitionId,
+        Guid teamId,
+        Guid currentUserId,
+        CompetitionTeamActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        return await ApplyTeamActionAsync(
+            competitionId: competitionId,
+            teamId: teamId,
+            currentUserId: currentUserId,
+            request: request,
+            actionCode: TeamActionRemove,
+            participantStatusApplied: ParticipantWithdrawn,
+            teamStatusCode: TeamStatusCode.Deleted,
+            teamSubmissionStatusCode: SubmissionStatusWithdrawn,
+            auditActionCode: "COMPETITION_TEAM_REMOVED",
+            cancellationToken: cancellationToken);
     }
 
     public async Task<AuthCompetitionGroupedListResponse> GetAuthCompetitionListAsync(
@@ -3013,6 +3056,235 @@ public sealed class CompetitionService(
 
         submission.UpdatedByUserId = actorUserId;
         submission.UpdatedAt = now;
+    }
+
+    private async Task<CompetitionTeamActionResponse> ApplyTeamActionAsync(
+        Guid competitionId,
+        Guid teamId,
+        Guid currentUserId,
+        CompetitionTeamActionRequest request,
+        string actionCode,
+        string participantStatusApplied,
+        byte teamStatusCode,
+        string teamSubmissionStatusCode,
+        string auditActionCode,
+        CancellationToken cancellationToken)
+    {
+        var reason = NullIfWhiteSpace(request?.Reason);
+        if (reason is null)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status400BadRequest,
+                "Reason is required.");
+        }
+
+        if (reason.Length > 1000)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status400BadRequest,
+                "Reason must be 1000 characters or fewer.");
+        }
+
+        var competition = await _competitionRepository.GetCompetitionAsync(competitionId, cancellationToken);
+        if (competition is null)
+        {
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound);
+        }
+
+        if (IsTerminalStatus(competition.StatusCode))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Cannot perform team action because competition is CLOSED or CANCELLED.");
+        }
+
+        if (!string.Equals(competition.ParticipationModeCode, ParticipationTeam, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Team actions are only supported when ParticipationModeCode is TEAM.");
+        }
+
+        var team = await _competitionRepository.GetTeamByIdAsync(
+            competitionId,
+            teamId,
+            cancellationToken);
+        if (team is null)
+        {
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Team not found.");
+        }
+
+        if (team.Status == TeamStatusCode.Deleted)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Team is already deleted.");
+        }
+
+        var activeTeamMembers = await _competitionRepository.GetActiveTeamMembersAsync(teamId, cancellationToken);
+        if (activeTeamMembers.Count == 0)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Team has no active members.");
+        }
+
+        var activeMemberUserIds = activeTeamMembers
+            .Select(x => x.UserId)
+            .Where(x => x != Guid.Empty)
+            .Distinct()
+            .ToList();
+
+        var participantsByUser = await _competitionRepository.GetParticipantsByUserIdsAsync(
+            competitionId,
+            activeMemberUserIds,
+            cancellationToken);
+
+        var participantsToUpdate = participantsByUser
+            .Where(x => IsParticipantActiveForAction(x.RegistrationStatusCode))
+            .ToList();
+        if (participantsToUpdate.Count == 0)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Team has no active participants to process.");
+        }
+
+        var now = DateTime.UtcNow;
+        string? submissionStatusApplied = null;
+
+        await using var transaction = await _competitionRepository.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            foreach (var participant in participantsToUpdate)
+            {
+                participant.RegistrationStatusCode = participantStatusApplied;
+                participant.Notes = reason;
+
+                if (string.Equals(participantStatusApplied, ParticipantWithdrawn, StringComparison.OrdinalIgnoreCase))
+                {
+                    participant.WithdrawnAt = now;
+                    participant.DisqualifiedAt = null;
+                }
+                else
+                {
+                    participant.DisqualifiedAt = now;
+                    participant.WithdrawnAt = null;
+                }
+            }
+
+            foreach (var teamMember in activeTeamMembers)
+            {
+                teamMember.State = false;
+                teamMember.IsLeader = false;
+            }
+
+            var teamSubmission = await _competitionRepository.GetTeamSubmissionAsync(
+                competitionId,
+                teamId,
+                cancellationToken);
+            if (teamSubmission is not null)
+            {
+                if (string.Equals(teamSubmissionStatusCode, SubmissionStatusWithdrawn, StringComparison.OrdinalIgnoreCase))
+                {
+                    teamSubmission.StatusCode = SubmissionStatusWithdrawn;
+                    teamSubmission.WithdrawnAt = now;
+                    teamSubmission.DisqualifiedReason = null;
+                }
+                else
+                {
+                    teamSubmission.StatusCode = SubmissionStatusDisqualified;
+                    teamSubmission.DisqualifiedReason = reason;
+                    teamSubmission.WithdrawnAt = null;
+                }
+
+                teamSubmission.UpdatedByUserId = currentUserId;
+                teamSubmission.UpdatedAt = now;
+                submissionStatusApplied = teamSubmission.StatusCode;
+            }
+
+            var previousTeamStatus = team.Status;
+            team.Status = teamStatusCode;
+            team.UpdatedAt = now;
+
+            _competitionRepository.AddAuditLog(BuildAuditLog(
+                actorUserId: currentUserId,
+                actionCode: auditActionCode,
+                entityId: team.TeamId,
+                competitionId: competition.CompetitionId,
+                details: new
+                {
+                    ActionCode = actionCode,
+                    TeamId = team.TeamId,
+                    TeamName = team.TeamName,
+                    TeamPreviousStatus = previousTeamStatus,
+                    TeamNewStatus = teamStatusCode,
+                    AffectedParticipantCount = participantsToUpdate.Count,
+                    ParticipantStatusApplied = participantStatusApplied,
+                    TeamSubmissionStatusApplied = submissionStatusApplied,
+                    Reason = reason
+                }));
+
+            await _competitionRepository.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+
+        try
+        {
+            var notificationMessage = string.Equals(actionCode, TeamActionSuspend, StringComparison.OrdinalIgnoreCase)
+                ? $"Your team in {competition.CompetitionCode} - {competition.Title} was suspended."
+                : $"Your team in {competition.CompetitionCode} - {competition.Title} was removed.";
+            var notificationPayload = participantsToUpdate
+                .Select(x => (
+                    userId: x.UserId,
+                    data: new Dictionary<string, string>
+                    {
+                        ["CompetitionName"] = competition.Title,
+                        ["CompetitionCode"] = competition.CompetitionCode,
+                        ["RemovalType"] = participantStatusApplied,
+                        ["Reason"] = reason,
+                        ["title"] = "Team participation updated",
+                        ["message"] = notificationMessage
+                    }))
+                .ToList();
+
+            await _notificationService.NotifyBulkAsync(
+                payloads: notificationPayload,
+                type: NotificationTypes.ParticipantRemoved,
+                sendEmail: true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to send team action notifications. CompetitionId={CompetitionId}, TeamId={TeamId}, Action={ActionCode}",
+                competitionId,
+                teamId,
+                actionCode);
+        }
+
+        return new CompetitionTeamActionResponse
+        {
+            CompetitionId = competitionId,
+            TeamId = teamId,
+            ActionCode = actionCode,
+            AffectedParticipantCount = participantsToUpdate.Count,
+            ParticipantStatusApplied = participantStatusApplied,
+            TeamStatusCode = teamStatusCode,
+            TeamSubmissionStatusCode = submissionStatusApplied,
+            OccurredAtUtc = now
+        };
+    }
+
+    private static bool IsParticipantActiveForAction(string? registrationStatusCode)
+    {
+        return string.Equals(registrationStatusCode, ParticipantRegistered, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(registrationStatusCode, ParticipantLegacyApproved, StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task NotifyCompetitionMonitorStatusChangedAsync(

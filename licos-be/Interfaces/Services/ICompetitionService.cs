@@ -42,6 +42,20 @@ public interface ICompetitionService
         CompetitionParticipantRemoveRequest request,
         CancellationToken cancellationToken);
 
+    Task<CompetitionTeamActionResponse> SuspendTeamAsync(
+        Guid competitionId,
+        Guid teamId,
+        Guid currentUserId,
+        CompetitionTeamActionRequest request,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionTeamActionResponse> RemoveTeamAsync(
+        Guid competitionId,
+        Guid teamId,
+        Guid currentUserId,
+        CompetitionTeamActionRequest request,
+        CancellationToken cancellationToken);
+
     Task<AuthCompetitionGroupedListResponse> GetAuthCompetitionListAsync(
         string? status,
         CancellationToken cancellationToken);

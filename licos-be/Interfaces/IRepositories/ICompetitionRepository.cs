@@ -75,9 +75,23 @@ public interface ICompetitionRepository
         Guid participantId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<CompetitionParticipant>> GetParticipantsByUserIdsAsync(
+        Guid competitionId,
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyCollection<TeamMember>> GetActiveTeamMembersByUserAsync(
         Guid competitionId,
         Guid userId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<TeamMember>> GetActiveTeamMembersAsync(
+        Guid teamId,
+        CancellationToken cancellationToken);
+
+    Task<Team?> GetTeamByIdAsync(
+        Guid competitionId,
+        Guid teamId,
         CancellationToken cancellationToken);
 
     Task<TeamMember?> GetTeamMemberAsync(

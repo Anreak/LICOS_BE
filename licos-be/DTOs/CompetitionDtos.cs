@@ -668,3 +668,27 @@ public sealed class CompetitionParticipantRemoveResponse
 
     public string? TeamName { get; init; }
 }
+
+public sealed class CompetitionTeamActionRequest
+{
+    public string? Reason { get; init; }
+}
+
+public sealed class CompetitionTeamActionResponse
+{
+    public Guid CompetitionId { get; init; }
+
+    public Guid TeamId { get; init; }
+
+    public string ActionCode { get; init; } = string.Empty;
+
+    public int AffectedParticipantCount { get; init; }
+
+    public string ParticipantStatusApplied { get; init; } = string.Empty;
+
+    public byte TeamStatusCode { get; init; }
+
+    public string? TeamSubmissionStatusCode { get; init; }
+
+    public DateTime OccurredAtUtc { get; init; }
+}
