@@ -34,17 +34,17 @@ public class MediaService : IMediaService
     {
         if (file == null || file.Length == 0)
         {
-            throw new ArgumentException("File is empty.");
+            throw new ArgumentException("Tập tin trống.");
         }
 
         if (file.Length > 2 * 1024 * 1024)
         {
-            throw new ArgumentException("File size exceeds the 2MB limit.");
+            throw new ArgumentException("Kích thước tập tin vượt quá giới hạn 2MB.");
         }
 
         if (!file.ContentType.StartsWith("image/"))
         {
-            throw new ArgumentException("Invalid file type. Only images are allowed.");
+            throw new ArgumentException("Loại tập tin không hợp lệ. Chỉ cho phép hình ảnh.");
         }
 
         var uploadResult = new ImageUploadResult();
@@ -63,7 +63,7 @@ public class MediaService : IMediaService
 
         if (uploadResult.Error != null)
         {
-            throw new Exception($"Cloudinary upload failed: {uploadResult.Error.Message}");
+            throw new Exception($"Tải lên Cloudinary thất bại: {uploadResult.Error.Message}");
         }
 
         return new CloudinaryUploadResultDto
@@ -80,7 +80,7 @@ public class MediaService : IMediaService
             Url = cloudinaryResult.Url,
             Type = "image",
             CloudinaryPublicId = cloudinaryResult.PublicId,
-            UploadedAt = DateTime.Now
+            UploadedAt = DateTime.UtcNow
         };
 
         await _dbContext.Media.AddAsync(media);
@@ -100,7 +100,7 @@ public class MediaService : IMediaService
         var competition = await _dbContext.Competitions.FindAsync(competitionId);
         if (competition == null)
         {
-            throw new KeyNotFoundException("Competition not found.");
+            throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
         }
 
         // Upload to Cloudinary
@@ -113,7 +113,7 @@ public class MediaService : IMediaService
             Url = cloudinaryResult.Url,
             Type = type ?? MediaTypes.GalleryImage,
             CloudinaryPublicId = cloudinaryResult.PublicId,
-            UploadedAt = DateTime.Now
+            UploadedAt = DateTime.UtcNow
         };
 
         await _dbContext.Media.AddAsync(media);
@@ -125,7 +125,7 @@ public class MediaService : IMediaService
             Url = media.Url,
             ThumbnailUrl = GenerateThumbnailUrl(media.Url, media.Type),
             Type = media.Type,
-            UploadedAt = media.UploadedAt ?? DateTime.Now
+            UploadedAt = media.UploadedAt ?? DateTime.UtcNow
         };
     }
 
@@ -140,7 +140,7 @@ public class MediaService : IMediaService
 
         if (uploadResult.Error != null)
         {
-            throw new Exception($"Cloudinary upload failed: {uploadResult.Error.Message}");
+            throw new Exception($"Tải lên Cloudinary thất bại: {uploadResult.Error.Message}");
         }
 
         var media = new Media
@@ -149,7 +149,7 @@ public class MediaService : IMediaService
             Url = uploadResult.SecureUrl.AbsoluteUri,
             Type = type ?? MediaTypes.GalleryImage,
             CloudinaryPublicId = uploadResult.PublicId,
-            UploadedAt = DateTime.Now
+            UploadedAt = DateTime.UtcNow
         };
 
         await _dbContext.Media.AddAsync(media);
@@ -179,14 +179,14 @@ public class MediaService : IMediaService
 
         if (fileList.Count > 55)
         {
-            throw new ArgumentException("Maximum of 55 files allowed per request.");
+            throw new ArgumentException("Tối đa 55 tập tin cho mỗi yêu cầu.");
         }
 
         // Verify competition exists once
         var competition = await _dbContext.Competitions.FindAsync(competitionId);
         if (competition == null)
         {
-            throw new KeyNotFoundException("Competition not found.");
+            throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
         }
 
         var uploadedMedia = new ConcurrentBag<(Media Entity, string OriginalFileName)>();
@@ -203,7 +203,7 @@ public class MediaService : IMediaService
                     Url = cloudinaryResult.Url,
                     Type = type ?? MediaTypes.GalleryImage,
                     CloudinaryPublicId = cloudinaryResult.PublicId,
-                    UploadedAt = DateTime.Now
+                    UploadedAt = DateTime.UtcNow
                 }, file.FileName));
             }
             catch (Exception ex)
@@ -228,7 +228,7 @@ public class MediaService : IMediaService
             ThumbnailUrl = GenerateThumbnailUrl(m.Entity.Url, m.Entity.Type),
             Type = m.Entity.Type,
             OriginalFileName = m.OriginalFileName,
-            UploadedAt = m.Entity.UploadedAt ?? DateTime.Now
+            UploadedAt = m.Entity.UploadedAt ?? DateTime.UtcNow
         });
     }
 
@@ -238,14 +238,14 @@ public class MediaService : IMediaService
         var competition = await _dbContext.Competitions.FindAsync(competitionId);
         if (competition == null)
         {
-            throw new KeyNotFoundException("Competition not found.");
+            throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
         }
 
         // Validate basic youtube link structure with robust Regex
         var youtubeRegex = new Regex(@"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})", RegexOptions.IgnoreCase);
         if (youtubeUrl.Length > 500 || !youtubeRegex.IsMatch(youtubeUrl))
         {
-            throw new ArgumentException("Invalid YouTube URL. Please provide a direct link to a video.");
+            throw new ArgumentException("Đường dẫn YouTube không hợp lệ. Vui lòng cung cấp đường dẫn trực tiếp đến video.");
         }
 
         // Create new Media entry for video
@@ -254,7 +254,7 @@ public class MediaService : IMediaService
             CompetitionId = competitionId,
             Url = youtubeUrl,
             Type = MediaTypes.GalleryVideo,
-            UploadedAt = DateTime.Now
+            UploadedAt = DateTime.UtcNow
         };
 
         await _dbContext.Media.AddAsync(media);
@@ -266,7 +266,7 @@ public class MediaService : IMediaService
             Url = media.Url,
             ThumbnailUrl = GenerateThumbnailUrl(media.Url, media.Type),
             Type = media.Type,
-            UploadedAt = media.UploadedAt ?? DateTime.Now
+            UploadedAt = media.UploadedAt ?? DateTime.UtcNow
         };
     }
 
@@ -301,7 +301,7 @@ public class MediaService : IMediaService
                 CompetitionId = competitionId,
                 Url = url,
                 Type = MediaTypes.GalleryVideo,
-                UploadedAt = DateTime.Now
+                UploadedAt = DateTime.UtcNow
             });
         }
 
@@ -317,7 +317,7 @@ public class MediaService : IMediaService
             Url = m.Url,
             ThumbnailUrl = GenerateThumbnailUrl(m.Url, m.Type),
             Type = m.Type,
-            UploadedAt = m.UploadedAt ?? DateTime.Now
+            UploadedAt = m.UploadedAt ?? DateTime.UtcNow
         });
     }
 
@@ -338,7 +338,7 @@ public class MediaService : IMediaService
             Url = m.Url,
             ThumbnailUrl = GenerateThumbnailUrl(m.Url, m.Type),
             Type = m.Type,
-            UploadedAt = m.UploadedAt ?? DateTime.Now
+            UploadedAt = m.UploadedAt ?? DateTime.UtcNow
         });
     }
 
@@ -348,7 +348,7 @@ public class MediaService : IMediaService
         
         if (media == null)
         {
-            throw new KeyNotFoundException("Media not found.");
+            throw new KeyNotFoundException("Không tìm thấy phương tiện.");
         }
 
         // If it's an image and has Cloudinary ID, delete from Cloudinary
@@ -361,7 +361,7 @@ public class MediaService : IMediaService
             // Note: you might check deletionResult.Result, e.g., "ok" or "not found"
             if (deletionResult.Result != "ok" && deletionResult.Result != "not found")
             {
-                throw new Exception($"Failed to delete image from Cloudinary: {deletionResult.Result}");
+                throw new Exception($"Xóa hình ảnh từ Cloudinary thất bại: {deletionResult.Result}");
             }
         }
 
@@ -452,7 +452,7 @@ public class MediaService : IMediaService
     {
         if (string.IsNullOrEmpty(url))
         {
-            throw new ArgumentException("URL cannot be null or empty", nameof(url));
+            throw new ArgumentException("Đường dẫn không được để trống", nameof(url));
         }
 
         return await _httpClient.GetStreamAsync(url);

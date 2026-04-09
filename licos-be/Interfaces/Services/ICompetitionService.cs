@@ -14,6 +14,26 @@ public interface ICompetitionService
         Guid competitionId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<CompetitionResponse>> GetMentorReviewQueueAsync(
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<CompetitionResponse>> GetMentorMonitorQueueAsync(
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<CompetitionParticipantSummaryResponse>> GetParticipantsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<OrganizerJudgeCandidateResponse>> GetOrganizerJudgeCandidatesAsync(
+        CancellationToken cancellationToken);
+
+    Task<CompetitionParticipantRemoveResponse> RemoveParticipantAsync(
+        Guid competitionId,
+        Guid participantId,
+        Guid currentUserId,
+        CompetitionParticipantRemoveRequest request,
+        CancellationToken cancellationToken);
+
     Task<AuthCompetitionGroupedListResponse> GetAuthCompetitionListAsync(
         string? status,
         CancellationToken cancellationToken);
@@ -44,6 +64,12 @@ public interface ICompetitionService
         CompetitionUpsertRequest request,
         CancellationToken cancellationToken);
 
+    Task<CompetitionResponse> UpdateCompetitionConfigurationAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        CompetitionConfigurationUpdateRequest request,
+        CancellationToken cancellationToken);
+
     Task<(bool IsDeleted, CompetitionResponse? Competition)> DeleteOrCancelAsync(
         Guid competitionId,
         Guid currentUserId,
@@ -65,5 +91,17 @@ public interface ICompetitionService
         Guid competitionId,
         Guid currentUserId,
         string? reason,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionResponse> MentorSuspendAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        string? note,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionResponse> MentorContinueAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        string? note,
         CancellationToken cancellationToken);
 }

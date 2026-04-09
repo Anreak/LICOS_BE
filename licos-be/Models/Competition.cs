@@ -17,6 +17,8 @@ public partial class Competition
 
     public string? RulesText { get; set; }
 
+    public string SubmissionDriveUrl { get; set; } = null!;
+
     public Guid? BannerId { get; set; }
 
     public string StatusCode { get; set; } = null!;
@@ -26,6 +28,10 @@ public partial class Competition
     public string ParticipationModeCode { get; set; } = null!;
 
     public string EvaluationModeCode { get; set; } = null!;
+
+    public string FundingSourceCode { get; set; } = null!;
+
+    public decimal TotalBudgetVnd { get; set; }
 
     public decimal OrganizerWeightPct { get; set; }
 
@@ -59,6 +65,18 @@ public partial class Competition
 
     public Guid? ApprovedByUserId { get; set; }
 
+    public string MentorReviewStatusCode { get; set; } = null!;
+
+    public DateTime? MentorReviewRequestedAt { get; set; }
+
+    public Guid? MentorReviewRequestedByUserId { get; set; }
+
+    public DateTime? MentorReviewedAt { get; set; }
+
+    public Guid? MentorReviewedByUserId { get; set; }
+
+    public string? MentorReviewNote { get; set; }
+
     public Guid CreatedByUserId { get; set; }
 
     public Guid? UpdatedByUserId { get; set; }
@@ -83,6 +101,8 @@ public partial class Competition
 
     public virtual ICollection<CompetitionComment> CompetitionComments { get; set; } = new List<CompetitionComment>();
 
+    public virtual ICollection<CompetitionOrganizerJudge> CompetitionOrganizerJudges { get; set; } = new List<CompetitionOrganizerJudge>();
+
     public virtual ICollection<CompetitionParticipant> CompetitionParticipants { get; set; } = new List<CompetitionParticipant>();
 
     public virtual ICollection<Conversation> Conversations { get; set; } = new List<Conversation>();
@@ -92,6 +112,10 @@ public partial class Competition
     public virtual ICollection<IssuedCertificate> IssuedCertificates { get; set; } = new List<IssuedCertificate>();
 
     public virtual ICollection<Media> Media { get; set; } = new List<Media>();
+
+    public virtual User? MentorReviewRequestedByUser { get; set; }
+
+    public virtual User? MentorReviewedByUser { get; set; }
 
     public virtual User? PausedByUser { get; set; }
 

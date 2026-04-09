@@ -18,10 +18,16 @@ public class AdminController : ControllerBase
 {
     private readonly LicosDbContext _db;
     private readonly INotificationService _notificationService;
-    public AdminController(LicosDbContext db, INotificationService notificationService)
+    private readonly ILogger<AdminController> _logger;
+
+    public AdminController(
+        LicosDbContext db,
+        INotificationService notificationService,
+        ILogger<AdminController> logger)
     {
         _db = db;
         _notificationService = notificationService;
+        _logger = logger;
     }
 
     // POST /api/admin/whitelist
@@ -130,6 +136,119 @@ public class AdminController : ControllerBase
             .ToListAsync();
 
         return Ok(new { items, totalCount, totalPages, currentPage = page, pageSize });
+    }
+
+    // GET /api/admin/dashboard-stats
+    [HttpGet("dashboard-stats")]
+    public async Task<ActionResult<AdminDashboardStatsResponseDto>> GetDashboardStatsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var generatedAtUtc = DateTime.UtcNow;
+            var currentWeekStartUtc = StartOfUtcWeek(generatedAtUtc);
+            var firstWeekStartUtc = currentWeekStartUtc.AddDays(-7 * 11);
+            var trendWindowEndUtcExclusive = currentWeekStartUtc.AddDays(7);
+
+            var totalUsers = await _db.Users.AsNoTracking().CountAsync(cancellationToken);
+            var activeUsers = await _db.Users.AsNoTracking().CountAsync(x => x.Status == "ACTIVE", cancellationToken);
+            var pendingUsers = await _db.Users.AsNoTracking().CountAsync(x => x.Status == "PENDING", cancellationToken);
+            var prohibitedUsers = await _db.Users.AsNoTracking().CountAsync(x => x.Status == "PROHIBITED", cancellationToken);
+            var totalCompetitions = await _db.Competitions.AsNoTracking().CountAsync(cancellationToken);
+            var totalSubmissions = await _db.Submissions.AsNoTracking().CountAsync(cancellationToken);
+            var openAppeals = await _db.AppealCases
+                .AsNoTracking()
+                .CountAsync(x => x.StatusCode == "OPEN" || x.StatusCode == "UNDER_REVIEW", cancellationToken);
+            var pendingMentorReviews = await _db.Competitions
+                .AsNoTracking()
+                .CountAsync(x => x.MentorReviewStatusCode == "PENDING", cancellationToken);
+
+            var userStatusBreakdown = await _db.Users
+                .AsNoTracking()
+                .GroupBy(x => x.Status)
+                .Select(group => new AdminDashboardStatusCountDto
+                {
+                    Status = string.IsNullOrWhiteSpace(group.Key) ? "UNKNOWN" : group.Key,
+                    Count = group.Count()
+                })
+                .OrderByDescending(x => x.Count)
+                .ThenBy(x => x.Status)
+                .ToListAsync(cancellationToken);
+
+            var competitionStatusBreakdown = await _db.Competitions
+                .AsNoTracking()
+                .GroupBy(x => x.StatusCode)
+                .Select(group => new AdminDashboardStatusCountDto
+                {
+                    Status = string.IsNullOrWhiteSpace(group.Key) ? "UNKNOWN" : group.Key,
+                    Count = group.Count()
+                })
+                .OrderByDescending(x => x.Count)
+                .ThenBy(x => x.Status)
+                .ToListAsync(cancellationToken);
+
+            var userTrendRaw = await _db.Users
+                .AsNoTracking()
+                .Where(x => x.CreatedAt >= firstWeekStartUtc && x.CreatedAt < trendWindowEndUtcExclusive)
+                .Select(x => x.CreatedAt)
+                .ToListAsync(cancellationToken);
+
+            var competitionTrendRaw = await _db.Competitions
+                .AsNoTracking()
+                .Where(x => x.CreatedAt >= firstWeekStartUtc && x.CreatedAt < trendWindowEndUtcExclusive)
+                .Select(x => x.CreatedAt)
+                .ToListAsync(cancellationToken);
+
+            var topCompetitions = await _db.Competitions
+                .AsNoTracking()
+                .Select(x => new AdminDashboardTopCompetitionDto
+                {
+                    CompetitionId = x.CompetitionId,
+                    CompetitionCode = x.CompetitionCode,
+                    Title = x.Title,
+                    StatusCode = x.StatusCode,
+                    SubmissionCount = x.Submissions.Count,
+                    ParticipantCount = x.CompetitionParticipants.Count
+                })
+                .OrderByDescending(x => x.SubmissionCount)
+                .ThenBy(x => x.CompetitionCode)
+                .Take(10)
+                .ToListAsync(cancellationToken);
+
+            var weeklyTrend = BuildWeeklyTrend(
+                firstWeekStartUtc,
+                userTrendRaw,
+                competitionTrendRaw);
+
+            var response = new AdminDashboardStatsResponseDto
+            {
+                GeneratedAtUtc = generatedAtUtc,
+                Summary = new AdminDashboardSummaryDto
+                {
+                    TotalUsers = totalUsers,
+                    ActiveUsers = activeUsers,
+                    PendingUsers = pendingUsers,
+                    ProhibitedUsers = prohibitedUsers,
+                    TotalCompetitions = totalCompetitions,
+                    TotalSubmissions = totalSubmissions,
+                    OpenAppeals = openAppeals,
+                    PendingMentorReviews = pendingMentorReviews
+                },
+                UserStatusBreakdown = userStatusBreakdown,
+                CompetitionStatusBreakdown = competitionStatusBreakdown,
+                WeeklyTrend = weeklyTrend,
+                TopCompetitions = topCompetitions
+            };
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to aggregate admin dashboard stats.");
+            return StatusCode(StatusCodes.Status500InternalServerError, new
+            {
+                message = "Cannot load admin dashboard stats right now."
+            });
+        }
     }
 
     // POST /api/admin/users/{id}/approve
@@ -714,5 +833,47 @@ public class AdminController : ControllerBase
 
         res.Add(sb.ToString());
         return res;
+    }
+
+    private static DateTime StartOfUtcWeek(DateTime valueUtc)
+    {
+        var utcDate = valueUtc.Date;
+        var delta = ((int)utcDate.DayOfWeek + 6) % 7; // Monday = 0
+        return utcDate.AddDays(-delta);
+    }
+
+    private static IReadOnlyCollection<AdminDashboardWeeklyTrendDto> BuildWeeklyTrend(
+        DateTime firstWeekStartUtc,
+        IReadOnlyCollection<DateTime> userCreatedAts,
+        IReadOnlyCollection<DateTime> competitionCreatedAts)
+    {
+        var userCountsByWeek = BuildCountLookupByWeek(firstWeekStartUtc, userCreatedAts);
+        var competitionCountsByWeek = BuildCountLookupByWeek(firstWeekStartUtc, competitionCreatedAts);
+
+        var trend = new List<AdminDashboardWeeklyTrendDto>(capacity: 12);
+        for (var weekIndex = 0; weekIndex < 12; weekIndex++)
+        {
+            var weekStartUtc = firstWeekStartUtc.AddDays(weekIndex * 7);
+            trend.Add(new AdminDashboardWeeklyTrendDto
+            {
+                WeekStartUtc = weekStartUtc,
+                WeekEndUtc = weekStartUtc.AddDays(7),
+                NewUsers = userCountsByWeek.TryGetValue(weekIndex, out var userCount) ? userCount : 0,
+                NewCompetitions = competitionCountsByWeek.TryGetValue(weekIndex, out var competitionCount) ? competitionCount : 0
+            });
+        }
+
+        return trend;
+    }
+
+    private static Dictionary<int, int> BuildCountLookupByWeek(
+        DateTime firstWeekStartUtc,
+        IReadOnlyCollection<DateTime> timestamps)
+    {
+        return timestamps
+            .Select(x => (int)((x - firstWeekStartUtc).TotalDays / 7))
+            .Where(x => x >= 0 && x < 12)
+            .GroupBy(x => x)
+            .ToDictionary(group => group.Key, group => group.Count());
     }
 }

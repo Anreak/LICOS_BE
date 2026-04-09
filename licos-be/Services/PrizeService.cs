@@ -34,6 +34,7 @@ public class PrizeService : IPrizeService
             PrizeDescription = p.PrizeDescription,
             MonetaryValue = p.MonetaryValue,
             CertificateTemplateId = p.CertificateTemplateId,
+            CertificateTemplateImageUrl = p.CertificateTemplate?.BackgroundMedia?.Url,
             RankFrom = p.RankFrom,
             RankTo = p.RankTo,
             Rewards = p.Rewards.Select(r => new PrizeRewardDto
@@ -58,39 +59,39 @@ public class PrizeService : IPrizeService
 
         if (dto.Rewards != null && dto.Rewards.Count > 5)
         {
-            return new BaseResponse<PrizeDto> { Success = false, Message = "A prize cannot have more than 5 physical items." };
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Một giải thưởng không được có quá 5 vật phẩm." };
         }
 
         if (dto.RankFrom != null)
         {
             if (dto.RankTo != null && dto.RankTo < dto.RankFrom)
             {
-                return new BaseResponse<PrizeDto> { Success = false, Message = "Rank To must be greater than or equal to Rank From." };
+                return new BaseResponse<PrizeDto> { Success = false, Message = "Hạng kết thúc phải lớn hơn hoặc bằng hạng bắt đầu." };
             }
 
             var existingPrizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(dto.CompetitionId);
             var winnerPrizeCount = existingPrizes.Count(p => p.RankFrom != null);
             if (winnerPrizeCount >= 10)
             {
-                return new BaseResponse<PrizeDto> { Success = false, Message = "A competition cannot have more than 10 winner prizes." };
+                return new BaseResponse<PrizeDto> { Success = false, Message = "Một cuộc thi không được có quá 10 giải thưởng cho người chiến thắng." };
             }
         }
 
         // Length validations
         if (dto.PrizeName.Length > 200)
-            return new BaseResponse<PrizeDto> { Success = false, Message = "Prize name cannot exceed 200 characters." };
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Tên giải thưởng không được vượt quá 200 ký tự." };
         
         if (dto.PrizeDescription?.Length > 1000)
-            return new BaseResponse<PrizeDto> { Success = false, Message = "Prize description cannot exceed 1000 characters." };
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Mô tả giải thưởng không được vượt quá 1000 ký tự." };
 
         if (dto.Rewards != null)
         {
             foreach (var r in dto.Rewards)
             {
                 if (r.RewardName?.Length > 200)
-                    return new BaseResponse<PrizeDto> { Success = false, Message = "Reward name cannot exceed 200 characters." };
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Tên phần thưởng không được vượt quá 200 ký tự." };
                 if (r.Description?.Length > 1000)
-                    return new BaseResponse<PrizeDto> { Success = false, Message = "Reward description cannot exceed 1000 characters." };
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Mô tả phần thưởng không được vượt quá 1000 ký tự." };
             }
         }
 
@@ -110,7 +111,7 @@ public class PrizeService : IPrizeService
                 Rewards = dto.Rewards.Select((r, index) => new PrizeReward
                 {
                     PrizeRewardId = Guid.NewGuid(),
-                    RewardName = string.IsNullOrWhiteSpace(r.RewardName) ? $"Reward {index + 1}" : r.RewardName,
+                    RewardName = string.IsNullOrWhiteSpace(r.RewardName) ? $"Phần thưởng {index + 1}" : r.RewardName,
                     Description = r.Description,
                     Quantity = 1,
                     ImageId = r.ImageId
@@ -133,7 +134,7 @@ public class PrizeService : IPrizeService
     {
         var prize = await _prizeRepo.GetPrizeByIdAsync(prizeId);
         if (prize == null)
-            return new BaseResponse<PrizeDto> { Success = false, Message = "Kh?ng t?m th?y ph?n th??ng." };
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Không tìm thấy giải thưởng." };
 
         // Validation: BR-PR-01 & A3
         if (string.IsNullOrWhiteSpace(dto.PrizeName) || 
@@ -184,7 +185,7 @@ public class PrizeService : IPrizeService
             prize.Rewards.Add(new PrizeReward
             {
                 PrizeId = prize.PrizeId,
-                RewardName = string.IsNullOrWhiteSpace(r.RewardName) ? $"Reward {i + 1}" : r.RewardName,
+                RewardName = string.IsNullOrWhiteSpace(r.RewardName) ? $"Phần thưởng {i + 1}" : r.RewardName,
                 Description = r.Description,
                 Quantity = 1,
                 ImageId = r.ImageId
@@ -208,7 +209,7 @@ public class PrizeService : IPrizeService
     {
         var prize = await _prizeRepo.GetPrizeByIdAsync(prizeId);
         if (prize == null)
-            return new BaseResponse<bool> { Success = false, Message = "Kh?ng t?m th?y ph?n th??ng." };
+            return new BaseResponse<bool> { Success = false, Message = "Không tìm thấy giải thưởng." };
 
         try
         {
@@ -237,10 +238,8 @@ public class PrizeService : IPrizeService
         }
 
         // 2. Get Scores & Prizes
-        var scores = (await _officialScoreRepo.GetByCompetitionIdAsync(competitionId))
-                        .Where(s => s.RankNumber != null)
-                        .OrderBy(s => s.RankNumber)
-                        .ToList();
+        // Include everyone who has an official score (already submitted and graded)
+        var scores = (await _officialScoreRepo.GetByCompetitionIdAsync(competitionId)).ToList();
 
         var prizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(competitionId);
         
@@ -248,30 +247,42 @@ public class PrizeService : IPrizeService
 
         foreach (var prize in prizes)
         {
-            if (prize.RankFrom == null) continue;
+            List<OfficialScore> recipients;
 
-            int rankFrom = prize.RankFrom.Value;
-            int rankTo = prize.RankTo ?? rankFrom;
+            if (prize.RankFrom != null)
+            {
+                int rankFrom = prize.RankFrom.Value;
+                int rankTo = prize.RankTo ?? rankFrom;
 
-            var winners = scores.Where(s => s.RankNumber >= rankFrom && s.RankNumber <= rankTo).ToList();
+                recipients = scores
+                    .Where(s => s.RankNumber != null && s.RankNumber >= rankFrom && s.RankNumber <= rankTo)
+                    .ToList();
+            }
+            else
+            {
+                // Participant Reward: Everyone who has an official score
+                recipients = scores;
+            }
 
-            foreach (var winner in winners)
+            foreach (var recipient in recipients)
             {
                 var award = new PrizeAward
                 {
                     PrizeAwardId = Guid.NewGuid(),
                     PrizeId = prize.PrizeId,
                     CompetitionId = competitionId,
-                    SubmissionId = winner.SubmissionId,
+                    SubmissionId = recipient.SubmissionId,
                     AwardedAt = DateTime.UtcNow,
-                    AwardNote = $"Automated award for Rank {winner.RankNumber}"
+                    AwardNote = prize.RankFrom != null 
+                        ? $"Tự động trao giải cho Hạng {recipient.RankNumber}" 
+                        : $"Tự động trao giải khuyến khích: {prize.PrizeName}"
                 };
 
                 // Link to Team (preferred) or User
-                var sub = winner.Submission;
+                var sub = recipient.Submission;
                 if (sub == null)
                 {
-                    _logger.LogWarning("Score {OfficialScoreId} has missing Submission data. Skipping prize award.", winner.OfficialScoreId);
+                    _logger.LogWarning("Score {OfficialScoreId} has missing Submission data. Skipping prize award.", recipient.OfficialScoreId);
                     continue;
                 }
 

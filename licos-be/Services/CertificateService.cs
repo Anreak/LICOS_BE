@@ -12,6 +12,7 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using licos_be.Interfaces.Services;
 using licos_be.DTOs;
+using Microsoft.Extensions.Configuration;
 
 namespace licos_be.Services;
 
@@ -21,17 +22,20 @@ public class CertificateService : ICertificateService
     private readonly IMediaService _mediaService;
     private readonly IPrizeRepository _prizeRepo; // Assuming this exists or needed for batch
     private readonly ITeamRepository _teamRepo;
+    private readonly IConfiguration _config;
 
     public CertificateService(
         ICertificateRepository repo, 
         IMediaService mediaService,
         IPrizeRepository prizeRepo,
-        ITeamRepository teamRepo)
+        ITeamRepository teamRepo,
+        IConfiguration config)
     {
         _repo = repo;
         _mediaService = mediaService;
         _prizeRepo = prizeRepo;
         _teamRepo = teamRepo;
+        _config = config;
     }
 
     public async Task<CertificateTemplate?> GetTemplateAsync(Guid templateId)
@@ -42,11 +46,14 @@ public class CertificateService : ICertificateService
     public async Task<Guid> CreateTemplateAsync(CertificateTemplate template, IEnumerable<CertTemplateField> fields, IFormFile? backgroundFile)
     {
         var fieldList = fields.ToList();
-        if (backgroundFile != null)
+        
+        if (backgroundFile == null || backgroundFile.Length == 0)
         {
-            var uploadResult = await _mediaService.UploadMediaAsync(backgroundFile);
-            template.BackgroundMediaId = uploadResult.MediaId;
+            throw new ArgumentException("A background image is required to create a certificate template.");
         }
+
+        var uploadResult = await _mediaService.UploadMediaAsync(backgroundFile);
+        template.BackgroundMediaId = uploadResult.MediaId;
 
         if (template.TemplateName.Length > 200)
         {
@@ -307,10 +314,15 @@ public class CertificateService : ICertificateService
         return new
         {
             issued.IssuedToName,
+            RecipientEmail = issued.User?.Email,
             issued.IssuedAt,
             CompetitionTitle = issued.Competition.Title,
             TemplateName = issued.CertificateTemplate.TemplateName,
-            issued.FileUrl
+            issued.FileUrl,
+            issued.RecipientTypeCode,
+            TeamMembers = (issued.RecipientTypeCode == "TEAM" && issued.Team != null)
+                ? issued.Team.TeamMembers.Select(tm => new { tm.User.FullName, tm.User.Email }).ToList()
+                : null
         };
     }
 
@@ -434,6 +446,30 @@ public class CertificateService : ICertificateService
         return dto;
     }
 
+    public async Task<bool> IsUserAuthorizedToDownloadAsync(string certificateCode, Guid userId, string userRole)
+    {
+        // 1. Organizer and Admin always have access
+        if (userRole == "ORGANIZER" || userRole == "ADMIN")
+            return true;
+
+        var issued = await _repo.GetIssuedCertificateByUuidAsync(certificateCode);
+        if (issued == null) return false;
+
+        // 2. Individual owner check
+        if (!issued.TeamId.HasValue && issued.UserId == userId)
+            return true;
+
+        // 3. Team member check
+        if (issued.TeamId.HasValue)
+        {
+            var members = await _teamRepo.GetTeamMembersByTeamIdAsync(issued.TeamId.Value);
+            if (members.Any(m => m.UserId == userId))
+                return true;
+        }
+
+        return false;
+    }
+
     private void RenderFields(SixLabors.ImageSharp.Image image, IEnumerable<CertTemplateField> fields, Dictionary<string, string> data, string? verifyUrl = null)
     {
         float paddingPx = 4f * (image.Width / 1000f);
@@ -453,7 +489,9 @@ public class CertificateService : ICertificateService
 
             if (field.FieldName == CertificateFields.QRCode)
             {
-                RenderQRCode(image, field, paddingPx, verifyUrl ?? "https://licos.example.com/verify/MOCK");
+                var frontendUrl = _config["Frontend:BaseUrl"] ?? "https://localhost:7223";
+                var fullUrl = $"{frontendUrl.TrimEnd('/')}/Public/Certificates/Verify?code={Uri.EscapeDataString(verifyUrl ?? "MOCK")}";
+                RenderQRCode(image, field, paddingPx, fullUrl);
                 continue;
             }
 

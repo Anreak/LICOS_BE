@@ -324,6 +324,23 @@ namespace licos_be.Services
         // =====================================================
         // 5. UC-53: View My Competition Score Detail
         // =====================================================
+        //public async Task<List<MyCompetitionDto>> GetMyCompetitions(Guid userId)
+        //{
+        //    var competitions = await _scoreRepository.GetMyCompetitions(userId);
+
+        //    return competitions.Select(c => new MyCompetitionDto
+        //    {
+        //        CompetitionId = c.CompetitionId,
+        //        CompetitionCode = c.CompetitionCode,
+        //        Title = c.Title,
+        //        StatusCode = c.StatusCode,
+        //        ParticipationModeCode = c.ParticipationModeCode,
+        //        OpenAt = c.RegistrationOpenAt,
+        //        CloseAt = c.ClosedAt,
+        //        FinalScore = c.FinalScore,
+        //        RankNumber = c.RankNumber
+        //    }).ToList();
+        //}
         public async Task<List<MyCompetitionDto>> GetMyCompetitions(Guid userId)
         {
             return await _context.Competitions

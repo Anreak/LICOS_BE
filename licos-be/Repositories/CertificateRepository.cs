@@ -86,6 +86,8 @@ public class CertificateRepository : ICertificateRepository
             .Include(c => c.Competition)
             .Include(c => c.User)
             .Include(c => c.Team)
+                .ThenInclude(t => t!.TeamMembers)
+                    .ThenInclude(tm => tm.User)
             .Include(c => c.PrizeAward)
             .ThenInclude(pa => pa!.Prize)
             .FirstOrDefaultAsync(c => c.CertificateCode == certificateCode);
@@ -127,6 +129,12 @@ public class CertificateRepository : ICertificateRepository
         return await _context.PrizeAwards
             .Where(pa => pa.CompetitionId == competitionId)
             .Include(pa => pa.Prize)
+                .ThenInclude(p => p.CertificateTemplate)
+                    .ThenInclude(t => t!.BackgroundMedia)
+            .Include(pa => pa.Prize)
+                .ThenInclude(p => p.CertificateTemplate)
+                    .ThenInclude(t => t!.CertTemplateFields)
+            .Include(pa => pa.Competition)
             .Include(pa => pa.User)
             .Include(pa => pa.Team)
             .ToListAsync();

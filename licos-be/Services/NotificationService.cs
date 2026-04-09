@@ -308,7 +308,7 @@ public class NotificationService : INotificationService
                         ["CompetitionName"] = competition.Title,
                         ["StartTime"] = competition.RegistrationOpenAt.ToString("yyyy-MM-dd HH:mm UTC"),
                         ["title"] = "Nhắc nhở cuộc thi",
-                        ["message"] = $"Cuộc thi <b>{competition.Title}</b> sẽ mở đăng ký vào {competition.RegistrationOpenAt:yyyy-MM-dd HH:mm} UTC.",
+                        ["message"] = $"Cuộc thi {competition.Title} sẽ mở đăng ký vào {competition.RegistrationOpenAt:yyyy-MM-dd HH:mm} UTC.",
                         ["CompetitionId"] = competition.CompetitionId.ToString()
                     }
                 );
@@ -336,7 +336,7 @@ public class NotificationService : INotificationService
                 ["UserName"] = user.FullName,
                 ["Email"] = user.Email,
                 ["title"] = "Yêu cầu truy cập mới",
-                ["message"] = $"Người dùng <b>{user.FullName}</b> đã gửi yêu cầu truy cập hệ thống."
+                ["message"] = $"Người dùng {user.FullName} đã gửi yêu cầu truy cập hệ thống."
             }
         )).ToList();
 
@@ -421,7 +421,7 @@ public class NotificationService : INotificationService
             ["CompetitionName"] = competitionName,
             ["Deadline"] = deadline.ToString("yyyy-MM-dd HH:mm UTC"),
             ["title"] = "Nhắc nhở hạn nộp bài",
-            ["message"] = $"Xin chào {userName}, hạn nộp bài cho cuộc thi <b>{competitionName}</b> là {deadline:yyyy-MM-dd HH:mm} UTC."
+            ["message"] = $"Xin chào {userName}, hạn nộp bài cho cuộc thi {competitionName} là {deadline:yyyy-MM-dd HH:mm} UTC."
         };
 
         try
@@ -443,7 +443,7 @@ public class NotificationService : INotificationService
             ["TeamName"] = teamName,
             ["CompetitionName"] = competitionName,
             ["title"] = "Lời mời tham gia đội",
-            ["message"] = $"\"Bạn đã được mời tham gia đội <b>{{teamName}}</b> cho cuộc thi <b>{{competitionName}}</b>."
+            ["message"] = $"Bạn đã được mời tham gia đội {teamName} cho cuộc thi {competitionName}."
         };
 
         await NotifyAsync(

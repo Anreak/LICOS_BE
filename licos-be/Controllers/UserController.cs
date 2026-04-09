@@ -110,85 +110,85 @@ public class UserController : ControllerBase
     }
 
 
-    // ───────── All Members (public list) ─────────
+        // ───────── All Members (public list) ─────────
 
-    /// <summary>
-    /// GET /api/user/all-members?search=...&fromDate=...&toDate=...&page=1&pageSize=18
-    /// Returns paginated users with online status based on active sessions.
-    /// </summary>
-    [HttpGet("all-members")]
-    [Authorize]
-    public async Task<IActionResult> AllMembers(
-        [FromQuery] string? search,
-        [FromQuery] DateTime? fromDate,
-        [FromQuery] DateTime? toDate,
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 18)
-    {
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 18;
-        if (pageSize > 100) pageSize = 100;
-
-        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        _ = Guid.TryParse(userIdClaim, out var currentUserId);
-
-        var query = _db.Users
-            .Where(u => u.Status == "ACTIVE" && u.UserId != currentUserId)
-            .AsQueryable();
-
-        // Search by name or email
-        if (!string.IsNullOrWhiteSpace(search))
+        /// <summary>
+        /// GET /api/user/all-members?search=...&fromDate=...&toDate=...&page=1&pageSize=18
+        /// Returns paginated users with online status based on active sessions.
+        /// </summary>
+        [HttpGet("all-members")]
+        [Authorize]
+        public async Task<IActionResult> AllMembers(
+            [FromQuery] string? search,
+            [FromQuery] DateTime? fromDate,
+            [FromQuery] DateTime? toDate,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 18)
         {
-            var term = search.Trim().ToLower();
-            query = query.Where(u =>
-                (u.FullName != null && u.FullName.ToLower().Contains(term)) ||
-                u.Email.ToLower().Contains(term));
-        }
+            if (page < 1) page = 1;
+            if (pageSize < 1) pageSize = 18;
+            if (pageSize > 100) pageSize = 100;
 
-        // Filter by CreatedAt date range
-        if (fromDate.HasValue)
-        {
-            query = query.Where(u => u.CreatedAt >= fromDate.Value);
-        }
-        if (toDate.HasValue)
-        {
-            // Include the entire "toDate" day
-            var toDateEnd = toDate.Value.Date.AddDays(1);
-            query = query.Where(u => u.CreatedAt < toDateEnd);
-        }
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            _ = Guid.TryParse(userIdClaim, out var currentUserId);
 
-        var totalCount = await query.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+            var query = _db.Users
+                .Where(u => u.Status == "ACTIVE" && u.UserId != currentUserId)
+                .AsQueryable();
 
-        var now = DateTime.UtcNow;
-        var onlineThreshold = now.AddMinutes(-15);
-
-        var users = await query
-            .OrderByDescending(u => u.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(u => new
+            // Search by name or email
+            if (!string.IsNullOrWhiteSpace(search))
             {
-                u.UserId,
-                u.FullName,
-                u.Email,
-                u.AvatarUrl,
-                u.CreatedAt,
-                // A user is "online" if they have at least one session that is
-                // not revoked, not expired, AND was active within the last 15 minutes
-                IsOnline = u.Sessions.Any(s =>
-                    s.RevokedAt == null && s.ExpiresAt > now
-                    && s.LastSeenAt >= onlineThreshold)
-            })
-            .ToListAsync();
+                var term = search.Trim().ToLower();
+                query = query.Where(u =>
+                    (u.FullName != null && u.FullName.ToLower().Contains(term)) ||
+                    u.Email.ToLower().Contains(term));
+            }
 
-        return Ok(new
-        {
-            items = users,
-            totalCount,
-            totalPages,
-            currentPage = page,
-            pageSize
-        });
-    }
+            // Filter by CreatedAt date range
+            if (fromDate.HasValue)
+            {
+                query = query.Where(u => u.CreatedAt >= fromDate.Value);
+            }
+            if (toDate.HasValue)
+            {
+                // Include the entire "toDate" day
+                var toDateEnd = toDate.Value.Date.AddDays(1);
+                query = query.Where(u => u.CreatedAt < toDateEnd);
+            }
+
+            var totalCount = await query.CountAsync();
+            var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+            var now = DateTime.UtcNow;
+            var onlineThreshold = now.AddMinutes(-15);
+
+            var users = await query
+                .OrderByDescending(u => u.CreatedAt)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(u => new
+                {
+                    u.UserId,
+                    u.FullName,
+                    u.Email,
+                    u.AvatarUrl,
+                    u.CreatedAt,
+                    // A user is "online" if they have at least one session that is
+                    // not revoked, not expired, AND was active within the last 15 minutes
+                    IsOnline = u.Sessions.Any(s =>
+                        s.RevokedAt == null && s.ExpiresAt > now
+                        && s.LastSeenAt >= onlineThreshold)
+                })
+                .ToListAsync();
+
+            return Ok(new
+            {
+                items = users,
+                totalCount,
+                totalPages,
+                currentPage = page,
+                pageSize
+            });
+        }
 }

@@ -19,6 +19,7 @@ public class PrizeDto
     public string? PrizeDescription { get; set; }
     public decimal? MonetaryValue { get; set; }
     public Guid? CertificateTemplateId { get; set; }
+    public string? CertificateTemplateImageUrl { get; set; }
     public int? RankFrom { get; set; }
     public int? RankTo { get; set; }
     public List<PrizeRewardDto> Rewards { get; set; } = new List<PrizeRewardDto>();

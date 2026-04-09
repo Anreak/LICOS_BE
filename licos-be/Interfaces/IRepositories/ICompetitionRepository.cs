@@ -14,6 +14,16 @@ public interface ICompetitionRepository
         Guid currentUserId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<CompetitionResponse>> GetMentorReviewQueueAsync(
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<CompetitionResponse>> GetMentorMonitorQueueAsync(
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<CompetitionParticipantSummaryResponse>> GetParticipantSummariesAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
     Task<CompetitionResponse?> GetByIdAsync(
         Guid competitionId,
         CancellationToken cancellationToken);
@@ -41,6 +51,41 @@ public interface ICompetitionRepository
     Task<CompetitionParticipant?> GetParticipantAsync(
         Guid competitionId,
         Guid userId,
+        CancellationToken cancellationToken);
+
+    Task<CompetitionParticipant?> GetParticipantByIdAsync(
+        Guid competitionId,
+        Guid participantId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<TeamMember>> GetActiveTeamMembersByUserAsync(
+        Guid competitionId,
+        Guid userId,
+        CancellationToken cancellationToken);
+
+    Task<TeamMember?> GetTeamMemberAsync(
+        Guid teamId,
+        Guid userId,
+        CancellationToken cancellationToken);
+
+    Task<int> CountActiveTeamMembersAsync(
+        Guid teamId,
+        CancellationToken cancellationToken);
+
+    Task<int> CountParticipatingTeamsViolatingTeamSizeAsync(
+        Guid competitionId,
+        byte? minTeamMembers,
+        byte? maxTeamMembers,
+        CancellationToken cancellationToken);
+
+    Task<Submission?> GetParticipantSubmissionAsync(
+        Guid competitionId,
+        Guid participantId,
+        CancellationToken cancellationToken);
+
+    Task<Submission?> GetTeamSubmissionAsync(
+        Guid competitionId,
+        Guid teamId,
         CancellationToken cancellationToken);
 
     Task<(Guid TeamId, string TeamName, byte TeamStatus)?> GetUserTeamInfoAsync(
@@ -73,6 +118,28 @@ public interface ICompetitionRepository
         Guid competitionId,
         CancellationToken cancellationToken);
 
+    Task<decimal> GetCommittedPrizeMonetaryTotalAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<Guid>> GetActiveOrganizerUserIdsAsync(
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<OrganizerJudgeCandidateResponse>> GetOrganizerJudgeCandidatesAsync(
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<Guid>> GetActiveParticipantUserIdsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<CompetitionOrganizerJudge>> GetOrganizerJudgeAssignmentsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<Media?> GetMediaByIdAsync(
+        Guid mediaId,
+        CancellationToken cancellationToken);
+
     void AddCompetition(Competition competition);
 
     void RemoveCompetition(Competition competition);
@@ -82,6 +149,10 @@ public interface ICompetitionRepository
     void RemoveScoringCriteria(IEnumerable<ScoringCriterion> criteria);
 
     void AddAuditLog(AuditLog auditLog);
+
+    void AddOrganizerJudgeAssignments(IEnumerable<CompetitionOrganizerJudge> assignments);
+
+    void RemoveOrganizerJudgeAssignments(IEnumerable<CompetitionOrganizerJudge> assignments);
 
     Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 

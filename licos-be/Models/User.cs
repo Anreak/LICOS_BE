@@ -1,3 +1,4 @@
+using DocumentFormat.OpenXml.Bibliography;
 using System;
 using System.Collections.Generic;
 
@@ -19,11 +20,15 @@ public partial class User
 
     public string? Contact { get; set; }
 
+    public bool IsContactPublic { get; set; }
+
     public string? GoogleSub { get; set; }
 
-    public DateTime CreatedAt { get; set; }
+    public string? TimeZoneId { get; set; }
 
-    public bool IsContactPublic { get; set; }
+    public DateTime? TimeZoneUpdatedAt { get; set; }
+
+    public DateTime CreatedAt { get; set; }
 
     [System.ComponentModel.DataAnnotations.Timestamp]
     public byte[] RowVersion { get; set; } = null!;
@@ -45,6 +50,14 @@ public partial class User
     public virtual ICollection<CompetitionComment> CompetitionComments { get; set; } = new List<CompetitionComment>();
 
     public virtual ICollection<Competition> CompetitionCreatedByUsers { get; set; } = new List<Competition>();
+
+    public virtual ICollection<Competition> CompetitionMentorReviewRequestedByUsers { get; set; } = new List<Competition>();
+
+    public virtual ICollection<Competition> CompetitionMentorReviewedByUsers { get; set; } = new List<Competition>();
+
+    public virtual ICollection<CompetitionOrganizerJudge> CompetitionOrganizerJudgeAssignedByUsers { get; set; } = new List<CompetitionOrganizerJudge>();
+
+    public virtual ICollection<CompetitionOrganizerJudge> CompetitionOrganizerJudgeOrganizerUsers { get; set; } = new List<CompetitionOrganizerJudge>();
 
     public virtual ICollection<CompetitionParticipant> CompetitionParticipants { get; set; } = new List<CompetitionParticipant>();
 
@@ -96,11 +109,11 @@ public partial class User
 
     public virtual ICollection<TeamMember> TeamMembers { get; set; } = new List<TeamMember>();
 
-    public virtual ICollection<UserSystemRole> UserSystemRoleGrantedByUsers { get; set; } = new List<UserSystemRole>();
-
-    public virtual ICollection<UserSystemRole> UserSystemRoleUsers { get; set; } = new List<UserSystemRole>();
+    public virtual ICollection<UserAccessAudit> UserAccessAuditActionByUsers { get; set; } = new List<UserAccessAudit>();
 
     public virtual ICollection<UserAccessAudit> UserAccessAuditUsers { get; set; } = new List<UserAccessAudit>();
 
-    public virtual ICollection<UserAccessAudit> UserAccessAuditActionByUsers { get; set; } = new List<UserAccessAudit>();
+    public virtual ICollection<UserSystemRole> UserSystemRoleGrantedByUsers { get; set; } = new List<UserSystemRole>();
+
+    public virtual ICollection<UserSystemRole> UserSystemRoleUsers { get; set; } = new List<UserSystemRole>();
 }

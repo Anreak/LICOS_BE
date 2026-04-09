@@ -68,8 +68,7 @@ public class ParticipantController : ControllerBase
         }
     }
 
-    // Role requirement for organizer can be added using policies or claims, for now we will assume the request has authorization
-    [Authorize] // Ideally [Authorize(Roles = "ORGANIZER")] or checking permission within the service/controller
+    [Authorize(Roles = "ORGANIZER")]
     [HttpPost("{competitionId}/kick/{userId}")]
     public async Task<IActionResult> KickParticipant(Guid competitionId, Guid userId)
     {
