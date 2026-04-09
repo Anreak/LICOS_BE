@@ -12,6 +12,5 @@
 
         public decimal? FinalScore { get; set; }
         public int? RankNumber { get; set; }
-
     }
 }

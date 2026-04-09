@@ -22,5 +22,16 @@ namespace licos_be.Interfaces.IServices
         // UC-54
         Task AutoJoinCompetitionChatAsync(Guid competitionId, Guid userId);
         Task AutoJoinTeamAsync(Guid competitionId, List<Guid> teamMemberIds);
+
+        // =========================
+        // READ / UNREAD
+        // =========================
+        Task<ConversationReadDto> MarkAsReadAsync(Guid conversationId, Guid userId);
+
+        // =========================
+        // EDIT / DELETE
+        // =========================
+        Task<MessageResponseDto> EditMessageAsync(Guid messageId, Guid userId, string content);
+        Task DeleteMessageAsync(Guid messageId, Guid userId);
     }
 }
