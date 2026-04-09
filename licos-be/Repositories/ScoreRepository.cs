@@ -1,6 +1,7 @@
-using licos_be.DTOs.Score;
+﻿using licos_be.DTOs.Score;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Models;
+using licos_be.DTOs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using System;
@@ -138,6 +139,7 @@ namespace licos_be.Repositories
                     .Any(cp => cp.UserId == userId))
                 .ToListAsync();
         }
+
 
         public async Task<MyCompetitionScoreDto?> GetMyCompetitionScore(Guid competitionId, Guid userId)
         {

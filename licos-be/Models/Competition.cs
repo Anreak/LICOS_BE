@@ -17,6 +17,8 @@ public partial class Competition
 
     public string? RulesText { get; set; }
 
+    public string SubmissionDriveUrl { get; set; } = null!;
+
     public Guid? BannerId { get; set; }
 
     public string StatusCode { get; set; } = null!;
@@ -63,16 +65,6 @@ public partial class Competition
 
     public Guid? ApprovedByUserId { get; set; }
 
-    public Guid CreatedByUserId { get; set; }
-
-    public Guid? UpdatedByUserId { get; set; }
-
-    public DateTime? PausedAt { get; set; }
-
-    public Guid? PausedByUserId { get; set; }
-
-    public string? PauseReason { get; set; }
-
     public string MentorReviewStatusCode { get; set; } = null!;
 
     public DateTime? MentorReviewRequestedAt { get; set; }
@@ -84,6 +76,16 @@ public partial class Competition
     public Guid? MentorReviewedByUserId { get; set; }
 
     public string? MentorReviewNote { get; set; }
+
+    public Guid CreatedByUserId { get; set; }
+
+    public Guid? UpdatedByUserId { get; set; }
+
+    public DateTime? PausedAt { get; set; }
+
+    public Guid? PausedByUserId { get; set; }
+
+    public string? PauseReason { get; set; }
 
     public DateTime CreatedAt { get; set; }
 
@@ -98,6 +100,8 @@ public partial class Competition
     public virtual Media? Banner { get; set; }
 
     public virtual ICollection<CompetitionComment> CompetitionComments { get; set; } = new List<CompetitionComment>();
+
+    public virtual ICollection<CompetitionOrganizerJudge> CompetitionOrganizerJudges { get; set; } = new List<CompetitionOrganizerJudge>();
 
     public virtual ICollection<CompetitionParticipant> CompetitionParticipants { get; set; } = new List<CompetitionParticipant>();
 

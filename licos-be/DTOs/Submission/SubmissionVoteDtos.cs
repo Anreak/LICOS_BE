@@ -34,11 +34,17 @@ public sealed class CompetitionVotingSubmissionDto
 
     public string Title { get; init; } = string.Empty;
 
+    public string? Summary { get; init; }
+
     public string? DemoUrl { get; init; }
+
+    public string? DemoThumbnailUrl { get; init; }
 
     public string OwnerTypeCode { get; init; } = string.Empty;
 
     public string? OwnerDisplayName { get; init; }
+
+    public string? OwnerAvatarUrl { get; init; }
 
     public DateTime? LatestSubmittedAt { get; init; }
 

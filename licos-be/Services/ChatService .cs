@@ -5,22 +5,31 @@ using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
 using licos_be.Models;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using System.Collections.Concurrent;
 
 namespace licos_be.Services
 {
     public class ChatService : IChatService
     {
+        private static readonly ConcurrentDictionary<Guid, List<DateTime>> _messageLogs = new();
+
+        private const int RATE_LIMIT = 5;
+        private static readonly TimeSpan RATE_WINDOW = TimeSpan.FromSeconds(10);
+
         private readonly IChatRepository _chatRepository;
         private readonly ICompetitionRepository _competitionRepository;
         private readonly IHubContext<ChatHub> _hub;
         private readonly INotificationService _notificationService;
+        private readonly LicosDbContext _context;
 
-        public ChatService(IChatRepository chatRepository, ICompetitionRepository competitionRepository,IHubContext<ChatHub> hub, INotificationService notificationService)
+        public ChatService(IChatRepository chatRepository, ICompetitionRepository competitionRepository,IHubContext<ChatHub> hub, INotificationService notificationService, LicosDbContext context)
         {
             _chatRepository = chatRepository;
             _competitionRepository = competitionRepository;
             _hub = hub;
             _notificationService = notificationService;
+            _context = context;
         }
 
         // =====================================================
@@ -29,22 +38,7 @@ namespace licos_be.Services
         // List conversations
         public async Task<List<ConversationDto>> GetConversationsAsync(Guid userId)
         {
-            var conversations = await _chatRepository.GetUserConversationsAsync(userId);
-
-            return conversations.Select(c => new ConversationDto
-            {
-                ConversationId = c.ConversationId,
-                Title = c.Title,
-                LastMessage = c.Messages
-                    .OrderByDescending(m => m.SentAt)
-                    .Select(m => m.Body)
-                    .FirstOrDefault(),
-
-                LastMessageTime = c.Messages
-                    .OrderByDescending(m => m.SentAt)
-                    .Select(m => m.SentAt)
-                    .FirstOrDefault()
-            }).ToList();
+            return await _chatRepository.GetUserConversationsAsync(userId);
         }
 
         // Get messages
@@ -53,15 +47,20 @@ namespace licos_be.Services
             var conversation = await _chatRepository.GetByIdAsync(conversationId);
 
             if (conversation == null)
-                throw new Exception("Conversation not found");
+                throw new Exception("Không tìm thấy cuộc trò chuyện");
+
+            if (conversation.IsClosed)
+                throw new Exception("Cuộc trò chuyện đã bị đóng");
 
             var isParticipant = conversation.ConversationParticipants
-                .Any(p => p.UserId == userId);
+                .Any(p => p.UserId == userId && p.IsActive);
 
             if (!isParticipant)
                 throw new Exception("No permission");
 
-            var query = conversation.Messages.AsQueryable();
+            var query = _context.Messages
+                .AsNoTracking()
+                .Where(m => m.ConversationId == conversationId);
 
             // load tin cũ hơn
             if (before.HasValue)
@@ -69,7 +68,7 @@ namespace licos_be.Services
                 query = query.Where(m => m.SentAt < before.Value);
             }
 
-            return query
+            return await query
                 .OrderByDescending(m => m.SentAt)
                 .Take(pageSize)
                 .OrderBy(m => m.SentAt)
@@ -77,12 +76,14 @@ namespace licos_be.Services
                 {
                     MessageId = m.MessageId,
                     SenderUserId = m.SenderUserId,
-                    SenderName = m.SenderUser != null ? m.SenderUser.FullName : "Unknown",
-                    SenderAvatar = m.SenderUser != null ? m.SenderUser.AvatarUrl : null,
-                    Body = m.Body,
-                    CreatedAt = m.SentAt
+                    SenderName = m.SenderUser.FullName,
+                    SenderAvatar = m.SenderUser.AvatarUrl,
+                    Body = m.DeletedAt != null ? "Tin nhắn đã bị xoá" : m.Body,
+                    CreatedAt = m.SentAt,
+                    EditedAt = m.EditedAt,
+                    IsDeleted = m.DeletedAt != null
                 })
-                .ToList();
+                .ToListAsync();
         }
 
         // =====================================================
@@ -92,21 +93,27 @@ namespace licos_be.Services
         public async Task<MessageResponseDto> SendMessageAsync(Guid conversationId, Guid senderId, string content)
         {
             if (string.IsNullOrWhiteSpace(content))
-                throw new Exception("Message cannot be empty.");
+                throw new Exception("Tin nhắn không được để trống.");
 
             if (content.Length > 1000)
-                throw new Exception("Message exceeds 1000 characters.");
+                throw new Exception("Tin nhắn vượt quá 1000 ký tự.");
+
+            if (!IsAllowedToSendMessage(senderId))
+                throw new Exception("Bạn đang gửi tin nhắn quá nhanh. Vui lòng thử lại sau.");
 
             var conversation = await _chatRepository.GetByIdAsync(conversationId);
 
             if (conversation == null)
-                throw new Exception("Conversation not found");
+                throw new Exception("Không tìm thấy cuộc trò chuyện");
+
+            if (conversation.IsClosed)
+                throw new Exception("Cuộc trò chuyện đã bị đóng");
 
             var isParticipant = conversation.ConversationParticipants
-                .Any(p => p.UserId == senderId);
+                .Any(p => p.UserId == senderId && p.IsActive);
 
             if (!isParticipant)
-                throw new Exception("You are not allowed in this conversation");
+                throw new Exception("Bạn không được phép tham gia cuộc trò chuyện này.");
 
             var message = new Message
             {
@@ -133,7 +140,9 @@ namespace licos_be.Services
                 SenderName = sender?.FullName ?? "Unknown",
                 SenderAvatar = sender?.AvatarUrl,
                 Body = message.Body,
-                CreatedAt = message.SentAt.ToUniversalTime()
+                CreatedAt = message.SentAt,
+                EditedAt = null,
+                IsDeleted = false
             };
 
             // Realtime theo conversation
@@ -154,7 +163,7 @@ namespace licos_be.Services
                     new Dictionary<string, string>
                     {
                         ["title"] = "Tin nhắn mới",
-                        ["message"] = $"{sender?.FullName ?? "Someone"}: {content}",
+                        ["message"] = $"Bạn có tin nhắn mới từ {sender?.FullName ?? "Someone"}",
                         ["ConversationId"] = conversationId.ToString()
                     }
                 )).ToList();
@@ -172,14 +181,14 @@ namespace licos_be.Services
         {
             var competition = await _competitionRepository.GetByIdAsync(competitionId);
             if (competition == null)
-                throw new Exception("Competition not found");
+                throw new Exception("Không tìm thấy cuộc thi");
 
             var organizerId = competition.CreatedByUserId;
 
             // A5 - Unauthorized
             var isMember = await _competitionRepository.IsUserRegisteredAsync(competitionId, memberId);
             if (!isMember)
-                throw new Exception("You are not allowed to chat in this competition.");
+                throw new Exception("Bạn không được phép trò chuyện trong cuộc thi này.");
 
             var existing = await _chatRepository
                 .GetPrivateChatAsync(competitionId, memberId, organizerId);
@@ -225,46 +234,81 @@ namespace licos_be.Services
 
             return conversation.ConversationId;
         }
-
+     
         public async Task AutoJoinCompetitionChatAsync(Guid competitionId, Guid userId)
         {
-            // 1. Lấy group chat
+
+            var competition = await _competitionRepository.GetByIdAsync(competitionId);
+            if (competition == null)
+                throw new Exception("Competition not found");
+
+            var organizerId = competition.CreatedByUserId;
+
             var conversation = await _chatRepository.GetCompetitionGroupChatAsync(competitionId);
 
-            // 2. Nếu chưa có → tạo mới
+            // Nếu chưa có → tạo mới
             if (conversation == null)
             {
-                var competition = await _competitionRepository.GetByIdAsync(competitionId);
-
-                if (competition == null)
-                    throw new Exception("Competition not found");
-
-                var title = $"[{competition.CompetitionCode}] {competition.Title}";
+                var title = $"{competition.CompetitionCode}-{competition.Title}";
 
                 conversation = new Conversation
                 {
                     ConversationId = Guid.NewGuid(),
                     CompetitionId = competitionId,
                     ConversationTypeCode = ConversationTypeCode.GROUP,
-                    Title = title, 
-                    CreatedByUserId = userId,
+                    Title = title,
+                    CreatedByUserId = organizerId, 
                     CreatedAt = DateTime.UtcNow,
                     UpdatedAt = DateTime.UtcNow,
                     IsClosed = false
                 };
 
                 await _chatRepository.AddConversationAsync(conversation);
+
+                // thêm organizer từ đầu
+                await _chatRepository.AddConversationParticipantAsync(new ConversationParticipant
+                {
+                    ConversationParticipantId = Guid.NewGuid(),
+                    ConversationId = conversation.ConversationId,
+                    UserId = organizerId,
+                    ParticipantRoleCode = "ORGANIZER",
+                    IsActive = true,
+                    JoinedAt = DateTime.UtcNow
+                });
+
                 await _chatRepository.SaveChangesAsync();
             }
 
-            // 3. Check đã join chưa
-            var existed = conversation.ConversationParticipants
-                .Any(p => p.UserId == userId);
+            // Đảm bảo organizer luôn tồn tại 
+            var hasOrganizer = await _chatRepository
+                .GetUserConversationsAsync(organizerId);
+
+            var existsOrganizer = await _context.ConversationParticipants
+                .AnyAsync(p => p.ConversationId == conversation.ConversationId && p.UserId == organizerId);
+
+            if (!existsOrganizer)
+            {
+                await _chatRepository.AddConversationParticipantAsync(new ConversationParticipant
+                {
+                    ConversationParticipantId = Guid.NewGuid(),
+                    ConversationId = conversation.ConversationId,
+                    UserId = organizerId,
+                    ParticipantRoleCode = "ORGANIZER",
+                    IsActive = true,
+                    JoinedAt = DateTime.UtcNow
+                });
+
+                await _chatRepository.SaveChangesAsync();
+            }
+
+            // Check user đã join chưa 
+            var existed = await _context.ConversationParticipants
+                .AnyAsync(p => p.ConversationId == conversation.ConversationId && p.UserId == userId);
 
             if (existed) return;
 
-            // 4. Add participant
-            var participant = new ConversationParticipant
+            // Add member
+            await _chatRepository.AddConversationParticipantAsync(new ConversationParticipant
             {
                 ConversationParticipantId = Guid.NewGuid(),
                 ConversationId = conversation.ConversationId,
@@ -272,9 +316,8 @@ namespace licos_be.Services
                 ParticipantRoleCode = "MEMBER",
                 IsActive = true,
                 JoinedAt = DateTime.UtcNow
-            };
+            });
 
-            await _chatRepository.AddConversationParticipantAsync(participant);
             await _chatRepository.SaveChangesAsync();
         }
 
@@ -308,6 +351,150 @@ namespace licos_be.Services
                     userId,
                     conversationId = conversation.ConversationId
                 });
+        }
+
+        // =========================
+        // READ / UNREAD
+        // =========================
+        public async Task<ConversationReadDto> MarkAsReadAsync(Guid conversationId, Guid userId)
+        {
+            // 1. VALIDATE
+            var participant = await _chatRepository.GetParticipantAsync(conversationId, userId);
+
+            if (participant == null || !participant.IsActive)
+                throw new Exception("No permission");
+
+            // optional: check conversation closed
+            var conversation = await _chatRepository.GetByIdAsync(conversationId);
+            if (conversation == null)
+                throw new Exception("Cuộc trò chuyện không tồn tại");
+
+            if (conversation.IsClosed)
+                throw new Exception("Cuộc trò chuyện đã bị đóng");
+
+            // 2. UPDATE LAST READ
+            var now = DateTime.UtcNow;
+
+            await _chatRepository.UpsertLastReadAsync(conversationId, userId, now);
+            await _chatRepository.SaveChangesAsync();
+
+            // 3. UNREAD COUNT (AFTER READ)
+            var unreadCount = await _chatRepository.CountUnreadMessagesAsync(conversationId, now);
+
+            // 4. REALTIME
+            await _hub.Clients.Group(conversationId.ToString())
+                .SendAsync("MessageRead", new
+                {
+                    conversationId,
+                    userId,
+                    lastReadAt = now
+                });
+
+            return new ConversationReadDto
+            {
+                ConversationId = conversationId,
+                LastReadAt = now,
+                UnreadCount = unreadCount
+            };
+        }
+
+        // =========================
+        // EDIT / DELETE
+        // =========================
+        public async Task<MessageResponseDto> EditMessageAsync(Guid messageId, Guid userId, string content)
+        {
+            if (string.IsNullOrWhiteSpace(content))
+                throw new Exception("Nội dung không được trống");
+
+            var message = await _chatRepository.GetMessageByIdAsync(messageId);
+
+            if (message == null)
+                throw new Exception("Tin nhắn không tồn tại");
+
+            // ONLY SENDER
+            if (message.SenderUserId != userId)
+                throw new Exception("Bạn không có quyền sửa tin nhắn này");
+
+            if (message.DeletedAt != null)
+                throw new Exception("Không thể sửa tin nhắn đã xoá");
+
+            message.Body = content;
+            message.EditedAt = DateTime.UtcNow;
+
+            await _chatRepository.SaveChangesAsync();
+
+            var sender = await _chatRepository.GetUserByIdAsync(userId);
+            var dto = BuildMessageDto(message, sender);
+
+            // REALTIME
+            await _hub.Clients.Group(message.ConversationId.ToString())
+                .SendAsync("MessageEdited", dto);
+
+            return dto;
+        }
+
+        public async Task DeleteMessageAsync(Guid messageId, Guid userId)
+        {
+            var message = await _chatRepository.GetMessageByIdAsync(messageId);
+
+            if (message == null)
+                throw new Exception("Tin nhắn không tồn tại");
+
+            // ONLY SENDER
+            if (message.SenderUserId != userId)
+                throw new Exception("Bạn không có quyền xoá");
+
+            if (message.DeletedAt != null)
+                return; 
+
+            message.DeletedAt = DateTime.UtcNow;
+
+            await _chatRepository.SaveChangesAsync();
+
+            // REALTIME EVENT
+            await _hub.Clients.Group(message.ConversationId.ToString())
+                .SendAsync("MessageDeleted", new
+                {
+                    messageId = message.MessageId,
+                    conversationId = message.ConversationId
+                });
+        }
+
+        // =========================
+        // HELPER
+        // =========================
+        private bool IsAllowedToSendMessage(Guid userId)
+        {
+            var now = DateTime.UtcNow;
+
+            var timestamps = _messageLogs.GetOrAdd(userId, _ => new List<DateTime>());
+
+            lock (timestamps) // 🔥 thread-safe
+            {
+                // Xóa message cũ ngoài window
+                timestamps.RemoveAll(t => now - t > RATE_WINDOW);
+
+                if (timestamps.Count >= RATE_LIMIT)
+                    return false;
+
+                timestamps.Add(now);
+            }
+
+            return true;
+        }
+        private MessageResponseDto BuildMessageDto(Message m, User? sender)
+        {
+            return new MessageResponseDto
+            {
+                MessageId = m.MessageId,
+                SenderUserId = m.SenderUserId,
+                SenderName = sender?.FullName ?? "Unknown",
+                SenderAvatar = sender?.AvatarUrl,
+                Body = m.DeletedAt != null ? "Tin nhắn đã bị xoá" : m.Body,
+                CreatedAt = m.SentAt,
+                EditedAt = m.EditedAt,
+                IsDeleted = m.DeletedAt != null
+            };
         }
     }
 }

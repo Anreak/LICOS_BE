@@ -222,7 +222,12 @@ public class AuthService : IAuthService
             throw new UnauthorizedAccessException("User not found.");
         }
 
-        var resolvedTimeZoneId = NormalizeTimeZoneId(timeZoneId) ?? "UTC";
+        var resolvedTimeZoneId = NormalizeTimeZoneId(timeZoneId);
+        if (string.IsNullOrWhiteSpace(resolvedTimeZoneId))
+        {
+            throw new ArgumentException("Invalid timezone id.", nameof(timeZoneId));
+        }
+
         if (!string.Equals(user.TimeZoneId, resolvedTimeZoneId, StringComparison.Ordinal))
         {
             user.TimeZoneId = resolvedTimeZoneId;

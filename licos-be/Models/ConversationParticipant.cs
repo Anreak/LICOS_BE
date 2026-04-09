@@ -19,6 +19,7 @@ public partial class ConversationParticipant
 
     public DateTime? LeftAt { get; set; }
 
+    public DateTime? LastReadAt { get; set; }
     public virtual Conversation Conversation { get; set; } = null!;
 
     public virtual User User { get; set; } = null!;

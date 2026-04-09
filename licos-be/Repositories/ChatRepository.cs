@@ -1,4 +1,5 @@
 ﻿using licos_be.Constants;
+using licos_be.DTOs.Chat;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
@@ -17,16 +18,38 @@ namespace licos_be.Repositories
         // =========================
         // QUERY
         // =========================
-        public async Task<List<Conversation>> GetUserConversationsAsync(Guid userId)
-        {
+        public async Task<List<ConversationDto>> GetUserConversationsAsync(Guid userId)
+        {        
             return await _context.Conversations
-                .Include(c => c.ConversationParticipants)
-                .Include(c => c.Messages
-                        .OrderByDescending(m => m.SentAt)
-                        .Take(1))
-                    .ThenInclude(m => m.SenderUser)               
-                .Where(c => c.ConversationParticipants.Any(p => p.UserId == userId))
+                .AsNoTracking()
+                .Where(c => c.ConversationParticipants
+                    .Any(p => p.UserId == userId && p.IsActive))
                 .OrderByDescending(c => c.LastMessageAt)
+                .Select(c => new ConversationDto
+                {
+                    ConversationId = c.ConversationId,
+                    Title = c.Title,
+
+                    LastMessage = c.Messages
+                        .OrderByDescending(m => m.SentAt)
+                        .Select(m => m.Body)
+                        .FirstOrDefault(),
+
+                    LastMessageTime = c.LastMessageAt,
+
+                    LastSenderName = c.Messages
+                        .OrderByDescending(m => m.SentAt)
+                        .Select(m => m.SenderUser.FullName)
+                        .FirstOrDefault(),
+
+                    UnreadCount = c.Messages.Count(m =>
+                        m.SentAt >
+                        c.ConversationParticipants
+                            .Where(p => p.UserId == userId)
+                            .Select(p => p.LastReadAt)
+                            .FirstOrDefault()
+                    )
+                })
                 .ToListAsync();
         }
 
@@ -62,6 +85,13 @@ namespace licos_be.Repositories
                     c.CompetitionId == competitionId &&
                     c.ConversationTypeCode == ConversationTypeCode.GROUP);
         }
+
+        public async Task<Message?> GetMessageByIdAsync(Guid messageId)
+        {
+            return await _context.Messages
+                .Include(m => m.Conversation)
+                .FirstOrDefaultAsync(m => m.MessageId == messageId);
+        }
         // =========================
         // COMMAND
         // =========================
@@ -79,6 +109,43 @@ namespace licos_be.Repositories
         {
             await _context.ConversationParticipants.AddAsync(participant);
         }
+
+        // =========================
+        // READ / UNREAD
+        // =========================
+        public async Task<ConversationParticipant?> GetParticipantAsync(Guid conversationId, Guid userId)
+        {
+            return await _context.ConversationParticipants
+                .FirstOrDefaultAsync(p => p.ConversationId == conversationId && p.UserId == userId);
+        }
+
+        public async Task<int> CountUnreadMessagesAsync(Guid conversationId, DateTime? lastReadAt)
+        {
+            var query = _context.Messages
+                .Where(m => m.ConversationId == conversationId);
+
+            if (lastReadAt.HasValue)
+            {
+                query = query.Where(m => m.SentAt > lastReadAt.Value);
+            }
+
+            return await query.CountAsync();
+        }
+
+        public async Task UpsertLastReadAsync(Guid conversationId, Guid userId, DateTime readAt)
+        {
+            var participant = await _context.ConversationParticipants
+                .FirstOrDefaultAsync(p => p.ConversationId == conversationId && p.UserId == userId);
+
+            if (participant == null)
+                throw new Exception("Participant not found");
+
+            if (!participant.LastReadAt.HasValue || participant.LastReadAt < readAt)
+            {
+                participant.LastReadAt = readAt;
+            }
+        }
+      
         // =========================
         // UNIT OF WORK
         // =========================
