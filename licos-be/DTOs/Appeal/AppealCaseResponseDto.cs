@@ -24,6 +24,7 @@ public class AppealCaseResponseDto
     public DateTime? ClosedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? AppealCloseAt { get; set; }
+    public byte[] RowVersion { get; set; } = null!;
 
     public List<AppealEventResponseDto> Events { get; set; } = new();
 }

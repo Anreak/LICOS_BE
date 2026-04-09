@@ -249,6 +249,10 @@ public class AppealCaseService : IAppealCaseService
         if (appeal.StatusCode is "PROCESSED" or "REJECTED" or "CLOSED")
             throw new InvalidOperationException($"Appeal case is already {appeal.StatusCode}.");
 
+        // Concurrency check
+        if (dto.RowVersion == null || !appeal.RowVersion.SequenceEqual(dto.RowVersion))
+            throw new InvalidOperationException("Khiếu nại này đã được thao tác bởi một Tổ chức khác. Vui lòng tải lại danh sách.");
+
         var now = DateTime.UtcNow;
 
         // Determine new status based on action
@@ -301,6 +305,7 @@ public class AppealCaseService : IAppealCaseService
             ResolutionSummary = appealCase.ResolutionSummary,
             OfficialScoreValue = officialScoreValue,
             RankNumber = rankNumber,
+            RowVersion = appealCase.RowVersion,
             ConversationId = appealCase.DirectConversationId,
             RequesterUserName = appealCase.RequesterUser?.FullName,
             RequesterEmail = appealCase.RequesterUser?.Email,
@@ -322,5 +327,42 @@ public class AppealCaseService : IAppealCaseService
                     NewValue = e.NewValue,
                 }).ToList(),
         };
+    }
+
+    // ───────── Auto Reject Appeals ─────────
+    public async Task AutoRejectOverdueAppealsAsync()
+    {
+        var now = DateTime.UtcNow;
+
+        var overdueAppeals = await _db.AppealCases
+            .Include(a => a.OfficialScore)
+            .Where(a => a.StatusCode == "PROCESSING" && a.DueAt.HasValue && a.DueAt.Value < now)
+            .ToListAsync();
+
+        if (overdueAppeals.Count == 0)
+            return;
+
+        foreach (var appeal in overdueAppeals)
+        {
+            appeal.StatusCode = "REJECTED";
+            appeal.ResolutionSummary = "Hệ thống tự động từ chối khiếu nại do đã quá thời hạn giải quyết.";
+            appeal.ResolvedAt = now;
+            appeal.ClosedAt = now;
+            appeal.UpdatedAt = now;
+
+            _db.AppealEvents.Add(new AppealEvent
+            {
+                AppealEventId = Guid.NewGuid(),
+                AppealCaseId = appeal.AppealCaseId,
+                EventTypeCode = "REJECTED",
+                EventByUserId = null,
+                EventAt = now,
+                EventNote = "Hệ thống tự động từ chối khiếu nại do đã quá thời hạn giải quyết.",
+                OldValue = appeal.OfficialScore?.FinalScore.ToString(),
+                NewValue = appeal.OfficialScore?.FinalScore.ToString(),
+            });
+        }
+
+        await _db.SaveChangesAsync();
     }
 }

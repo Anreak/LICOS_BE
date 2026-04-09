@@ -84,3 +84,34 @@ public class BaseResponse<T>
     public string Message { get; set; } = string.Empty;
     public T? Data { get; set; }
 }
+
+public class PrizeAwardDto
+{
+    public Guid PrizeAwardId { get; set; }
+    public Guid PrizeId { get; set; }
+    public string PrizeName { get; set; } = string.Empty;
+    public int? RankFrom { get; set; }
+    public int? RankTo { get; set; }
+    public Guid CompetitionId { get; set; }
+    public Guid? SubmissionId { get; set; }
+    public Guid? UserId { get; set; }
+    public string? UserName { get; set; }
+    public Guid? TeamId { get; set; }
+    public string? TeamName { get; set; }
+    public DateTime AwardedAt { get; set; }
+    public Guid? AwardedByUserId { get; set; }
+    public string? AwardedByUserName { get; set; }
+    public string? AwardNote { get; set; }
+    public string? UrlImage { get; set; }
+}
+
+public class ConfirmAwardDto
+{
+    public Guid CompetitionId { get; set; }
+    public Guid AwardedByUserId { get; set; }
+    public string? AwardNote { get; set; }
+    /// <summary>
+    /// Comma-separated Media GUIDs for evidence images
+    /// </summary>
+    public string? UrlImage { get; set; }
+}

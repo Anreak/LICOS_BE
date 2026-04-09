@@ -787,6 +787,7 @@ public partial class LicosDbContext : DbContext
 
             entity.Property(e => e.PrizeAwardId).HasDefaultValueSql("(newsequentialid())");
             entity.Property(e => e.AwardNote).HasMaxLength(1000);
+            entity.Property(e => e.UrlImage);
             entity.Property(e => e.AwardedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
