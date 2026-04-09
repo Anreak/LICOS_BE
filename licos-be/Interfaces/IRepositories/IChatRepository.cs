@@ -1,4 +1,5 @@
-﻿using licos_be.Models;
+﻿using licos_be.DTOs.Chat;
+using licos_be.Models;
 
 namespace licos_be.Interfaces.IRepositories
 {
@@ -7,12 +8,12 @@ namespace licos_be.Interfaces.IRepositories
         // =========================
         // QUERY
         // =========================
-        Task<List<Conversation>> GetUserConversationsAsync(Guid userId);
+        Task<List<ConversationDto>> GetUserConversationsAsync(Guid userId);
         Task<Conversation?> GetByIdAsync(Guid conversationId);
         Task<User?> GetUserByIdAsync(Guid userId);
         Task<Conversation?> GetPrivateChatAsync(Guid competitionId, Guid memberId, Guid organizerId);
         Task<Conversation?> GetCompetitionGroupChatAsync(Guid competitionId);
-
+        Task<Message?> GetMessageByIdAsync(Guid messageId);
         // =========================
         // COMMAND
         // =========================
@@ -21,8 +22,16 @@ namespace licos_be.Interfaces.IRepositories
         Task AddConversationParticipantAsync(ConversationParticipant participant);
 
         // =========================
+        // READ / UNREAD
+        // =========================
+        Task<ConversationParticipant?> GetParticipantAsync(Guid conversationId, Guid userId);
+        Task<int> CountUnreadMessagesAsync(Guid conversationId, DateTime? lastReadAt);
+        Task UpsertLastReadAsync(Guid conversationId, Guid userId, DateTime readAt);
+
+        // =========================
         // UNIT OF WORK
         // =========================
         Task SaveChangesAsync();
+
     }
 }
