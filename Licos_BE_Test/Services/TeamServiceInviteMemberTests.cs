@@ -48,7 +48,8 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var mockNotif = new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>();
+                var service = new TeamService(new TeamRepository(context), mockNotif.Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
                 var dto = new InviteMemberDto { UserId = targetUserId, Force = false };
 
                 // Act
@@ -59,9 +60,7 @@ namespace Licos_BE_Test.Services
                 member.Should().NotBeNull();
                 member.State.Should().Be(0); // Pending
 
-                var notif = await context.Notifications.FirstOrDefaultAsync(n => n.ReceiverId == targetUserId);
-                notif.Should().NotBeNull();
-                notif.Type.Should().Be("TeamInvite");
+                mockNotif.Verify(n => n.NotifyTeamInviteAsync(targetUserId, Moq.It.IsAny<string>(), "Alpha", Moq.It.IsAny<string>()), Moq.Times.Once);
             }
         }
 
@@ -92,12 +91,12 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
                 var dto = new InviteMemberDto { UserId = targetUserId };
 
                 // Act & Assert
                 Func<Task> act = async () => await service.InviteMemberAsync(leaderId, teamId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*roster is full*");
+                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*đội đã đầy*");
             }
         }
 
@@ -125,7 +124,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
                 var dto = new InviteMemberDto { UserId = targetUserId };
 
                 // Act
@@ -162,12 +161,12 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
                 var dto = new InviteMemberDto { UserId = targetUserId };
 
                 // Act & Assert
                 Func<Task> act = async () => await service.InviteMemberAsync(leaderId, teamId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*already has a pending invite*");
+                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*lời mời đang chờ*");
             }
         }
 
@@ -198,12 +197,12 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
                 var dto = new InviteMemberDto { UserId = targetUserId };
 
                 // Act & Assert
                 Func<Task> act = async () => await service.InviteMemberAsync(leaderId, teamId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*already participating*");
+                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*đội khác*");
             }
         }
 
@@ -229,12 +228,12 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
                 var dto = new InviteMemberDto { UserId = targetUserId }; // Target does not exist
 
                 // Act & Assert
                 Func<Task> act = async () => await service.InviteMemberAsync(leaderId, teamId, dto);
-                await act.Should().ThrowAsync<KeyNotFoundException>().WithMessage("*user not found*");
+                await act.Should().ThrowAsync<KeyNotFoundException>().WithMessage("*không tìm thấy*");
             }
         }
     }

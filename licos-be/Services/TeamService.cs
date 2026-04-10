@@ -88,7 +88,7 @@ public class TeamService : ITeamService
             throw new InvalidOperationException("Mô tả không được vượt quá 1000 ký tự.");
 
         if (DateTime.UtcNow > competition.RegistrationCloseAt)
-            throw new InvalidOperationException("Registration deadline has passed.");
+            throw new InvalidOperationException("Đã hết hạn đăng ký.");
 
         var leaderUser = await _userRepo.GetUserByIdAsync(leaderId);
         if (leaderUser != null && leaderUser.Status == UserStatus.Prohibited)
@@ -252,7 +252,7 @@ public class TeamService : ITeamService
             throw new InvalidOperationException("Không thể mời thành viên trong cuộc thi cá nhân.");
 
         if (DateTime.UtcNow > competition.RegistrationCloseAt)
-            throw new InvalidOperationException("Registration deadline has passed.");
+            throw new InvalidOperationException("Đã hết hạn đăng ký.");
 
         // Rule Enforcement: Check if target user is disqualified
         var targetParticipant = await _participantRepo.GetParticipantAsync(team.CompetitionId, dto.UserId);
@@ -632,7 +632,7 @@ public class TeamService : ITeamService
     public async Task TransferLeadershipAsync(Guid leaderId, Guid teamId, TransferLeadershipDto dto)
     {
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
-        if (team == null) throw new KeyNotFoundException("Team not found.");
+        if (team == null) throw new KeyNotFoundException("Không tìm thấy đội.");
 
         var currentLeader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (currentLeader == null) throw new UnauthorizedAccessException("Chỉ đội trưởng mới có quyền chuyển nhượng quyền đội trưởng.");

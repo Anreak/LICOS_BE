@@ -36,7 +36,7 @@ namespace Licos_BE_Test
                 CreatedByUserId = Guid.Empty,
                 StatusCode = CompetitionStatusCode.Open,
                 ParticipationModeCode = teamOnly ? ParticipationMode.Team : ParticipationMode.Any,
-                EvaluationModeCode = EvaluationMode.Judge,
+                EvaluationModeCode = EvaluationMode.WEIGHTED,
                 OrganizerWeightPct = 50,
                 LikeWeightPct = 50,
                 MinTeamMembers = minTeamMembers.HasValue ? (byte?)minTeamMembers.Value : null,

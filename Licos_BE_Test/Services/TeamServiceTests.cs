@@ -43,7 +43,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -86,7 +86,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -122,7 +122,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -133,7 +133,7 @@ namespace Licos_BE_Test.Services
                 // Act & Assert
                 Func<Task> act = async () => await service.CreateTeamAsync(leaderId, dto);
                 await act.Should().ThrowAsync<InvalidOperationException>()
-                    .WithMessage("*quota reached*");
+                    .WithMessage("Tên đội đã tồn tại trong cuộc thi này.");
             }
         }
 
@@ -156,7 +156,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -167,7 +167,7 @@ namespace Licos_BE_Test.Services
                 // Act & Assert
                 Func<Task> act = async () => await service.CreateTeamAsync(leaderId, dto);
                 await act.Should().ThrowAsync<InvalidOperationException>()
-                    .WithMessage("*deadline has passed*");
+                    .WithMessage("Đã hết hạn đăng ký.");
             }
         }
 
@@ -190,7 +190,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -225,7 +225,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -265,7 +265,7 @@ namespace Licos_BE_Test.Services
             {
                 var teamRepo = new TeamRepository(context);
                 var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, notifRepo, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
 
                 var dto = new TeamCreateDto
                 {
@@ -276,7 +276,7 @@ namespace Licos_BE_Test.Services
                 // Act & Assert
                 Func<Task> act = async () => await service.CreateTeamAsync(leaderId, dto);
                 await act.Should().ThrowAsync<InvalidOperationException>()
-                    .WithMessage("*already in another team*");
+                    .WithMessage("Người dùng đã tham gia một đội khác trong cuộc thi này.");
             }
         }
     }

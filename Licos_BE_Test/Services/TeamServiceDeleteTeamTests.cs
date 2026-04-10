@@ -48,7 +48,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
 
                 // Act
                 await service.DeleteTeamAsync(leaderId, teamId);
@@ -90,11 +90,11 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
 
                 // Act & Assert
                 Func<Task> act = async () => await service.DeleteTeamAsync(memberId, teamId);
-                await act.Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("*leader*");
+                await act.Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("*trưởng đội*");
             }
         }
 
@@ -123,13 +123,13 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
 
                 // Act & Assert
                 Func<Task> act = async () => await service.DeleteTeamAsync(leaderId, teamId);
                 // The expected HTTP status is 400 Bad Request, so we expect InvalidOperationException here. 
                 // We'll see if the method has the business logic to throw this based on RegistrationDeadline. 
-                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*deadline*");
+                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*hết hạn đăng ký*");
             }
         }
 
@@ -155,14 +155,14 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
 
                 // Act & Assert
                 Func<Task> act = async () => await service.DeleteTeamAsync(leaderId, teamId);
                 
                 // Expect 404 Not Found since it's already deleted. The repository GetTeamWithMembersAndCompetitionAsync 
                 // likely filters out IsDeleted == true. If it returns null, service throws KeyNotFoundException.
-                await act.Should().ThrowAsync<KeyNotFoundException>().WithMessage("*not found*");
+                await act.Should().ThrowAsync<KeyNotFoundException>().WithMessage("*không tìm thấy*");
             }
         }
     }
