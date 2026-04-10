@@ -140,9 +140,11 @@ builder.Services.AddScoped<IPrizeService, PrizeService>();
 // Score & Submission
 builder.Services.AddScoped<ISubmissionRepository, SubmissionRepository>();
 builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
+builder.Services.AddScoped<IScoreService, ScoreService>();
 
 //Finalize
 builder.Services.AddScoped<IFinalizeRepository, FinalizeRepository>();
+builder.Services.AddScoped<IFinalizeCompetitionService, FinalizeCompetitionService>();
 builder.Services.AddScoped<IOfficialScoreRepository, OfficialScoreRepository>();
 builder.Services.AddScoped<ISubmissionLikeRepository, SubmissionLikeRepository>();
 
@@ -155,11 +157,12 @@ builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddHostedService<SubmissionReminderJob>();
 builder.Services.AddHostedService<CompetitionReminderJob>();
 
-// Finalize
-builder.Services.AddScoped<IFinalizeCompetitionService, FinalizeCompetitionService>();
+// Score Finalize
+builder.Services.AddScoped<IScoreFinalizationRepository, ScoreFinalizationRepository>();
+builder.Services.AddScoped<IScoreFinalizationService, ScoreFinalizationService>();
 
-// Score
-builder.Services.AddScoped<IScoreService, ScoreService>();
+// Publish Result
+builder.Services.AddScoped<IPublishResultService, PublishResultService>();
 
 // Chat
 builder.Services.AddScoped<IChatService, ChatService>();

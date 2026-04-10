@@ -6,29 +6,6 @@ namespace licos_be.Repositories
 {
     public class FinalizeRepository : IFinalizeRepository
     {
-        private readonly LicosDbContext _context;
-
-        public FinalizeRepository(LicosDbContext context)
-        {
-            _context = context;
-        }
-
-        // =========================
-        // QUERY
-        // =========================
-        public async Task<Competition?> GetByIdAsync(Guid competitionId)
-        {
-            return await _context.Competitions
-                .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
-        }
-
-        // =========================
-        // COMMAND
-        // =========================
-        public async Task UpdateAsync(Competition competition)
-        {
-            _context.Competitions.Update(competition);
-            await _context.SaveChangesAsync();
-        }
+        
     }
 }

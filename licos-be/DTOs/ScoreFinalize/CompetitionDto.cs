@@ -1,4 +1,4 @@
-﻿namespace licos_be.DTOs.Finalize
+﻿namespace licos_be.DTOs.ScoreFinalize
 {
     public class CompetitionDto
     {
@@ -9,5 +9,6 @@
         public decimal LikeWeightPct { get; set; }
 
         public string ParticipationModeCode { get; set; } = "";
+        public bool IsPublished { get; set; }
     }
 }

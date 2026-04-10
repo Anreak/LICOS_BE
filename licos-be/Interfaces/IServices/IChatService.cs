@@ -5,7 +5,7 @@ namespace licos_be.Interfaces.IServices
     public interface IChatService
     {
         // =========================
-        // QUERY
+        // Query
         // =========================
         Task<List<ConversationDto>> GetConversationsAsync(Guid userId);
         Task<List<MessageResponseDto>> GetMessagesAsync(Guid conversationId, Guid userId, int pageSize, DateTime? before);
@@ -13,8 +13,10 @@ namespace licos_be.Interfaces.IServices
         //UC-23
         Task<Guid> GetOrCreatePrivateChatAsync(Guid competitionId, Guid memberId);
 
+        Task<List<ParticipantDto>> GetParticipantsAsync(Guid conversationId, Guid userId);
+        Task<object> GetMyStatusAsync(Guid conversationId, Guid userId);
         // =========================
-        // COMMAND
+        // Command
         // =========================
         Task<MessageResponseDto> SendMessageAsync(Guid conversationId, Guid senderId, string content);
 
@@ -24,14 +26,26 @@ namespace licos_be.Interfaces.IServices
         Task AutoJoinTeamAsync(Guid competitionId, List<Guid> teamMemberIds);
 
         // =========================
-        // READ / UNREAD
+        // Read / Unread 
         // =========================
         Task<ConversationReadDto> MarkAsReadAsync(Guid conversationId, Guid userId);
 
         // =========================
-        // EDIT / DELETE
+        // Edit / Delete Message
         // =========================
         Task<MessageResponseDto> EditMessageAsync(Guid messageId, Guid userId, string content);
         Task DeleteMessageAsync(Guid messageId, Guid userId);
+
+        // =========================
+        // UC-50: Moderator Group - Restrict Chat
+        // =========================
+        Task RestrictChatAsync(Guid conversationId, Guid organizerId, Guid targetUserId, int durationMinutes);
+        Task UnrestrictChatAsync(Guid conversationId, Guid organizerId, Guid targetUserId);
+
+        // =========================
+        // Others 
+        // =========================    
+        Task LeaveConversationAsync(Guid conversationId, Guid userId);
+        Task KickMemberAsync(Guid conversationId, Guid organizerId, Guid targetUserId);
     }
 }

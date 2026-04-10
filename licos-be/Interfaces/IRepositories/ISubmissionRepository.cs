@@ -5,7 +5,7 @@ namespace licos_be.Interfaces.IRepositories
 {
     public interface ISubmissionRepository
     {
-        Task<List<SubmissionListDto>> GetSubmissionList(Guid competitionId);
+        Task<List<SubmissionListDto>> GetSubmissionList(Guid competitionId, Guid organizerUserId);
 
         Task<SubmissionDetailDto?> GetSubmissionDetail(Guid submissionId);
 

@@ -26,7 +26,11 @@ namespace licos_be.Controllers;
     [HttpGet("competition/{competitionId}")]
     public async Task<IActionResult> GetSubmissionList(Guid competitionId)
     {
-        var result = await _submissionRepository.GetSubmissionList(competitionId);
+        var userId = GetUserId();
+        if (userId == null)
+            return Unauthorized("User not found");
+
+        var result = await _submissionRepository.GetSubmissionList(competitionId, userId.Value);
         return Ok(result);
     }
 
