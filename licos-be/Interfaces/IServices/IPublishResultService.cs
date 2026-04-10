@@ -1,0 +1,17 @@
+﻿using licos_be.DTOs.Leaderboard;
+
+namespace licos_be.Interfaces.IServices
+{
+    public interface IPublishResultService
+    {
+        // =========================
+        // PUBLISH RESULT FLOW (Organizer)
+        // =========================
+        Task PublishResultsAsync(Guid competitionId, Guid userId);
+
+        // =========================
+        // PUBLIC (User)
+        // =========================
+        Task<List<OfficialLeaderboardDto>> GetPublicLeaderboardAsync(Guid competitionId, string? search);
+    }
+}

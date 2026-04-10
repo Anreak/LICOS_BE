@@ -6,8 +6,7 @@
         public const string CompetitionResult = "COMPETITION_RESULT";
         public const string CompetitionCancelled = "COMPETITION_CANCELLED";
         public const string TeamInvitation = "TEAM_INVITATION";
-        public const string SystemAlert = "SYSTEM_ALERT";
-
+        public const string SystemAlert = "SYSTEM_ALERT";        
         // UC-47
         public const string PendingAccessRequest = "PENDING_ACCESS_REQUEST";
         public const string AccessApproved = "ACCESS_APPROVED";
@@ -17,6 +16,9 @@
 
         // UC-49
         public const string ScoreChanged = "SCORE_CHANGED";
+
+        // UC-50
+        public const string RestrictChat = "RESTRICT_CHAT";
 
         // UC-MEN-02
         public const string CompetitionSuspended = "COMPETITION_SUSPENDED";
