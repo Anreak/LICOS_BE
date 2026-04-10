@@ -11,4 +11,7 @@ public class ResolveAppealCaseDto
     [Required]
     [MaxLength(50)]
     public string ActionTaken { get; set; } = null!; // ADJUSTED_SCORE, REJECTED, OTHER
+
+    [Required]
+    public byte[] RowVersion { get; set; } = null!;
 }

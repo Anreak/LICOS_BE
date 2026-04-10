@@ -301,4 +301,65 @@ public class PrizeService : IPrizeService
             _logger.LogInformation("Successfully awarded {Count} prizes for competition {CompetitionId}", newAwards.Count, competitionId);
         }
     }
+
+    public async Task<IEnumerable<PrizeAwardDto>> GetPrizeAwardsForCompetitionAsync(Guid competitionId)
+    {
+        var awards = await _prizeRepo.GetPrizeAwardsByCompetitionIdAsync(competitionId);
+        return awards.Select(a => new PrizeAwardDto
+        {
+            PrizeAwardId = a.PrizeAwardId,
+            PrizeId = a.PrizeId,
+            PrizeName = a.Prize?.PrizeName ?? string.Empty,
+            RankFrom = a.Prize?.RankFrom,
+            RankTo = a.Prize?.RankTo,
+            CompetitionId = a.CompetitionId,
+            SubmissionId = a.SubmissionId,
+            UserId = a.UserId,
+            UserName = a.User?.FullName,
+            TeamId = a.TeamId,
+            TeamName = a.Team?.TeamName,
+            AwardedAt = a.AwardedAt,
+            AwardedByUserId = a.AwardedByUserId,
+            AwardedByUserName = a.AwardedByUser?.FullName,
+            AwardNote = a.AwardNote,
+            UrlImage = a.UrlImage
+        });
+    }
+
+    public async Task<BaseResponse<bool>> ConfirmAwardAsync(ConfirmAwardDto dto)
+    {
+        try
+        {
+            var existingAwards = await _prizeRepo.GetPrizeAwardsByCompetitionIdAsync(dto.CompetitionId);
+            var awardList = existingAwards.ToList();
+
+            if (!awardList.Any())
+            {
+                return new BaseResponse<bool> { Success = false, Message = "Chưa có giải thưởng nào được tạo cho cuộc thi này. Vui lòng kiểm tra lại." };
+            }
+
+            // Check if already confirmed (UrlImage already set)
+            if (awardList.Any(a => !string.IsNullOrEmpty(a.UrlImage)))
+            {
+                return new BaseResponse<bool> { Success = false, Message = "Cuộc thi này đã được xác nhận trao giải trước đó." };
+            }
+
+            if (string.IsNullOrEmpty(dto.UrlImage))
+            {
+                return new BaseResponse<bool> { Success = false, Message = "Vui lòng tải lên ít nhất một ảnh minh chứng trao giải." };
+            }
+
+            await _prizeRepo.UpdatePrizeAwardsUrlImageAsync(dto.CompetitionId, dto.UrlImage, dto.AwardedByUserId);
+            await _prizeRepo.SaveChangesAsync();
+
+            _logger.LogInformation("Award confirmed for competition {CompetitionId} by user {UserId}", dto.CompetitionId, dto.AwardedByUserId);
+
+            return new BaseResponse<bool> { Success = true, Message = "Xác nhận trao giải thành công.", Data = true };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error confirming award for competition {CompetitionId}", dto.CompetitionId);
+            return new BaseResponse<bool> { Success = false, Message = $"Lỗi khi xác nhận trao giải: {ex.Message}" };
+        }
+    }
 }

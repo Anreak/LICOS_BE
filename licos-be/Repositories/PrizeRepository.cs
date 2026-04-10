@@ -65,6 +65,7 @@ public class PrizeRepository : IPrizeRepository
             .Include(pa => pa.Submission)
             .Include(pa => pa.Team)
             .Include(pa => pa.User)
+            .Include(pa => pa.AwardedByUser)
             .Where(pa => pa.CompetitionId == competitionId)
             .ToListAsync();
     }
@@ -78,6 +79,19 @@ public class PrizeRepository : IPrizeRepository
     {
         var awards = await _context.PrizeAwards.Where(pa => pa.CompetitionId == competitionId).ToListAsync();
         _context.PrizeAwards.RemoveRange(awards);
+    }
+
+    public async Task UpdatePrizeAwardsUrlImageAsync(Guid competitionId, string urlImage, Guid awardedByUserId)
+    {
+        var awards = await _context.PrizeAwards
+            .Where(pa => pa.CompetitionId == competitionId)
+            .ToListAsync();
+
+        foreach (var award in awards)
+        {
+            award.UrlImage = urlImage;
+            award.AwardedByUserId = awardedByUserId;
+        }
     }
 
     public async Task SaveChangesAsync()

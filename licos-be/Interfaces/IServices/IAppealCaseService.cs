@@ -12,4 +12,5 @@ public interface IAppealCaseService
     Task<List<AppealCaseResponseDto>> GetAllAppealsForOrganizerAsync(Guid organizerUserId);
     Task<List<AppealCaseResponseDto>> GetAppealsByCompetitionAsync(Guid organizerUserId, Guid competitionId);
     Task<AppealCaseResponseDto> ResolveAppealAsync(Guid organizerUserId, Guid appealCaseId, ResolveAppealCaseDto dto);
+    Task AutoRejectOverdueAppealsAsync();
 }

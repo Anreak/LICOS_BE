@@ -468,6 +468,8 @@ public sealed class AuthCompetitionDetailResponse
 
     public string? RulesText { get; init; }
 
+    public string? SubmissionDriveUrl { get; init; }
+
     public required string StatusCode { get; init; }
 
     public required string ParticipationModeCode { get; init; }

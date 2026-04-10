@@ -1,4 +1,4 @@
-﻿using licos_be.DTOs;
+using licos_be.DTOs;
 using licos_be.DTOs.Score;
 using licos_be.Interfaces.IServices;
 using Microsoft.AspNetCore.Authorization;
@@ -89,24 +89,24 @@ namespace licos_be.Controllers
 
         // GET: api/score/my-competitions
         [HttpGet("my-competitions")]
-        [Authorize(Roles = RoleMember)]
-        public async Task<IActionResult> GetMyCompetitions()
+        [Authorize]
+        public async Task<IActionResult> GetMyCompetitions([FromQuery] Guid? userId = null)
         {
-            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            var targetUserId = userId ?? Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
-            var result = await _scoreService.GetMyCompetitions(userId);
+            var result = await _scoreService.GetMyCompetitions(targetUserId);
 
             return Ok(result);
         }
 
         // GET: api/score/my-competitions/{competitionId}
         [HttpGet("my-competitions/{competitionId}")]
-        [Authorize(Roles = "MEMBER")]
-        public async Task<IActionResult> GetMyCompetitionScore(Guid competitionId)
+        [Authorize]
+        public async Task<IActionResult> GetMyCompetitionScore(Guid competitionId, [FromQuery] Guid? userId = null)
         {
-            var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            var targetUserId = userId ?? Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
-            var result = await _scoreService.GetMyCompetitionScore(competitionId, userId);
+            var result = await _scoreService.GetMyCompetitionScore(competitionId, targetUserId);
 
             if (result == null)
                 return NotFound("You have no submission in this competition");

@@ -154,6 +154,7 @@ builder.Services.AddScoped<INotificationService, NotificationService>();
 // Notification Background Jobs
 builder.Services.AddHostedService<SubmissionReminderJob>();
 builder.Services.AddHostedService<CompetitionReminderJob>();
+builder.Services.AddHostedService<AppealReminderJob>();
 
 // Finalize
 builder.Services.AddScoped<IFinalizeCompetitionService, FinalizeCompetitionService>();
