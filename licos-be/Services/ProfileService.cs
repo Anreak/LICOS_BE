@@ -80,7 +80,7 @@ public class ProfileService : IProfileService
         _context.Media.Add(media);
 
         user.AvatarMediaId = media.MediaId;
-        user.AvatarMedia = null; // Prevent EF from mis-tracking as Modified
+        user.AvatarMedia = null; 
 
         await _userRepository.UpdateUserAsync(user);
 
