@@ -528,7 +528,9 @@ public partial class LicosDbContext : DbContext
                 .HasDefaultValue("MEMBER");
             entity.Property(e => e.LastReadAt).HasPrecision(0)
                 .IsRequired(false);
-
+            entity.Property(e => e.ChatRestrictedUntil)
+                .HasPrecision(0)        
+                .IsRequired(false);
             entity.HasOne(d => d.Conversation).WithMany(p => p.ConversationParticipants)
                 .HasForeignKey(d => d.ConversationId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -899,7 +901,10 @@ public partial class LicosDbContext : DbContext
         {
             entity.HasKey(e => e.CriterionId);
 
-            entity.ToTable("ScoringCriteria", "competition");
+            entity.ToTable("ScoringCriteria", "competition", tb =>
+            {
+                tb.HasTrigger("trg_ScoringCriteria_EnforceDraftOnlyEdit");
+            });
 
             entity.HasIndex(e => new { e.CompetitionId, e.CriterionCode }, "UQ_ScoringCriteria_CompetitionCode").IsUnique();
 

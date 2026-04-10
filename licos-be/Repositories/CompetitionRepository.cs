@@ -53,6 +53,9 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             MentorReviewedByUserId = competition.MentorReviewedByUserId,
             MentorReviewNote = competition.MentorReviewNote,
             CreatedByUserId = competition.CreatedByUserId,
+            CreatedByDisplayName = competition.CreatedByUser.FullName,
+            CreatedByEmail = competition.CreatedByUser.Email,
+            CreatedByAvatarUrl = competition.CreatedByUser.AvatarUrl,
             UpdatedByUserId = competition.UpdatedByUserId,
             PausedAt = competition.PausedAt,
             PausedByUserId = competition.PausedByUserId,
@@ -144,6 +147,113 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<MentorMonitorMetricsData> GetMentorMonitorMetricsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        var closedAppealStatuses = new[] { "PROCESSED", "REJECTED", "CLOSED" };
+
+        var registeredCount = await _dbContext.CompetitionParticipants
+            .AsNoTracking()
+            .Where(x =>
+                x.CompetitionId == competitionId
+                && (x.RegistrationStatusCode == "REGISTERED" || x.RegistrationStatusCode == "APPROVED"))
+            .CountAsync(cancellationToken);
+
+        var submissionCount = await _dbContext.Submissions
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId)
+            .CountAsync(cancellationToken);
+
+        var openAppealCount = await _dbContext.AppealCases
+            .AsNoTracking()
+            .Where(x =>
+                x.CompetitionId == competitionId
+                && !closedAppealStatuses.Contains(x.StatusCode))
+            .CountAsync(cancellationToken);
+
+        return new MentorMonitorMetricsData
+        {
+            RegisteredCount = registeredCount,
+            SubmissionCount = submissionCount,
+            OpenAppealCount = openAppealCount
+        };
+    }
+
+    public async Task<IReadOnlyCollection<MentorMonitorActivityLogResponse>> GetMentorMonitorActivityLogsAsync(
+        Guid competitionId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var safeTake = Math.Clamp(take, 1, 100);
+
+        return await _dbContext.AuditLogs
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId)
+            .OrderByDescending(x => x.OccurredAt)
+            .Take(safeTake)
+            .Select(x => new MentorMonitorActivityLogResponse
+            {
+                AuditLogId = x.AuditLogId,
+                OccurredAtUtc = x.OccurredAt,
+                ActionCode = x.ActionCode,
+                ActorUserId = x.ActorUserId,
+                ActorDisplayName = x.ActorUser == null ? null : x.ActorUser.FullName,
+                ActorEmail = x.ActorUser == null ? null : x.ActorUser.Email,
+                DetailsJson = x.DetailsJson
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<OrganizerDashboardCompetitionData>> GetOrganizerDashboardCompetitionsAsync(
+        Guid organizerUserId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Competitions
+            .AsNoTracking()
+            .Where(x => x.CreatedByUserId == organizerUserId)
+            .Select(x => new OrganizerDashboardCompetitionData
+            {
+                CompetitionId = x.CompetitionId,
+                CompetitionCode = x.CompetitionCode,
+                Title = x.Title,
+                StatusCode = x.StatusCode,
+                RegistrationOpenAt = x.RegistrationOpenAt,
+                RegistrationCloseAt = x.RegistrationCloseAt,
+                SubmissionOpenAt = x.SubmissionOpenAt,
+                SubmissionCloseAt = x.SubmissionCloseAt,
+                ResultsPublishedAt = x.ResultsPublishedAt,
+                AppealCloseAt = x.AppealCloseAt,
+                ParticipantCount = x.CompetitionParticipants.Count(p =>
+                    p.RegistrationStatusCode == "REGISTERED" || p.RegistrationStatusCode == "APPROVED"),
+                TeamCount = x.Teams.Count(team => team.Status != TeamStatusCode.Deleted),
+                SubmissionCount = x.Submissions.Count(),
+                PendingSubmissionCount = x.Submissions.Count(submission => submission.StatusCode == SubmissionStatus.Submitted),
+                UnreadChatCount = x.Conversations
+                    .Where(conversation => conversation.ConversationParticipants.Any(participant =>
+                        participant.UserId == organizerUserId
+                        && participant.IsActive))
+                    .SelectMany(conversation => conversation.Messages)
+                    .Count(message =>
+                        message.DeletedAt == null
+                        && message.SenderUserId != organizerUserId
+                        && !message.MessageReads.Any(read => read.UserId == organizerUserId))
+            })
+            .OrderByDescending(x => x.SubmissionCloseAt)
+            .ThenByDescending(x => x.RegistrationOpenAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> GetUnreadNotificationCountAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Notifications
+            .AsNoTracking()
+            .Where(notification => notification.ReceiverId == userId && !notification.IsRead)
+            .CountAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyCollection<CompetitionParticipantSummaryResponse>> GetParticipantSummariesAsync(
         Guid competitionId,
         CancellationToken cancellationToken)
@@ -209,6 +319,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
         var competition = await _dbContext.Competitions
             .AsNoTracking()
             .Include(x => x.CompetitionOrganizerJudges)
+            .Include(x => x.CreatedByUser)
             .SingleOrDefaultAsync(x => x.CompetitionId == competitionId, cancellationToken);
 
         return competition is null
@@ -386,6 +497,31 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<CompetitionParticipant>> GetParticipantsByUserIdsAsync(
+        Guid competitionId,
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken)
+    {
+        if (userIds.Count == 0)
+        {
+            return [];
+        }
+
+        var userIdSet = userIds
+            .Where(x => x != Guid.Empty)
+            .Distinct()
+            .ToList();
+
+        if (userIdSet.Count == 0)
+        {
+            return [];
+        }
+
+        return await _dbContext.CompetitionParticipants
+            .Where(x => x.CompetitionId == competitionId && userIdSet.Contains(x.UserId))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyCollection<TeamMember>> GetActiveTeamMembersByUserAsync(
         Guid competitionId,
         Guid userId,
@@ -399,6 +535,26 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 && x.Team.CompetitionId == competitionId
                 && x.Team.Status != TeamStatusCode.Deleted)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<TeamMember>> GetActiveTeamMembersAsync(
+        Guid teamId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.TeamMembers
+            .Where(x => x.TeamId == teamId && x.State)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Team?> GetTeamByIdAsync(
+        Guid competitionId,
+        Guid teamId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Teams
+            .SingleOrDefaultAsync(
+                x => x.CompetitionId == competitionId && x.TeamId == teamId,
+                cancellationToken);
     }
 
     public async Task<TeamMember?> GetTeamMemberAsync(
@@ -534,6 +690,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
     {
         return await _dbContext.Competitions
             .Include(x => x.CompetitionOrganizerJudges)
+            .Include(x => x.CreatedByUser)
             .SingleOrDefaultAsync(x => x.CompetitionId == competitionId, cancellationToken);
     }
 
@@ -732,6 +889,9 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             MentorReviewedByUserId = competition.MentorReviewedByUserId,
             MentorReviewNote = competition.MentorReviewNote,
             CreatedByUserId = competition.CreatedByUserId,
+            CreatedByDisplayName = competition.CreatedByUser?.FullName,
+            CreatedByEmail = competition.CreatedByUser?.Email,
+            CreatedByAvatarUrl = competition.CreatedByUser?.AvatarUrl,
             UpdatedByUserId = competition.UpdatedByUserId,
             PausedAt = competition.PausedAt,
             PausedByUserId = competition.PausedByUserId,

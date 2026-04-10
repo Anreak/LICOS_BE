@@ -1,4 +1,4 @@
-﻿namespace licos_be.DTOs.Finalize
+﻿namespace licos_be.DTOs.ScoreFinalize
 {
     public class ValidationDto
     {

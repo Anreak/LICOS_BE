@@ -55,6 +55,9 @@ public sealed class CompetitionService(
     private const string ParticipantWithdrawn = "WITHDRAWN";
     private const string ParticipantDisqualified = "DISQUALIFIED";
 
+    private const string TeamActionSuspend = "SUSPEND_TEAM";
+    private const string TeamActionRemove = "REMOVE_TEAM";
+
     private const string SubmissionStatusDisqualified = "DISQUALIFIED";
     private const string SubmissionStatusWithdrawn = "WITHDRAWN";
 
@@ -108,6 +111,135 @@ public sealed class CompetitionService(
         return await _competitionRepository.GetMentorMonitorQueueAsync(cancellationToken);
     }
 
+    public async Task<MentorMonitorDetailResponse> GetMentorMonitorDetailAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        var competition = await _competitionRepository.GetCompetitionAsync(competitionId, cancellationToken);
+        if (competition is null)
+        {
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound);
+        }
+
+        if (!MentorMonitorStatuses.Contains(competition.StatusCode, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Only ongoing competitions can be monitored.");
+        }
+
+        var metrics = await _competitionRepository.GetMentorMonitorMetricsAsync(
+            competitionId,
+            cancellationToken);
+        var logs = await _competitionRepository.GetMentorMonitorActivityLogsAsync(
+            competitionId,
+            take: 60,
+            cancellationToken);
+
+        var activeStageCode = ResolveMonitorActiveStageCode(
+            competition.StatusCode,
+            competition.PreviousStatusCode);
+        var canContinue = string.Equals(competition.StatusCode, StatusPaused, StringComparison.OrdinalIgnoreCase)
+            && CanResumePausedCompetition(competition.PreviousStatusCode);
+        var canSuspend = !string.Equals(competition.StatusCode, StatusPaused, StringComparison.OrdinalIgnoreCase);
+
+        return new MentorMonitorDetailResponse
+        {
+            GeneratedAtUtc = DateTime.UtcNow,
+            Competition = new MentorMonitorCompetitionResponse
+            {
+                CompetitionId = competition.CompetitionId,
+                CompetitionCode = competition.CompetitionCode,
+                Title = competition.Title,
+                StatusCode = competition.StatusCode,
+                PreviousStatusCode = competition.PreviousStatusCode,
+                RegistrationOpenAt = competition.RegistrationOpenAt,
+                RegistrationCloseAt = competition.RegistrationCloseAt,
+                SubmissionOpenAt = competition.SubmissionOpenAt,
+                SubmissionCloseAt = competition.SubmissionCloseAt,
+                VotingOpenAt = competition.VotingOpenAt,
+                VotingCloseAt = competition.VotingCloseAt,
+                ResultsPublishedAt = competition.ResultsPublishedAt,
+                AppealCloseAt = competition.AppealCloseAt,
+                PausedAt = competition.PausedAt,
+                PausedByUserId = competition.PausedByUserId,
+                PauseReason = competition.PauseReason
+            },
+            Metrics = new MentorMonitorMetricsResponse
+            {
+                ActiveStageCode = activeStageCode,
+                RegisteredCount = metrics.RegisteredCount,
+                SubmissionCount = metrics.SubmissionCount,
+                OpenAppealCount = metrics.OpenAppealCount
+            },
+            Controls = new MentorMonitorControlsResponse
+            {
+                CanSuspend = canSuspend,
+                CanContinue = canContinue
+            },
+            ActivityLogs = logs
+        };
+    }
+
+    public async Task<OrganizerDashboardResponse> GetOrganizerDashboardAsync(
+        Guid currentUserId,
+        CancellationToken cancellationToken)
+    {
+        var competitions = await _competitionRepository.GetOrganizerDashboardCompetitionsAsync(
+            currentUserId,
+            cancellationToken);
+        var unreadNotificationCount = await _competitionRepository.GetUnreadNotificationCountAsync(
+            currentUserId,
+            cancellationToken);
+
+        var nowUtc = DateTime.UtcNow;
+        var competitionCards = competitions
+            .Select(competition => new OrganizerDashboardCompetitionResponse
+            {
+                CompetitionId = competition.CompetitionId,
+                CompetitionCode = competition.CompetitionCode,
+                Title = competition.Title,
+                StatusCode = competition.StatusCode,
+                Group = ResolveOrganizerDashboardGroup(competition.StatusCode),
+                RegistrationOpenAt = competition.RegistrationOpenAt,
+                RegistrationCloseAt = competition.RegistrationCloseAt,
+                SubmissionOpenAt = competition.SubmissionOpenAt,
+                SubmissionCloseAt = competition.SubmissionCloseAt,
+                ResultsPublishedAt = competition.ResultsPublishedAt,
+                AppealCloseAt = competition.AppealCloseAt,
+                ParticipantCount = competition.ParticipantCount,
+                TeamCount = competition.TeamCount,
+                SubmissionCount = competition.SubmissionCount,
+                UnreadChatCount = competition.UnreadChatCount,
+                TimelineProgressPct = CalculateTimelineProgressPct(
+                    competition.RegistrationOpenAt,
+                    competition.SubmissionCloseAt,
+                    nowUtc)
+            })
+            .OrderBy(competition => competition.Group switch
+            {
+                "ongoing" => 0,
+                "draft" => 1,
+                _ => 2
+            })
+            .ThenBy(competition => competition.SubmissionCloseAt)
+            .ThenBy(competition => competition.CompetitionCode)
+            .ToList();
+
+        return new OrganizerDashboardResponse
+        {
+            GeneratedAtUtc = nowUtc,
+            Summary = new OrganizerDashboardSummaryResponse
+            {
+                TotalCompetitions = competitions.Count,
+                ActiveParticipants = competitions.Sum(x => x.ParticipantCount),
+                PendingSubmissions = competitions.Sum(x => x.PendingSubmissionCount),
+                UnreadMessages = unreadNotificationCount
+            },
+            Competitions = competitionCards
+        };
+    }
+
     public async Task<IReadOnlyCollection<CompetitionParticipantSummaryResponse>> GetParticipantsAsync(
         Guid competitionId,
         CancellationToken cancellationToken)
@@ -145,7 +277,7 @@ public sealed class CompetitionService(
                 "RemovalTypeCode must be WITHDRAWN or DISQUALIFIED.");
         }
 
-        var reason = NullIfWhiteSpace(request.Reason);
+        var reason = NullIfWhiteSpace(request?.Reason);
         if (reason is null)
         {
             throw new CompetitionServiceException(
@@ -405,6 +537,46 @@ public sealed class CompetitionService(
         };
     }
 
+    public async Task<CompetitionTeamActionResponse> SuspendTeamAsync(
+        Guid competitionId,
+        Guid teamId,
+        Guid currentUserId,
+        CompetitionTeamActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        return await ApplyTeamActionAsync(
+            competitionId: competitionId,
+            teamId: teamId,
+            currentUserId: currentUserId,
+            request: request,
+            actionCode: TeamActionSuspend,
+            participantStatusApplied: ParticipantDisqualified,
+            teamStatusCode: TeamStatusCode.Draft,
+            teamSubmissionStatusCode: SubmissionStatusDisqualified,
+            auditActionCode: "COMPETITION_TEAM_SUSPENDED",
+            cancellationToken: cancellationToken);
+    }
+
+    public async Task<CompetitionTeamActionResponse> RemoveTeamAsync(
+        Guid competitionId,
+        Guid teamId,
+        Guid currentUserId,
+        CompetitionTeamActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        return await ApplyTeamActionAsync(
+            competitionId: competitionId,
+            teamId: teamId,
+            currentUserId: currentUserId,
+            request: request,
+            actionCode: TeamActionRemove,
+            participantStatusApplied: ParticipantWithdrawn,
+            teamStatusCode: TeamStatusCode.Deleted,
+            teamSubmissionStatusCode: SubmissionStatusWithdrawn,
+            auditActionCode: "COMPETITION_TEAM_REMOVED",
+            cancellationToken: cancellationToken);
+    }
+
     public async Task<AuthCompetitionGroupedListResponse> GetAuthCompetitionListAsync(
         string? status,
         CancellationToken cancellationToken)
@@ -661,9 +833,35 @@ public sealed class CompetitionService(
             statusCodeForViolation: StatusCodes.Status409Conflict,
             cancellationToken: cancellationToken);
 
-        await ValidateOrganizerJudgeAssignmentsAsync(
+        IReadOnlyCollection<Guid> activeOrganizerIds = [];
+        if (RequiresOrganizerJudgeAssignments(normalized.EvaluationModeCode))
+        {
+            activeOrganizerIds = await _competitionRepository.GetActiveOrganizerUserIdsAsync(cancellationToken);
+            if (!activeOrganizerIds.Contains(currentUserId))
+            {
+                throw new CompetitionServiceException(
+                    StatusCodes.Status400BadRequest,
+                    "CREATOR_MUST_BE_ACTIVE_ORGANIZER: Competition creator must be an ACTIVE user with active ORGANIZER role.");
+            }
+        }
+
+        var organizerJudgeAssignmentsForCreate = ResolveOrganizerJudgeAssignmentsForCreate(
+            currentUserId,
             normalized.EvaluationModeCode,
             normalized.OrganizerJudgeUserIds,
+            activeOrganizerIds);
+
+        _logger.LogInformation(
+            "CreateDraft requested. UserId={UserId}, CompetitionCode={CompetitionCode}, EvaluationMode={EvaluationMode}, RequestedJudgeCount={RequestedJudgeCount}, EffectiveJudgeCount={EffectiveJudgeCount}",
+            currentUserId,
+            normalized.CompetitionCode,
+            normalized.EvaluationModeCode,
+            normalized.OrganizerJudgeUserIds.Count,
+            organizerJudgeAssignmentsForCreate.Count);
+
+        await ValidateOrganizerJudgeAssignmentsAsync(
+            normalized.EvaluationModeCode,
+            organizerJudgeAssignmentsForCreate,
             cancellationToken);
 
         var now = DateTime.UtcNow;
@@ -693,8 +891,8 @@ public sealed class CompetitionService(
             SubmissionCloseAt = normalized.SubmissionCloseAt,
             VotingOpenAt = normalized.VotingOpenAt,
             VotingCloseAt = normalized.VotingCloseAt,
-            ResultsPublishedAt = null,
-            AppealCloseAt = null,
+            ResultsPublishedAt = normalized.ResultsPublishedAt,
+            AppealCloseAt = normalized.AppealCloseAt,
             AwardedAt = null,
             ClosedAt = null,
             ApprovedAt = null,
@@ -735,13 +933,18 @@ public sealed class CompetitionService(
             await SyncOrganizerJudgeAssignmentsAsync(
                 competition.CompetitionId,
                 currentUserId,
-                normalized.OrganizerJudgeUserIds,
+                organizerJudgeAssignmentsForCreate,
                 cancellationToken);
 
             await _competitionRepository.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             await RefreshOrganizerJudgeAssignmentsAsync(competition, cancellationToken);
+            _logger.LogInformation(
+                "CreateDraft succeeded. CompetitionId={CompetitionId}, CompetitionCode={CompetitionCode}, CreatedBy={CreatedByUserId}",
+                competition.CompetitionId,
+                competition.CompetitionCode,
+                currentUserId);
             return MapCompetition(competition);
         }
         catch
@@ -810,7 +1013,7 @@ public sealed class CompetitionService(
         }
 
         if (!TryValidateVotingTimelineAgainstExistingResults(
-                competition.ResultsPublishedAt,
+                normalized.ResultsPublishedAt,
                 normalized.VotingCloseAt,
                 out var votingTimelineError))
         {
@@ -848,6 +1051,8 @@ public sealed class CompetitionService(
         competition.SubmissionCloseAt = normalized.SubmissionCloseAt;
         competition.VotingOpenAt = normalized.VotingOpenAt;
         competition.VotingCloseAt = normalized.VotingCloseAt;
+        competition.ResultsPublishedAt = normalized.ResultsPublishedAt;
+        competition.AppealCloseAt = normalized.AppealCloseAt;
         competition.UpdatedByUserId = currentUserId;
         competition.UpdatedAt = DateTime.UtcNow;
 
@@ -950,7 +1155,7 @@ public sealed class CompetitionService(
         }
 
         if (!TryValidateVotingTimelineAgainstExistingResults(
-                competition.ResultsPublishedAt,
+                normalized.ResultsPublishedAt,
                 normalized.VotingCloseAt,
                 out var votingTimelineError))
         {
@@ -991,6 +1196,8 @@ public sealed class CompetitionService(
             competition.SubmissionCloseAt = normalized.SubmissionCloseAt;
             competition.VotingOpenAt = normalized.VotingOpenAt;
             competition.VotingCloseAt = normalized.VotingCloseAt;
+            competition.ResultsPublishedAt = normalized.ResultsPublishedAt;
+            competition.AppealCloseAt = normalized.AppealCloseAt;
             competition.UpdatedByUserId = currentUserId;
             competition.UpdatedAt = now;
 
@@ -1433,7 +1640,7 @@ public sealed class CompetitionService(
         }
 
         var previousStatus = NullIfWhiteSpace(competition.PreviousStatusCode)?.ToUpperInvariant();
-        if (previousStatus is null || !MentorMonitorStatuses.Contains(previousStatus, StringComparer.OrdinalIgnoreCase) || string.Equals(previousStatus, StatusPaused, StringComparison.OrdinalIgnoreCase))
+        if (!CanResumePausedCompetition(previousStatus))
         {
             _logger.LogWarning(
                 "Cannot continue paused competition {CompetitionId} due to missing/invalid PreviousStatusCode={PreviousStatusCode}.",
@@ -1445,9 +1652,10 @@ public sealed class CompetitionService(
                 "Paused competition cannot be continued because previous status is missing or invalid.");
         }
 
+        var resumedStatus = previousStatus!;
         var normalizedNote = NullIfWhiteSpace(note);
         var now = DateTime.UtcNow;
-        competition.StatusCode = previousStatus;
+        competition.StatusCode = resumedStatus;
         competition.PreviousStatusCode = null;
         competition.PausedAt = null;
         competition.PausedByUserId = null;
@@ -1473,7 +1681,7 @@ public sealed class CompetitionService(
             currentUserId,
             isSuspended: false,
             previousStatus: StatusPaused,
-            newStatus: competition.StatusCode,
+            newStatus: resumedStatus,
             note: normalizedNote,
             cancellationToken);
 
@@ -1627,6 +1835,8 @@ public sealed class CompetitionService(
         var submissionCloseAt = EnsureUtc(request.SubmissionCloseAt);
         var votingOpenAt = request.VotingOpenAt.HasValue ? EnsureUtc(request.VotingOpenAt.Value) : (DateTime?)null;
         var votingCloseAt = request.VotingCloseAt.HasValue ? EnsureUtc(request.VotingCloseAt.Value) : (DateTime?)null;
+        var resultsPublishedAt = request.ResultsPublishedAt.HasValue ? EnsureUtc(request.ResultsPublishedAt.Value) : (DateTime?)null;
+        var appealCloseAt = request.AppealCloseAt.HasValue ? EnsureUtc(request.AppealCloseAt.Value) : (DateTime?)null;
 
         if (registrationOpenAt >= registrationCloseAt)
         {
@@ -1661,6 +1871,30 @@ public sealed class CompetitionService(
         if (votingOpenAt.HasValue && votingOpenAt.Value < submissionCloseAt)
         {
             validationError = "VotingOpenAt must be on or after SubmissionCloseAt.";
+            return false;
+        }
+
+        if (resultsPublishedAt.HasValue != appealCloseAt.HasValue)
+        {
+            validationError = "ResultsPublishedAt and AppealCloseAt must both be provided or both be null.";
+            return false;
+        }
+
+        if (resultsPublishedAt.HasValue && appealCloseAt.HasValue && appealCloseAt.Value <= resultsPublishedAt.Value)
+        {
+            validationError = "AppealCloseAt must be later than ResultsPublishedAt.";
+            return false;
+        }
+
+        if (resultsPublishedAt.HasValue && resultsPublishedAt.Value < submissionCloseAt)
+        {
+            validationError = "ResultsPublishedAt must be on or after SubmissionCloseAt.";
+            return false;
+        }
+
+        if (resultsPublishedAt.HasValue && votingCloseAt.HasValue && votingCloseAt.Value > resultsPublishedAt.Value)
+        {
+            validationError = "VotingCloseAt must be on or before ResultsPublishedAt.";
             return false;
         }
 
@@ -1699,7 +1933,9 @@ public sealed class CompetitionService(
             SubmissionOpenAt: submissionOpenAt,
             SubmissionCloseAt: submissionCloseAt,
             VotingOpenAt: votingOpenAt,
-            VotingCloseAt: votingCloseAt);
+            VotingCloseAt: votingCloseAt,
+            ResultsPublishedAt: resultsPublishedAt,
+            AppealCloseAt: appealCloseAt);
 
         return true;
     }
@@ -1752,6 +1988,29 @@ public sealed class CompetitionService(
                 statusCodeForViolation,
                 $"{BannerPolicyViolationCode}: BannerId must reference an uploaded PNG/JPEG image from the competition media pipeline.");
         }
+    }
+
+    private static IReadOnlyCollection<Guid> ResolveOrganizerJudgeAssignmentsForCreate(
+        Guid currentUserId,
+        string evaluationModeCode,
+        IReadOnlyCollection<Guid> requestedOrganizerJudgeUserIds,
+        IReadOnlyCollection<Guid> activeOrganizerIds)
+    {
+        var requestedDistinct = requestedOrganizerJudgeUserIds
+            .Distinct()
+            .ToList();
+
+        if (!RequiresOrganizerJudgeAssignments(evaluationModeCode) || requestedDistinct.Count > 0)
+        {
+            return requestedDistinct;
+        }
+
+        if (activeOrganizerIds.Contains(currentUserId))
+        {
+            return [currentUserId];
+        }
+
+        return requestedDistinct;
     }
 
     private async Task ValidateOrganizerJudgeAssignmentsAsync(
@@ -1973,7 +2232,7 @@ public sealed class CompetitionService(
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "Only RegistrationCloseAt, SubmissionOpenAt, SubmissionCloseAt, VotingOpenAt, and VotingCloseAt can be updated when effective status is REGISTRATION_OPEN.");
+                        "Only RegistrationCloseAt, SubmissionOpenAt, SubmissionCloseAt, VotingOpenAt, VotingCloseAt, ResultsPublishedAt, and AppealCloseAt can be updated when effective status is REGISTRATION_OPEN.");
                 }
 
                 if (changes.IsRegistrationCloseChanged && normalized.RegistrationCloseAt < competition.RegistrationCloseAt)
@@ -2010,6 +2269,20 @@ public sealed class CompetitionService(
                         StatusCodes.Status409Conflict,
                         "VotingCloseAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
                 }
+
+                if (changes.IsResultsPublishedChanged && !IsNullableDateMovedLaterOrEqual(competition.ResultsPublishedAt, normalized.ResultsPublishedAt))
+                {
+                    return new ConfigurationPolicyViolation(
+                        StatusCodes.Status409Conflict,
+                        "ResultsPublishedAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
+                }
+
+                if (changes.IsAppealCloseChanged && !IsNullableDateMovedLaterOrEqual(competition.AppealCloseAt, normalized.AppealCloseAt))
+                {
+                    return new ConfigurationPolicyViolation(
+                        StatusCodes.Status409Conflict,
+                        "AppealCloseAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
+                }
             }
 
             if (string.Equals(effectiveStatus, StatusSubmissionOpen, StringComparison.OrdinalIgnoreCase))
@@ -2018,7 +2291,7 @@ public sealed class CompetitionService(
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "Only SubmissionCloseAt, VotingOpenAt, and VotingCloseAt can be updated when effective status is SUBMISSION_OPEN.");
+                        "Only SubmissionCloseAt, VotingOpenAt, VotingCloseAt, ResultsPublishedAt, and AppealCloseAt can be updated when effective status is SUBMISSION_OPEN.");
                 }
 
                 if (changes.IsSubmissionCloseChanged && normalized.SubmissionCloseAt < competition.SubmissionCloseAt)
@@ -2040,6 +2313,20 @@ public sealed class CompetitionService(
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
                         "VotingCloseAt can only be moved later or kept the same when effective status is SUBMISSION_OPEN.");
+                }
+
+                if (changes.IsResultsPublishedChanged && !IsNullableDateMovedLaterOrEqual(competition.ResultsPublishedAt, normalized.ResultsPublishedAt))
+                {
+                    return new ConfigurationPolicyViolation(
+                        StatusCodes.Status409Conflict,
+                        "ResultsPublishedAt can only be moved later or kept the same when effective status is SUBMISSION_OPEN.");
+                }
+
+                if (changes.IsAppealCloseChanged && !IsNullableDateMovedLaterOrEqual(competition.AppealCloseAt, normalized.AppealCloseAt))
+                {
+                    return new ConfigurationPolicyViolation(
+                        StatusCodes.Status409Conflict,
+                        "AppealCloseAt can only be moved later or kept the same when effective status is SUBMISSION_OPEN.");
                 }
             }
         }
@@ -2138,6 +2425,8 @@ public sealed class CompetitionService(
             IsSubmissionCloseChanged: competition.SubmissionCloseAt != normalized.SubmissionCloseAt,
             IsVotingOpenChanged: competition.VotingOpenAt != normalized.VotingOpenAt,
             IsVotingCloseChanged: competition.VotingCloseAt != normalized.VotingCloseAt,
+            IsResultsPublishedChanged: competition.ResultsPublishedAt != normalized.ResultsPublishedAt,
+            IsAppealCloseChanged: competition.AppealCloseAt != normalized.AppealCloseAt,
             IsCriteriaChanged: isCriteriaChanged);
     }
 
@@ -2221,6 +2510,8 @@ public sealed class CompetitionService(
         if (changes.IsSubmissionCloseChanged) codes.Add("SubmissionCloseAt");
         if (changes.IsVotingOpenChanged) codes.Add("VotingOpenAt");
         if (changes.IsVotingCloseChanged) codes.Add("VotingCloseAt");
+        if (changes.IsResultsPublishedChanged) codes.Add("ResultsPublishedAt");
+        if (changes.IsAppealCloseChanged) codes.Add("AppealCloseAt");
         if (changes.IsCriteriaChanged) codes.Add("ScoringCriteria");
 
         return codes;
@@ -2338,6 +2629,28 @@ public sealed class CompetitionService(
         return string.IsNullOrWhiteSpace(statusCode)
             ? "(UNKNOWN)"
             : statusCode.Trim().ToUpperInvariant();
+    }
+
+    private static string ResolveMonitorActiveStageCode(string? statusCode, string? previousStatusCode)
+    {
+        if (string.Equals(statusCode, StatusPaused, StringComparison.OrdinalIgnoreCase))
+        {
+            return string.IsNullOrWhiteSpace(previousStatusCode)
+                ? "UNKNOWN"
+                : previousStatusCode.Trim().ToUpperInvariant();
+        }
+
+        return string.IsNullOrWhiteSpace(statusCode)
+            ? "UNKNOWN"
+            : statusCode.Trim().ToUpperInvariant();
+    }
+
+    private static bool CanResumePausedCompetition(string? previousStatusCode)
+    {
+        var normalizedPreviousStatus = NullIfWhiteSpace(previousStatusCode)?.ToUpperInvariant();
+        return normalizedPreviousStatus is not null
+            && MentorMonitorStatuses.Contains(normalizedPreviousStatus, StringComparer.OrdinalIgnoreCase)
+            && !string.Equals(normalizedPreviousStatus, StatusPaused, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool AreNullableStringsEqual(string? left, string? right)
@@ -2507,6 +2820,9 @@ public sealed class CompetitionService(
             MentorReviewedByUserId = competition.MentorReviewedByUserId,
             MentorReviewNote = competition.MentorReviewNote,
             CreatedByUserId = competition.CreatedByUserId,
+            CreatedByDisplayName = competition.CreatedByUser?.FullName,
+            CreatedByEmail = competition.CreatedByUser?.Email,
+            CreatedByAvatarUrl = competition.CreatedByUser?.AvatarUrl,
             UpdatedByUserId = competition.UpdatedByUserId,
             PausedAt = competition.PausedAt,
             PausedByUserId = competition.PausedByUserId,
@@ -2545,6 +2861,65 @@ public sealed class CompetitionService(
     {
         return string.Equals(statusCode, StatusClosed, StringComparison.OrdinalIgnoreCase)
             || string.Equals(statusCode, StatusCancelled, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ResolveOrganizerDashboardGroup(string? statusCode)
+    {
+        if (string.Equals(statusCode, StatusClosed, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusCancelled, StringComparison.OrdinalIgnoreCase))
+        {
+            return "completed";
+        }
+
+        if (IsOrganizerDashboardOngoingStatus(statusCode))
+        {
+            return "ongoing";
+        }
+
+        return "draft";
+    }
+
+    private static bool IsOrganizerDashboardOngoingStatus(string? statusCode)
+    {
+        return string.Equals(statusCode, StatusRegistrationOpen, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusSubmissionOpen, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusJudging, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusAwarding, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(statusCode, StatusPaused, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int CalculateTimelineProgressPct(
+        DateTime registrationOpenAt,
+        DateTime submissionCloseAt,
+        DateTime nowUtc)
+    {
+        if (submissionCloseAt <= registrationOpenAt)
+        {
+            return 0;
+        }
+
+        if (nowUtc <= registrationOpenAt)
+        {
+            return 0;
+        }
+
+        if (nowUtc >= submissionCloseAt)
+        {
+            return 100;
+        }
+
+        var totalWindow = submissionCloseAt - registrationOpenAt;
+        if (totalWindow.TotalSeconds <= 0)
+        {
+            return 0;
+        }
+
+        var elapsed = nowUtc - registrationOpenAt;
+        var ratio = elapsed.TotalSeconds / totalWindow.TotalSeconds;
+        var clamped = Math.Clamp(ratio, 0d, 1d);
+        return (int)Math.Round(clamped * 100d, MidpointRounding.AwayFromZero);
     }
 
     private static bool RequiresOrganizerScoringCriteria(string? evaluationModeCode)
@@ -2683,6 +3058,235 @@ public sealed class CompetitionService(
         submission.UpdatedAt = now;
     }
 
+    private async Task<CompetitionTeamActionResponse> ApplyTeamActionAsync(
+        Guid competitionId,
+        Guid teamId,
+        Guid currentUserId,
+        CompetitionTeamActionRequest request,
+        string actionCode,
+        string participantStatusApplied,
+        byte teamStatusCode,
+        string teamSubmissionStatusCode,
+        string auditActionCode,
+        CancellationToken cancellationToken)
+    {
+        var reason = NullIfWhiteSpace(request?.Reason);
+        if (reason is null)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status400BadRequest,
+                "Reason is required.");
+        }
+
+        if (reason.Length > 1000)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status400BadRequest,
+                "Reason must be 1000 characters or fewer.");
+        }
+
+        var competition = await _competitionRepository.GetCompetitionAsync(competitionId, cancellationToken);
+        if (competition is null)
+        {
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound);
+        }
+
+        if (IsTerminalStatus(competition.StatusCode))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Cannot perform team action because competition is CLOSED or CANCELLED.");
+        }
+
+        if (!string.Equals(competition.ParticipationModeCode, ParticipationTeam, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Team actions are only supported when ParticipationModeCode is TEAM.");
+        }
+
+        var team = await _competitionRepository.GetTeamByIdAsync(
+            competitionId,
+            teamId,
+            cancellationToken);
+        if (team is null)
+        {
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Team not found.");
+        }
+
+        if (team.Status == TeamStatusCode.Deleted)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Team is already deleted.");
+        }
+
+        var activeTeamMembers = await _competitionRepository.GetActiveTeamMembersAsync(teamId, cancellationToken);
+        if (activeTeamMembers.Count == 0)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Team has no active members.");
+        }
+
+        var activeMemberUserIds = activeTeamMembers
+            .Select(x => x.UserId)
+            .Where(x => x != Guid.Empty)
+            .Distinct()
+            .ToList();
+
+        var participantsByUser = await _competitionRepository.GetParticipantsByUserIdsAsync(
+            competitionId,
+            activeMemberUserIds,
+            cancellationToken);
+
+        var participantsToUpdate = participantsByUser
+            .Where(x => IsParticipantActiveForAction(x.RegistrationStatusCode))
+            .ToList();
+        if (participantsToUpdate.Count == 0)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Team has no active participants to process.");
+        }
+
+        var now = DateTime.UtcNow;
+        string? submissionStatusApplied = null;
+
+        await using var transaction = await _competitionRepository.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            foreach (var participant in participantsToUpdate)
+            {
+                participant.RegistrationStatusCode = participantStatusApplied;
+                participant.Notes = reason;
+
+                if (string.Equals(participantStatusApplied, ParticipantWithdrawn, StringComparison.OrdinalIgnoreCase))
+                {
+                    participant.WithdrawnAt = now;
+                    participant.DisqualifiedAt = null;
+                }
+                else
+                {
+                    participant.DisqualifiedAt = now;
+                    participant.WithdrawnAt = null;
+                }
+            }
+
+            foreach (var teamMember in activeTeamMembers)
+            {
+                teamMember.State = false;
+                teamMember.IsLeader = false;
+            }
+
+            var teamSubmission = await _competitionRepository.GetTeamSubmissionAsync(
+                competitionId,
+                teamId,
+                cancellationToken);
+            if (teamSubmission is not null)
+            {
+                if (string.Equals(teamSubmissionStatusCode, SubmissionStatusWithdrawn, StringComparison.OrdinalIgnoreCase))
+                {
+                    teamSubmission.StatusCode = SubmissionStatusWithdrawn;
+                    teamSubmission.WithdrawnAt = now;
+                    teamSubmission.DisqualifiedReason = null;
+                }
+                else
+                {
+                    teamSubmission.StatusCode = SubmissionStatusDisqualified;
+                    teamSubmission.DisqualifiedReason = reason;
+                    teamSubmission.WithdrawnAt = null;
+                }
+
+                teamSubmission.UpdatedByUserId = currentUserId;
+                teamSubmission.UpdatedAt = now;
+                submissionStatusApplied = teamSubmission.StatusCode;
+            }
+
+            var previousTeamStatus = team.Status;
+            team.Status = teamStatusCode;
+            team.UpdatedAt = now;
+
+            _competitionRepository.AddAuditLog(BuildAuditLog(
+                actorUserId: currentUserId,
+                actionCode: auditActionCode,
+                entityId: team.TeamId,
+                competitionId: competition.CompetitionId,
+                details: new
+                {
+                    ActionCode = actionCode,
+                    TeamId = team.TeamId,
+                    TeamName = team.TeamName,
+                    TeamPreviousStatus = previousTeamStatus,
+                    TeamNewStatus = teamStatusCode,
+                    AffectedParticipantCount = participantsToUpdate.Count,
+                    ParticipantStatusApplied = participantStatusApplied,
+                    TeamSubmissionStatusApplied = submissionStatusApplied,
+                    Reason = reason
+                }));
+
+            await _competitionRepository.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+
+        try
+        {
+            var notificationMessage = string.Equals(actionCode, TeamActionSuspend, StringComparison.OrdinalIgnoreCase)
+                ? $"Your team in {competition.CompetitionCode} - {competition.Title} was suspended."
+                : $"Your team in {competition.CompetitionCode} - {competition.Title} was removed.";
+            var notificationPayload = participantsToUpdate
+                .Select(x => (
+                    userId: x.UserId,
+                    data: new Dictionary<string, string>
+                    {
+                        ["CompetitionName"] = competition.Title,
+                        ["CompetitionCode"] = competition.CompetitionCode,
+                        ["RemovalType"] = participantStatusApplied,
+                        ["Reason"] = reason,
+                        ["title"] = "Team participation updated",
+                        ["message"] = notificationMessage
+                    }))
+                .ToList();
+
+            await _notificationService.NotifyBulkAsync(
+                payloads: notificationPayload,
+                type: NotificationTypes.ParticipantRemoved,
+                sendEmail: true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to send team action notifications. CompetitionId={CompetitionId}, TeamId={TeamId}, Action={ActionCode}",
+                competitionId,
+                teamId,
+                actionCode);
+        }
+
+        return new CompetitionTeamActionResponse
+        {
+            CompetitionId = competitionId,
+            TeamId = teamId,
+            ActionCode = actionCode,
+            AffectedParticipantCount = participantsToUpdate.Count,
+            ParticipantStatusApplied = participantStatusApplied,
+            TeamStatusCode = teamStatusCode,
+            TeamSubmissionStatusCode = submissionStatusApplied,
+            OccurredAtUtc = now
+        };
+    }
+
+    private static bool IsParticipantActiveForAction(string? registrationStatusCode)
+    {
+        return string.Equals(registrationStatusCode, ParticipantRegistered, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(registrationStatusCode, ParticipantLegacyApproved, StringComparison.OrdinalIgnoreCase);
+    }
+
     private async Task NotifyCompetitionMonitorStatusChangedAsync(
         Competition competition,
         Guid actorUserId,
@@ -2800,6 +3404,8 @@ public sealed class CompetitionService(
         bool IsSubmissionCloseChanged,
         bool IsVotingOpenChanged,
         bool IsVotingCloseChanged,
+        bool IsResultsPublishedChanged,
+        bool IsAppealCloseChanged,
         bool IsCriteriaChanged)
     {
         public bool IsTextFieldChanged =>
@@ -2828,7 +3434,9 @@ public sealed class CompetitionService(
             || IsSubmissionOpenChanged
             || IsSubmissionCloseChanged
             || IsVotingOpenChanged
-            || IsVotingCloseChanged;
+            || IsVotingCloseChanged
+            || IsResultsPublishedChanged
+            || IsAppealCloseChanged;
 
         public bool IsDraftOnlyFieldChanged =>
             IsCompetitionCodeChanged
@@ -2882,7 +3490,9 @@ public sealed class CompetitionService(
         DateTime SubmissionOpenAt,
         DateTime SubmissionCloseAt,
         DateTime? VotingOpenAt,
-        DateTime? VotingCloseAt);
+        DateTime? VotingCloseAt,
+        DateTime? ResultsPublishedAt,
+        DateTime? AppealCloseAt);
 
     private sealed record NormalizedScoringCriterion(
         string CriterionCode,

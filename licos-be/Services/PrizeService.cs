@@ -51,10 +51,9 @@ public class PrizeService : IPrizeService
     public async Task<BaseResponse<PrizeDto>> AddPrizeAsync(CreatePrizeDto dto)
     {
         // Validation: BR-PR-01 & A3
-        if (string.IsNullOrWhiteSpace(dto.PrizeName) || 
-            (string.IsNullOrWhiteSpace(dto.PrizeDescription) && dto.RankFrom == null))
+        if (string.IsNullOrWhiteSpace(dto.PrizeName))
         {
-            return new BaseResponse<PrizeDto> { Success = false, Message = "Vui lòng điền đầy đủ tên phần thưởng và điều kiện đạt giải." };
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Vui lòng điền đầy đủ tên giải thưởng." };
         }
 
         if (dto.Rewards != null && dto.Rewards.Count > 5)
@@ -137,10 +136,9 @@ public class PrizeService : IPrizeService
             return new BaseResponse<PrizeDto> { Success = false, Message = "Không tìm thấy giải thưởng." };
 
         // Validation: BR-PR-01 & A3
-        if (string.IsNullOrWhiteSpace(dto.PrizeName) || 
-            (string.IsNullOrWhiteSpace(dto.PrizeDescription) && dto.RankFrom == null))
+        if (string.IsNullOrWhiteSpace(dto.PrizeName))
         {
-            return new BaseResponse<PrizeDto> { Success = false, Message = "Vui lòng điền đầy đủ tên phần thưởng và điều kiện đạt giải." };
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Vui lòng điền đầy đủ tên giải thưởng." };
         }
 
         if (dto.Rewards != null && dto.Rewards.Count > 5)

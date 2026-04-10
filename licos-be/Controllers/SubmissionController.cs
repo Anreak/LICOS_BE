@@ -1,6 +1,7 @@
 using licos_be.DTOs.Submission;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -25,7 +26,11 @@ namespace licos_be.Controllers;
     [HttpGet("competition/{competitionId}")]
     public async Task<IActionResult> GetSubmissionList(Guid competitionId)
     {
-        var result = await _submissionRepository.GetSubmissionList(competitionId);
+        var userId = GetUserId();
+        if (userId == null)
+            return Unauthorized("User not found");
+
+        var result = await _submissionRepository.GetSubmissionList(competitionId, userId.Value);
         return Ok(result);
     }
 
@@ -156,13 +161,13 @@ namespace licos_be.Controllers;
             var result = await _submissionService.GetVotingSubmissionsAsync(userId.Value, competitionId);
             return Ok(result);
         }
-        catch (UnauthorizedAccessException ex)
+        catch (CompetitionServiceException ex)
         {
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+            return StatusCode(ex.StatusCode, new { message = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (Exception)
         {
-            return BadRequest(new { message = ex.Message });
+            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "Unexpected error while loading voting submissions." });
         }
     }
 
@@ -183,13 +188,13 @@ namespace licos_be.Controllers;
                 dto ?? new VoteSubmissionRequestDto());
             return Ok(result);
         }
-        catch (UnauthorizedAccessException ex)
+        catch (CompetitionServiceException ex)
         {
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+            return StatusCode(ex.StatusCode, new { message = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (Exception)
         {
-            return BadRequest(new { message = ex.Message });
+            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "Unexpected error while voting submission." });
         }
     }
 

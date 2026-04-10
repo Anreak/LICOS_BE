@@ -33,8 +33,44 @@ namespace licos_be.Services
         // =====================================================
         // 1. GET SCORE SHEET
         // =====================================================
-        public async Task<List<CriterionScoreDto>> GetScoreSheet(Guid submissionId, Guid judgeId)
+        //public async Task<List<CriterionScoreDto>> GetScoreSheet(Guid submissionId, Guid judgeId)
+        //{
+        //    var submission = await _submissionRepository.GetById(submissionId);
+
+        //    if (submission == null)
+        //        throw new Exception("Submission not found");
+
+        //    var competitionId = submission.CompetitionId;
+
+        //    var criteria = await _scoreRepository.GetCriteriaByCompetition(competitionId);
+
+        //    var sheet = await _scoreRepository.GetScoreSheet(submissionId, judgeId);
+
+        //    var items = sheet != null
+        //        ? await _scoreRepository.GetScoreItems(sheet.JudgeScoreSheetId)
+        //        : new List<JudgeScoreItem>();
+
+        //    return criteria.Select(c =>
+        //    {
+        //        var item = items.FirstOrDefault(i => i.CriterionId == c.CriterionId);
+
+        //        return new CriterionScoreDto
+        //        {
+        //            CriterionId = c.CriterionId,
+        //            CriterionName = c.CriterionName,
+        //            Description = c.Description,
+        //            MaxScore = c.MaxScore,
+        //            RawScore = item?.RawScore,
+        //            Comment = item?.Comment
+        //        };
+        //    }).ToList();
+        //}
+        // =====================================================
+        // 1. GET SCORE SHEET BY ASSIGNED JUDGE
+        // =====================================================
+        public async Task<List<CriterionScoreDto>> GetScoreSheet(Guid submissionId, Guid organizerUserId)
         {
+            // 1. Lấy submission
             var submission = await _submissionRepository.GetById(submissionId);
 
             if (submission == null)
@@ -42,14 +78,35 @@ namespace licos_be.Services
 
             var competitionId = submission.CompetitionId;
 
+            // 2. Kiểm tra xem organizer này có được assign chấm không
+            var assignment = await _context.CompetitionOrganizerJudges
+                .AsNoTracking()
+                .FirstOrDefaultAsync(cj =>
+                    cj.CompetitionId == competitionId &&
+                    cj.OrganizerUserId == organizerUserId);
+
+            if (assignment == null)
+                throw new UnauthorizedAccessException("This organizer is not assigned to grade this competition.");
+
+            // 3. Lấy tiêu chí của cuộc thi
             var criteria = await _scoreRepository.GetCriteriaByCompetition(competitionId);
 
-            var sheet = await _scoreRepository.GetScoreSheet(submissionId, judgeId);
+            // 4. Lấy phiếu chấm của judge được assign (nếu đã finalize)
+            var sheet = await _context.JudgeScoreSheets
+                .AsNoTracking()
+                .FirstOrDefaultAsync(js =>
+                    js.SubmissionId == submissionId &&
+                    js.JudgeUserId == organizerUserId &&
+                    js.IsFinalized);
 
             var items = sheet != null
-                ? await _scoreRepository.GetScoreItems(sheet.JudgeScoreSheetId)
+                ? await _context.JudgeScoreItems
+                    .AsNoTracking()
+                    .Where(i => i.JudgeScoreSheetId == sheet.JudgeScoreSheetId)
+                    .ToListAsync()
                 : new List<JudgeScoreItem>();
 
+            // 5. Map sang DTO
             return criteria.Select(c =>
             {
                 var item = items.FirstOrDefault(i => i.CriterionId == c.CriterionId);
@@ -93,29 +150,155 @@ namespace licos_be.Services
         // =============================
         //  3. UC-38: GRADE SUBMISSION
         // =============================
-      
+
+        //public async Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request)
+        //{
+        //    if (request.Scores == null || request.Scores.Count == 0)
+        //        throw new Exception("Score list cannot be empty");
+
+        //    var submission = await _submissionRepository.GetById(submissionId);
+        //    if (submission == null)
+        //        throw new Exception("Submission not found");
+
+        //    if (submission.StatusCode == null)
+        //        throw new Exception("Invalid submission state");
+
+        //    // LOCK: chỉ cho chấm 1 lần
+        //    var existing = await _context.JudgeScoreSheets
+        //        .FirstOrDefaultAsync(x =>
+        //            x.SubmissionId == submissionId &&
+        //            x.CompetitionId == submission.CompetitionId &&
+        //            x.IsFinalized);
+
+        //    if (existing != null)
+        //        throw new Exception("Submission already graded. Locked.");
+
+        //    var latestVersion = submission.SubmissionVersions
+        //        .OrderByDescending(v => v.VersionNumber)
+        //        .FirstOrDefault();
+
+        //    if (latestVersion == null)
+        //        throw new Exception("No version found");
+
+        //    var criteria = await _scoreRepository.GetCriteriaByCompetition(submission.CompetitionId);
+
+        //    using var transaction = await _context.Database.BeginTransactionAsync();
+
+        //    try
+        //    {
+        //        decimal rawTotal = 0;
+        //        decimal normalizedTotal = 0;
+
+        //        var sheet = new JudgeScoreSheet
+        //        {
+        //            JudgeScoreSheetId = Guid.NewGuid(),
+        //            CompetitionId = submission.CompetitionId,
+        //            SubmissionId = submissionId,
+        //            ScoredVersionId = latestVersion.SubmissionVersionId,
+        //            JudgeUserId = judgeId,
+        //            CreatedAt = DateTime.UtcNow,
+        //            UpdatedAt = DateTime.UtcNow,
+        //            IsFinalized = true,
+        //            FinalizedAt = DateTime.UtcNow
+        //        };
+
+        //        await _context.JudgeScoreSheets.AddAsync(sheet);
+
+        //        var items = new List<JudgeScoreItem>();
+
+        //        foreach (var s in request.Scores)
+        //        {
+        //            var c = criteria.FirstOrDefault(x => x.CriterionId == s.CriterionId);
+        //            if (c == null)
+        //                throw new Exception("Criterion not found");
+
+        //            if (s.RawScore < 0 || s.RawScore > c.MaxScore)
+        //                throw new Exception($"{c.CriterionName} invalid");
+
+        //            rawTotal += s.RawScore;
+        //            normalizedTotal += (s.RawScore / c.MaxScore) * c.WeightPct;
+
+        //            items.Add(new JudgeScoreItem
+        //            {
+        //                JudgeScoreItemId = Guid.NewGuid(),
+        //                JudgeScoreSheetId = sheet.JudgeScoreSheetId,
+        //                CriterionId = s.CriterionId,
+        //                RawScore = s.RawScore,
+        //                Comment = s.Comment,
+        //                CreatedAt = DateTime.UtcNow
+        //            });
+        //        }
+
+        //        sheet.RawTotalScore = rawTotal;
+        //        sheet.NormalizedScore = normalizedTotal;
+
+        //        await _context.JudgeScoreItems.AddRangeAsync(items);
+
+        //        await _submissionRepository.UpdateSubmissionStatus(
+        //            submissionId,
+        //            SubmissionStatus.Graded.ToString()
+        //        );
+
+        //        await _context.SaveChangesAsync();
+        //        await transaction.CommitAsync();
+
+        //        return "Score saved successfully";
+        //    }
+        //    catch
+        //    {
+        //        await transaction.RollbackAsync();
+        //        throw;
+        //    }
+        //}
+        public enum ScoreSheetStatus
+        {
+            Draft,
+            Finalized
+        }
+
         public async Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request)
         {
-            if (request.Scores == null || request.Scores.Count == 0)
+            if (request?.Scores == null || request.Scores.Count == 0)
                 throw new Exception("Score list cannot be empty");
 
+            // =========================
+            // GET SUBMISSION + COMPETITION
+            // =========================
             var submission = await _submissionRepository.GetById(submissionId);
             if (submission == null)
                 throw new Exception("Submission not found");
 
-            if (submission.StatusCode == null)
-                throw new Exception("Invalid submission state");
+            var competition = await _context.Competitions
+                .FirstOrDefaultAsync(x => x.CompetitionId == submission.CompetitionId);
 
-            // LOCK: chỉ cho chấm 1 lần
+            if (competition == null)
+                throw new Exception("Competition not found");
+
+            // =========================
+            // CHECK JUDGE PERMISSION
+            // =========================
+            var isJudge = await _context.CompetitionOrganizerJudges
+                .AnyAsync(x =>
+                    x.CompetitionId == competition.CompetitionId &&
+                    x.OrganizerUserId == judgeId);
+
+            if (!isJudge)
+                throw new Exception("You are not assigned as judge for this competition");
+
+            // =========================
+            // CHECK DUPLICATE SCORING
+            // =========================
             var existing = await _context.JudgeScoreSheets
-                .FirstOrDefaultAsync(x =>
+                .AnyAsync(x =>
                     x.SubmissionId == submissionId &&
-                    x.CompetitionId == submission.CompetitionId &&
-                    x.IsFinalized);
+                    x.JudgeUserId == judgeId);
 
-            if (existing != null)
-                throw new Exception("Submission already graded. Locked.");
+            if (existing)
+                throw new Exception("You already graded this submission");
 
+            // =========================
+            // GET LATEST VERSION
+            // =========================
             var latestVersion = submission.SubmissionVersions
                 .OrderByDescending(v => v.VersionNumber)
                 .FirstOrDefault();
@@ -123,7 +306,26 @@ namespace licos_be.Services
             if (latestVersion == null)
                 throw new Exception("No version found");
 
+            // =========================
+            // GET CRITERIA
+            // =========================
             var criteria = await _scoreRepository.GetCriteriaByCompetition(submission.CompetitionId);
+            if (criteria == null || criteria.Count == 0)
+                throw new Exception("No scoring criteria defined");
+
+            // =========================
+            // VALIDATE FULL CRITERIA
+            // =========================
+            if (request.Scores.Count != criteria.Count)
+                throw new Exception("You must score all criteria");
+
+            // =========================
+            // VALIDATE DUPLICATE CRITERION
+            // =========================
+            if (request.Scores.Select(x => x.CriterionId).Distinct().Count() != request.Scores.Count)
+                throw new Exception("Duplicate criteria detected");
+
+            var criteriaDict = criteria.ToDictionary(x => x.CriterionId);
 
             using var transaction = await _context.Database.BeginTransactionAsync();
 
@@ -132,6 +334,9 @@ namespace licos_be.Services
                 decimal rawTotal = 0;
                 decimal normalizedTotal = 0;
 
+                // =========================
+                // CREATE JUDGE SCORE SHEET
+                // =========================
                 var sheet = new JudgeScoreSheet
                 {
                     JudgeScoreSheetId = Guid.NewGuid(),
@@ -142,18 +347,24 @@ namespace licos_be.Services
                     CreatedAt = DateTime.UtcNow,
                     UpdatedAt = DateTime.UtcNow,
                     IsFinalized = true,
-                    FinalizedAt = DateTime.UtcNow
+                    FinalizedAt = DateTime.UtcNow,
+                    Status = ScoreSheetStatus.Finalized.ToString()
                 };
 
                 await _context.JudgeScoreSheets.AddAsync(sheet);
 
                 var items = new List<JudgeScoreItem>();
 
+                // =========================
+                // LOOP SCORE ITEMS
+                // =========================
                 foreach (var s in request.Scores)
                 {
-                    var c = criteria.FirstOrDefault(x => x.CriterionId == s.CriterionId);
-                    if (c == null)
+                    if (!criteriaDict.TryGetValue(s.CriterionId, out var c))
                         throw new Exception("Criterion not found");
+
+                    if (c.MaxScore <= 0)
+                        throw new Exception($"Invalid MaxScore for {c.CriterionName}");
 
                     if (s.RawScore < 0 || s.RawScore > c.MaxScore)
                         throw new Exception($"{c.CriterionName} invalid");
@@ -176,16 +387,33 @@ namespace licos_be.Services
                 sheet.NormalizedScore = normalizedTotal;
 
                 await _context.JudgeScoreItems.AddRangeAsync(items);
-
-                await _submissionRepository.UpdateSubmissionStatus(
-                    submissionId,
-                    SubmissionStatus.Graded.ToString()
-                );
-
                 await _context.SaveChangesAsync();
+
+                // =========================
+                // UPDATE SUBMISSION STATUS IF ALL JUDGES HAVE SCORED
+                // =========================
+                var totalJudges = await _context.CompetitionOrganizerJudges
+                    .CountAsync(x => x.CompetitionId == competition.CompetitionId);
+
+                var gradedCount = await _context.JudgeScoreSheets
+                    .CountAsync(x => x.SubmissionId == submissionId && x.IsFinalized);
+
+                if (gradedCount == totalJudges)
+                {
+                    await _submissionRepository.UpdateSubmissionStatus(
+                        submissionId,
+                        SubmissionStatus.Graded.ToString()
+                    );
+                }
+
+                // =========================
+                // NOTE: OfficialScore is NOT calculated here
+                // It will be calculated in FinalizeCompetitionAsync()
+                // =========================
+
                 await transaction.CommitAsync();
 
-                return "Score saved successfully";
+                return "Score submitted successfully";
             }
             catch
             {
@@ -214,9 +442,9 @@ namespace licos_be.Services
 
             ValidateEvaluationMode(competition);
 
-            if (competition.StatusCode != CompetitionStatusCode.Finalized &&
-                competition.StatusCode != "RESULTS_PUBLISHED")
-                throw new Exception("Only allow update after finalized");
+            if (competition.StatusCode != CompetitionStatusCode.StatusScored &&
+                competition.StatusCode != CompetitionStatusCode.Result_Published)
+                throw new Exception("Only allow update after finalized scored");
 
             var sheet = await _context.JudgeScoreSheets
                 .FirstOrDefaultAsync(x =>
@@ -324,23 +552,6 @@ namespace licos_be.Services
         // =====================================================
         // 5. UC-53: View My Competition Score Detail
         // =====================================================
-        //public async Task<List<MyCompetitionDto>> GetMyCompetitions(Guid userId)
-        //{
-        //    var competitions = await _scoreRepository.GetMyCompetitions(userId);
-
-        //    return competitions.Select(c => new MyCompetitionDto
-        //    {
-        //        CompetitionId = c.CompetitionId,
-        //        CompetitionCode = c.CompetitionCode,
-        //        Title = c.Title,
-        //        StatusCode = c.StatusCode,
-        //        ParticipationModeCode = c.ParticipationModeCode,
-        //        OpenAt = c.RegistrationOpenAt,
-        //        CloseAt = c.ClosedAt,
-        //        FinalScore = c.FinalScore,
-        //        RankNumber = c.RankNumber
-        //    }).ToList();
-        //}
         public async Task<List<MyCompetitionDto>> GetMyCompetitions(Guid userId)
         {
             return await _context.Competitions

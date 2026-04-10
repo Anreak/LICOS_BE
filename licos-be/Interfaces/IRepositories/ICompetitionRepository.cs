@@ -20,6 +20,23 @@ public interface ICompetitionRepository
     Task<IReadOnlyCollection<CompetitionResponse>> GetMentorMonitorQueueAsync(
         CancellationToken cancellationToken);
 
+    Task<MentorMonitorMetricsData> GetMentorMonitorMetricsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<MentorMonitorActivityLogResponse>> GetMentorMonitorActivityLogsAsync(
+        Guid competitionId,
+        int take,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<OrganizerDashboardCompetitionData>> GetOrganizerDashboardCompetitionsAsync(
+        Guid organizerUserId,
+        CancellationToken cancellationToken);
+
+    Task<int> GetUnreadNotificationCountAsync(
+        Guid userId,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyCollection<CompetitionParticipantSummaryResponse>> GetParticipantSummariesAsync(
         Guid competitionId,
         CancellationToken cancellationToken);
@@ -58,9 +75,23 @@ public interface ICompetitionRepository
         Guid participantId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<CompetitionParticipant>> GetParticipantsByUserIdsAsync(
+        Guid competitionId,
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyCollection<TeamMember>> GetActiveTeamMembersByUserAsync(
         Guid competitionId,
         Guid userId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<TeamMember>> GetActiveTeamMembersAsync(
+        Guid teamId,
+        CancellationToken cancellationToken);
+
+    Task<Team?> GetTeamByIdAsync(
+        Guid competitionId,
+        Guid teamId,
         CancellationToken cancellationToken);
 
     Task<TeamMember?> GetTeamMemberAsync(
