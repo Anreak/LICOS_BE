@@ -171,13 +171,12 @@ public sealed class CompetitionStatusUpdateService(
                 try
                 {
                     _logger.LogInformation("Starting Awarding Workflow for Competition {CompetitionId}", transitionEvent.CompetitionId);
-                    
-                    //Legacy generate certificate
-                    //// 1. Award Prizes
-                    //await _prizeService.AwardPrizesAsync(transitionEvent.CompetitionId);
 
-                    //// 2. Generate Certificates
-                    //await _certificateService.GenerateBatchAsync(transitionEvent.CompetitionId);
+                    // 1. Award Prizes
+                    await _prizeService.AwardPrizesAsync(transitionEvent.CompetitionId);
+
+                    // 2. Generate Certificates
+                    await _certificateService.GenerateBatchAsync(transitionEvent.CompetitionId);
 
 
                     _logger.LogInformation("Successfully completed Awarding Workflow for Competition {CompetitionId}", transitionEvent.CompetitionId);
