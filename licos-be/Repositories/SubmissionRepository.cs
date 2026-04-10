@@ -15,7 +15,7 @@ namespace licos_be.Repositories
             _context = context;
         }
 
-        public async Task<List<SubmissionListDto>> GetSubmissionList(Guid competitionId)
+        public async Task<List<SubmissionListDto>> GetSubmissionList(Guid competitionId, Guid organizerUserId)
         {
             var submissions = await _context.Submissions
                 .Where(s => s.CompetitionId == competitionId)
@@ -39,18 +39,19 @@ namespace licos_be.Repositories
                         .Select(v => v.VersionLabel)
                         .FirstOrDefault(),
 
-                    // Current Score 
-                    //CurrentScore = s.OfficialScores
-                    //    .Where(x => x.IsPublished)
-                    //    .OrderByDescending(x => x.FinalizedAt)
-                    //    .Select(x => x.FinalScore)
+                    //CurrentScore = s.JudgeScoreSheets
+                    //    .OrderByDescending(x => x.UpdatedAt)
+                    //    .Select(x => (decimal?)x.NormalizedScore)
                     //    .FirstOrDefault()
+
+                    // Current Score => lấy điểm của judge được assign chấm
                     CurrentScore = s.JudgeScoreSheets
-                        .OrderByDescending(x => x.UpdatedAt)
-                        .Select(x => (decimal?)x.NormalizedScore)
+                        .Where(js => js.JudgeUserId == organizerUserId && js.IsFinalized)
+                        .OrderByDescending(js => js.UpdatedAt)
+                        .Select(js => (decimal?)js.NormalizedScore)
                         .FirstOrDefault()
-                })
-                .ToListAsync();
+                        })
+                        .ToListAsync();
 
             return submissions;
         }

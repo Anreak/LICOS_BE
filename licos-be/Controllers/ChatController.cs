@@ -1,5 +1,6 @@
 ﻿using licos_be.DTOs.Chat;
 using licos_be.Interfaces.IServices;
+using licos_be.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -35,6 +36,27 @@ namespace licos_be.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
+        }
+
+        // GET: api/chat/{conversationId}/participants
+        [HttpGet("{conversationId}/participants")]
+        public async Task<IActionResult> GetParticipants(Guid conversationId)
+        {
+            var userId = GetCurrentUserId();
+
+            var result = await _service.GetParticipantsAsync(conversationId, userId);
+
+            return Ok(result);
+        }
+        // GET: api/chat/{conversationId}/me/status
+        [HttpGet("{conversationId}/me/status")]
+        public async Task<IActionResult> GetMyStatus(Guid conversationId)
+        {
+            var userId = GetCurrentUserId();
+
+            var result = await _service.GetMyStatusAsync(conversationId, userId);
+
+            return Ok(result);
         }
 
         // GET: api/chat/{conversationId}/messages
@@ -131,7 +153,51 @@ namespace licos_be.Controllers
                 return BadRequest(new { message = ex.Message });
             }
         }
+        // POST: api/chat/restrict
+        [HttpPost("restrict")]
+        public async Task<IActionResult> RestrictChat([FromBody] RestrictChatRequestDto request)
+        {
+            var userId = GetCurrentUserId();
 
+            await _service.RestrictChatAsync(request.ConversationId, userId, request.TargetUserId,request.DurationMinutes);
+            return Ok(new
+            {
+                message = "User muted successfully"
+            });
+        }
+
+        // POST: api/chat/unrestrict
+        [HttpPost("unrestrict")]
+        public async Task<IActionResult> Unrestrict([FromBody] RestrictChatRequestDto request)
+        {
+            var userId = GetCurrentUserId();
+
+            await _service.UnrestrictChatAsync(request.ConversationId, userId, request.TargetUserId);
+
+            return Ok(new { message = "User unrestricted successfully" });
+        }
+
+        // POST: api/chat/{conversationId}/leave
+        [HttpPost("{conversationId}/leave")]
+        public async Task<IActionResult> Leave(Guid conversationId)
+        {
+            var userId = GetCurrentUserId();
+
+            await _service.LeaveConversationAsync(conversationId, userId);
+
+            return Ok(new { message = "Left conversation" });
+        }
+
+        // POST: api/chat/kick
+        [HttpPost("kick")]
+        public async Task<IActionResult> Kick([FromBody] RestrictChatRequestDto request)
+        {
+            var userId = GetCurrentUserId();
+
+            await _service.KickMemberAsync(request.ConversationId, userId, request.TargetUserId);
+
+            return Ok(new { message = "User kicked" });
+        }
         private Guid GetCurrentUserId()
         {
             var claim = User.FindFirst(ClaimTypes.NameIdentifier)
