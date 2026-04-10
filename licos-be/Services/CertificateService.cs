@@ -262,17 +262,15 @@ public class CertificateService : ICertificateService
                 { CertificateFields.PrizeName, award.Prize?.PrizeName ?? "Award" },
                 { CertificateFields.IssueDate, DateTime.UtcNow.ToString("MMMM dd, yyyy") },
                 { CertificateFields.CertificateId, Guid.NewGuid().ToString("N").Substring(0, 12).ToUpper() },
-                { CertificateFields.AwardNote, award.AwardNote ?? "" }
             };
 
             var certCode = Guid.NewGuid().ToString("N");
-            var verifyUrl = $"https://licos.example.com/verify/{certCode}"; // Should come from config
 
             // Rendering
             var streamData = await _mediaService.GetMediaStreamAsync(template.BackgroundMedia.Url);
             using var image = await SixLabors.ImageSharp.Image.LoadAsync(streamData);
             
-            RenderFields(image, template.CertTemplateFields, data, verifyUrl);
+            RenderFields(image, template.CertTemplateFields, data, certCode);
 
             using var ms = new MemoryStream();
             await image.SaveAsJpegAsync(ms);
@@ -470,7 +468,7 @@ public class CertificateService : ICertificateService
         return false;
     }
 
-    private void RenderFields(SixLabors.ImageSharp.Image image, IEnumerable<CertTemplateField> fields, Dictionary<string, string> data, string? verifyUrl = null)
+    private void RenderFields(SixLabors.ImageSharp.Image image, IEnumerable<CertTemplateField> fields, Dictionary<string, string> data, string? certificateCode = null)
     {
         float paddingPx = 4f * (image.Width / 1000f);
 
@@ -490,7 +488,7 @@ public class CertificateService : ICertificateService
             if (field.FieldName == CertificateFields.QRCode)
             {
                 var frontendUrl = _config["Frontend:BaseUrl"] ?? "https://localhost:7223";
-                var fullUrl = $"{frontendUrl.TrimEnd('/')}/Public/Certificates/Verify?code={Uri.EscapeDataString(verifyUrl ?? "MOCK")}";
+                var fullUrl = $"{frontendUrl.TrimEnd('/')}/Public/Certificates/Verify?code={Uri.EscapeDataString(certificateCode ?? "MOCK")}";
                 RenderQRCode(image, field, paddingPx, fullUrl);
                 continue;
             }

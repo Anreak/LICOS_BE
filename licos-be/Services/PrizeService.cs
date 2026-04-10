@@ -270,10 +270,7 @@ public class PrizeService : IPrizeService
                     PrizeId = prize.PrizeId,
                     CompetitionId = competitionId,
                     SubmissionId = recipient.SubmissionId,
-                    AwardedAt = DateTime.UtcNow,
-                    AwardNote = prize.RankFrom != null 
-                        ? $"Tự động trao giải cho Hạng {recipient.RankNumber}" 
-                        : $"Tự động trao giải khuyến khích: {prize.PrizeName}"
+                    AwardedAt = DateTime.UtcNow
                 };
 
                 // Link to Team (preferred) or User
