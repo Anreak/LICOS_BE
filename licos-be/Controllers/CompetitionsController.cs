@@ -63,6 +63,29 @@ public sealed class CompetitionsController(
         return Ok(queue);
     }
 
+    [HttpGet("organizer/dashboard")]
+    [Authorize(Roles = RoleOrganizer)]
+    public async Task<ActionResult<OrganizerDashboardResponse>> GetOrganizerDashboardAsync(
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var dashboard = await _competitionService.GetOrganizerDashboardAsync(currentUserId, cancellationToken);
+        return Ok(dashboard);
+    }
+
+    [HttpGet("organizer-judge-candidates")]
+    [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
+    public async Task<ActionResult<IReadOnlyCollection<OrganizerJudgeCandidateResponse>>> GetOrganizerJudgeCandidatesAsync(
+        CancellationToken cancellationToken)
+    {
+        var candidates = await _competitionService.GetOrganizerJudgeCandidatesAsync(cancellationToken);
+        return Ok(candidates);
+    }
+
     [HttpGet("{competitionId:guid}/participants")]
     [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
     public async Task<ActionResult<IReadOnlyCollection<CompetitionParticipantSummaryResponse>>> GetParticipantsAsync(
@@ -114,6 +137,74 @@ public sealed class CompetitionsController(
         }
     }
 
+    [HttpPost("{competitionId:guid}/teams/{teamId:guid}/suspend")]
+    [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
+    public async Task<ActionResult<CompetitionTeamActionResponse>> SuspendTeamAsync(
+        Guid competitionId,
+        Guid teamId,
+        [FromBody] CompetitionTeamActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var result = await _competitionService.SuspendTeamAsync(
+                competitionId,
+                teamId,
+                currentUserId,
+                request,
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to suspend team.");
+        }
+    }
+
+    [HttpPost("{competitionId:guid}/teams/{teamId:guid}/remove")]
+    [Authorize(Roles = RoleOrganizer + "," + RoleAdmin)]
+    public async Task<ActionResult<CompetitionTeamActionResponse>> RemoveTeamAsync(
+        Guid competitionId,
+        Guid teamId,
+        [FromBody] CompetitionTeamActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var result = await _competitionService.RemoveTeamAsync(
+                competitionId,
+                teamId,
+                currentUserId,
+                request,
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Unable to remove team.");
+        }
+    }
+
     [HttpGet("{competitionId:guid}", Name = "GetCompetitionById")]
     [Authorize(Roles = RoleOrganizer + "," + RoleMentor)]
     public async Task<ActionResult<CompetitionResponse>> GetByIdAsync(
@@ -124,6 +215,23 @@ public sealed class CompetitionsController(
         {
             var competition = await _competitionService.GetByIdAsync(competitionId, cancellationToken);
             return Ok(competition);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+    }
+
+    [HttpGet("{competitionId:guid}/mentor-monitor")]
+    [Authorize(Roles = RoleMentor)]
+    public async Task<ActionResult<MentorMonitorDetailResponse>> GetMentorMonitorDetailAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var detail = await _competitionService.GetMentorMonitorDetailAsync(competitionId, cancellationToken);
+            return Ok(detail);
         }
         catch (CompetitionServiceException ex)
         {
@@ -600,7 +708,19 @@ public sealed class CompetitionsController(
 
             if (sqlException.Number is >= 50010 and <= 50099)
             {
-                if (sqlException.Number is 50029 or 50030)
+                if (sqlException.Number is 50019
+                    or 50020
+                    or 50021
+                    or 50022
+                    or 50023
+                    or 50024
+                    or 50025
+                    or 50026
+                    or 50029
+                    or 50030
+                    or 50031
+                    or 50034
+                    or 50035)
                 {
                     return Conflict(sqlException.Message);
                 }

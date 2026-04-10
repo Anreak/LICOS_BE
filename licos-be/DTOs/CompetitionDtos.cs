@@ -12,6 +12,12 @@ public sealed class CompetitionUpsertRequest
 
     public string? RulesText { get; init; }
 
+    public required string SubmissionDriveUrl { get; init; }
+
+    public Guid? BannerId { get; init; }
+
+    public IReadOnlyCollection<Guid> OrganizerJudgeUserIds { get; init; } = [];
+
     public required string ParticipationModeCode { get; init; }
 
     public required string EvaluationModeCode { get; init; }
@@ -39,6 +45,10 @@ public sealed class CompetitionUpsertRequest
     public DateTime? VotingOpenAt { get; init; }
 
     public DateTime? VotingCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? AppealCloseAt { get; init; }
 }
 
 public sealed class CompetitionConfigurationUpdateRequest
@@ -96,7 +106,11 @@ public sealed class CompetitionResponse
 
     public string? RulesText { get; init; }
 
-    public string? SubmissionDriveUrl { get; init; }
+    public required string SubmissionDriveUrl { get; init; }
+
+    public Guid? BannerId { get; init; }
+
+    public IReadOnlyCollection<Guid> OrganizerJudgeUserIds { get; init; } = [];
 
     public required string StatusCode { get; init; }
 
@@ -152,6 +166,12 @@ public sealed class CompetitionResponse
 
     public required Guid CreatedByUserId { get; init; }
 
+    public string? CreatedByDisplayName { get; init; }
+
+    public string? CreatedByEmail { get; init; }
+
+    public string? CreatedByAvatarUrl { get; init; }
+
     public Guid? UpdatedByUserId { get; init; }
 
     public DateTime? PausedAt { get; init; }
@@ -165,6 +185,197 @@ public sealed class CompetitionResponse
     public DateTime UpdatedAt { get; init; }
 
     public string? VersionToken { get; init; }
+}
+
+public sealed class OrganizerJudgeCandidateResponse
+{
+    public Guid UserId { get; init; }
+
+    public string Email { get; init; } = string.Empty;
+
+    public string? FullName { get; init; }
+
+    public string? AvatarUrl { get; init; }
+}
+
+public sealed class OrganizerDashboardResponse
+{
+    public DateTime GeneratedAtUtc { get; init; }
+
+    public OrganizerDashboardSummaryResponse Summary { get; init; } = new();
+
+    public IReadOnlyCollection<OrganizerDashboardCompetitionResponse> Competitions { get; init; } = [];
+}
+
+public sealed class OrganizerDashboardSummaryResponse
+{
+    public int TotalCompetitions { get; init; }
+
+    public int ActiveParticipants { get; init; }
+
+    public int PendingSubmissions { get; init; }
+
+    public int UnreadMessages { get; init; }
+}
+
+public sealed class OrganizerDashboardCompetitionResponse
+{
+    public Guid CompetitionId { get; init; }
+
+    public string CompetitionCode { get; init; } = string.Empty;
+
+    public string Title { get; init; } = string.Empty;
+
+    public string StatusCode { get; init; } = string.Empty;
+
+    public string Group { get; init; } = "draft";
+
+    public DateTime RegistrationOpenAt { get; init; }
+
+    public DateTime RegistrationCloseAt { get; init; }
+
+    public DateTime SubmissionOpenAt { get; init; }
+
+    public DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? AppealCloseAt { get; init; }
+
+    public int ParticipantCount { get; init; }
+
+    public int TeamCount { get; init; }
+
+    public int SubmissionCount { get; init; }
+
+    public int UnreadChatCount { get; init; }
+
+    public int TimelineProgressPct { get; init; }
+}
+
+public sealed class OrganizerDashboardCompetitionData
+{
+    public Guid CompetitionId { get; init; }
+
+    public string CompetitionCode { get; init; } = string.Empty;
+
+    public string Title { get; init; } = string.Empty;
+
+    public string StatusCode { get; init; } = string.Empty;
+
+    public DateTime RegistrationOpenAt { get; init; }
+
+    public DateTime RegistrationCloseAt { get; init; }
+
+    public DateTime SubmissionOpenAt { get; init; }
+
+    public DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? AppealCloseAt { get; init; }
+
+    public int ParticipantCount { get; init; }
+
+    public int TeamCount { get; init; }
+
+    public int SubmissionCount { get; init; }
+
+    public int PendingSubmissionCount { get; init; }
+
+    public int UnreadChatCount { get; init; }
+}
+
+public sealed class MentorMonitorDetailResponse
+{
+    public DateTime GeneratedAtUtc { get; init; }
+
+    public MentorMonitorCompetitionResponse Competition { get; init; } = new();
+
+    public MentorMonitorMetricsResponse Metrics { get; init; } = new();
+
+    public MentorMonitorControlsResponse Controls { get; init; } = new();
+
+    public IReadOnlyCollection<MentorMonitorActivityLogResponse> ActivityLogs { get; init; } = [];
+}
+
+public sealed class MentorMonitorCompetitionResponse
+{
+    public Guid CompetitionId { get; init; }
+
+    public string CompetitionCode { get; init; } = string.Empty;
+
+    public string Title { get; init; } = string.Empty;
+
+    public string StatusCode { get; init; } = string.Empty;
+
+    public string? PreviousStatusCode { get; init; }
+
+    public DateTime RegistrationOpenAt { get; init; }
+
+    public DateTime RegistrationCloseAt { get; init; }
+
+    public DateTime SubmissionOpenAt { get; init; }
+
+    public DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime? VotingOpenAt { get; init; }
+
+    public DateTime? VotingCloseAt { get; init; }
+
+    public DateTime? ResultsPublishedAt { get; init; }
+
+    public DateTime? AppealCloseAt { get; init; }
+
+    public DateTime? PausedAt { get; init; }
+
+    public Guid? PausedByUserId { get; init; }
+
+    public string? PauseReason { get; init; }
+}
+
+public sealed class MentorMonitorMetricsResponse
+{
+    public string ActiveStageCode { get; init; } = "UNKNOWN";
+
+    public int RegisteredCount { get; init; }
+
+    public int SubmissionCount { get; init; }
+
+    public int OpenAppealCount { get; init; }
+}
+
+public sealed class MentorMonitorControlsResponse
+{
+    public bool CanSuspend { get; init; }
+
+    public bool CanContinue { get; init; }
+}
+
+public sealed class MentorMonitorActivityLogResponse
+{
+    public Guid AuditLogId { get; init; }
+
+    public DateTime OccurredAtUtc { get; init; }
+
+    public string ActionCode { get; init; } = string.Empty;
+
+    public Guid? ActorUserId { get; init; }
+
+    public string? ActorDisplayName { get; init; }
+
+    public string? ActorEmail { get; init; }
+
+    public string? DetailsJson { get; init; }
+}
+
+public sealed class MentorMonitorMetricsData
+{
+    public int RegisteredCount { get; init; }
+
+    public int SubmissionCount { get; init; }
+
+    public int OpenAppealCount { get; init; }
 }
 
 public sealed class CompetitionConcurrencyConflictResponse
@@ -458,4 +669,28 @@ public sealed class CompetitionParticipantRemoveResponse
     public Guid? TeamId { get; init; }
 
     public string? TeamName { get; init; }
+}
+
+public sealed class CompetitionTeamActionRequest
+{
+    public string? Reason { get; init; }
+}
+
+public sealed class CompetitionTeamActionResponse
+{
+    public Guid CompetitionId { get; init; }
+
+    public Guid TeamId { get; init; }
+
+    public string ActionCode { get; init; } = string.Empty;
+
+    public int AffectedParticipantCount { get; init; }
+
+    public string ParticipantStatusApplied { get; init; } = string.Empty;
+
+    public byte TeamStatusCode { get; init; }
+
+    public string? TeamSubmissionStatusCode { get; init; }
+
+    public DateTime OccurredAtUtc { get; init; }
 }

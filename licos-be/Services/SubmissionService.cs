@@ -2,8 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
 using licos_be.DTOs.Submission;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Services;
 using licos_be.Models;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
 
 namespace licos_be.Services;
 
@@ -11,6 +14,7 @@ public class SubmissionService : ISubmissionService
 {
     private const string SubmissionStatusDisqualified = "DISQUALIFIED";
     private const string SubmissionStatusWithdrawn = "WITHDRAWN";
+    private const string UserStatusActive = "ACTIVE";
     private const string VoteActionToggle = "TOGGLE";
     private const string VoteActionLike = "LIKE";
     private const string VoteActionUnlike = "UNLIKE";
@@ -287,7 +291,7 @@ public class SubmissionService : ISubmissionService
                 x.VotingCloseAt
             })
             .SingleOrDefaultAsync()
-            ?? throw new InvalidOperationException("Competition not found.");
+            ?? throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Competition not found.");
 
         var nowUtc = DateTime.UtcNow;
         var votingConfigured = competition.VotingOpenAt.HasValue && competition.VotingCloseAt.HasValue;
@@ -305,6 +309,7 @@ public class SubmissionService : ISubmissionService
                 x.SubmissionId,
                 x.Title,
                 x.OwnerTypeCode,
+                x.CreatedByUserId,
                 x.LatestSubmittedAt
             })
             .ToListAsync();
@@ -332,18 +337,38 @@ public class SubmissionService : ISubmissionService
                 x.SubmissionId,
                 x.VersionNumber,
                 x.SubmittedAt,
-                x.DemoUrl
+                x.DemoUrl,
+                x.Summary
             })
             .ToListAsync();
 
-        var latestDemoUrlLookup = latestVersionMetadata
+        var latestVersionLookup = latestVersionMetadata
             .GroupBy(x => x.SubmissionId)
             .ToDictionary(
                 g => g.Key,
                 g => g.OrderByDescending(x => x.VersionNumber)
                     .ThenByDescending(x => x.SubmittedAt)
-                    .Select(x => x.DemoUrl)
+                    .Select(x => new
+                    {
+                        x.DemoUrl,
+                        x.Summary
+                    })
                     .FirstOrDefault());
+
+        var ownerUserIds = submissions
+            .Select(x => x.CreatedByUserId)
+            .Distinct()
+            .ToList();
+
+        var ownerAvatarLookup = await _db.Users
+            .AsNoTracking()
+            .Where(x => ownerUserIds.Contains(x.UserId))
+            .Select(x => new
+            {
+                x.UserId,
+                x.AvatarUrl
+            })
+            .ToDictionaryAsync(x => x.UserId, x => x.AvatarUrl);
 
         var rankingLookup = await _db.VwSubmissionRankings
             .AsNoTracking()
@@ -374,9 +399,12 @@ public class SubmissionService : ISubmissionService
                 {
                     SubmissionId = x.SubmissionId,
                     Title = x.Title,
-                    DemoUrl = latestDemoUrlLookup.TryGetValue(x.SubmissionId, out var demoUrl) ? demoUrl : null,
+                    Summary = latestVersionLookup.TryGetValue(x.SubmissionId, out var versionInfo) ? versionInfo?.Summary : null,
+                    DemoUrl = versionInfo?.DemoUrl,
+                    DemoThumbnailUrl = BuildYoutubeThumbnailUrl(versionInfo?.DemoUrl),
                     OwnerTypeCode = x.OwnerTypeCode,
                     OwnerDisplayName = rankingItem?.OwnerDisplayName,
+                    OwnerAvatarUrl = ownerAvatarLookup.TryGetValue(x.CreatedByUserId, out var avatarUrl) ? avatarUrl : null,
                     LatestSubmittedAt = x.LatestSubmittedAt,
                     LikeCount = rankingItem?.LikeCount ?? 0,
                     IsLikedByCurrentUser = activeLikeSubmissionIds.Contains(x.SubmissionId)
@@ -405,25 +433,29 @@ public class SubmissionService : ISubmissionService
 
         var submission = await _db.Submissions
             .FirstOrDefaultAsync(x => x.SubmissionId == submissionId)
-            ?? throw new InvalidOperationException("Submission not found.");
+            ?? throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Submission not found.");
 
         if (string.Equals(submission.StatusCode, SubmissionStatusDisqualified, StringComparison.OrdinalIgnoreCase)
             || string.Equals(submission.StatusCode, SubmissionStatusWithdrawn, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("This submission is not eligible for voting.");
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "This submission is not eligible for voting.");
         }
 
         var competition = await _db.Competitions
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.CompetitionId == submission.CompetitionId)
-            ?? throw new InvalidOperationException("Competition not found.");
+            ?? throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Competition not found.");
 
         var nowUtc = DateTime.UtcNow;
         ValidateVotingWindow(nowUtc, competition.VotingOpenAt, competition.VotingCloseAt);
 
         if (await IsSelfOwnedSubmissionAsync(submission, userId))
         {
-            throw new InvalidOperationException("You cannot like your own submission.");
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "You cannot like your own submission.");
         }
 
         var normalizedAction = NormalizeVoteAction(dto?.Action);
@@ -517,7 +549,7 @@ public class SubmissionService : ISubmissionService
         }
         catch (DbUpdateException ex) when (TryMapVoteDbException(ex, out var mappedMessage))
         {
-            throw new InvalidOperationException(mappedMessage, ex);
+            throw new CompetitionServiceException(StatusCodes.Status409Conflict, mappedMessage);
         }
 
         var likeCount = await _db.SubmissionLikes
@@ -624,12 +656,14 @@ public class SubmissionService : ISubmissionService
 
         if (userStatus is null)
         {
-            throw new UnauthorizedAccessException("User does not exist.");
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "User does not exist.");
         }
 
-        if (!string.Equals(userStatus, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(userStatus, UserStatusActive, StringComparison.OrdinalIgnoreCase))
         {
-            throw new UnauthorizedAccessException("Only ACTIVE users can like/vote submissions.");
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Only ACTIVE users can like/vote submissions.");
         }
     }
 
@@ -637,17 +671,23 @@ public class SubmissionService : ISubmissionService
     {
         if (!votingOpenAt.HasValue || !votingCloseAt.HasValue)
         {
-            throw new InvalidOperationException("Voting window is not configured for this competition.");
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Voting window is not configured for this competition.");
         }
 
         if (nowUtc < votingOpenAt.Value)
         {
-            throw new InvalidOperationException("Voting period has not started yet.");
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Voting period has not started yet.");
         }
 
         if (nowUtc > votingCloseAt.Value)
         {
-            throw new InvalidOperationException("Voting deadline has passed.");
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Voting deadline has passed.");
         }
     }
 
@@ -688,8 +728,39 @@ public class SubmissionService : ISubmissionService
             VoteActionToggle => VoteActionToggle,
             VoteActionLike => VoteActionLike,
             VoteActionUnlike => VoteActionUnlike,
-            _ => throw new InvalidOperationException("Action must be TOGGLE, LIKE, or UNLIKE.")
+            _ => throw new CompetitionServiceException(
+                StatusCodes.Status400BadRequest,
+                "Action must be TOGGLE, LIKE, or UNLIKE.")
         };
+    }
+
+    private static string? BuildYoutubeThumbnailUrl(string? demoUrl)
+    {
+        var youtubeVideoId = ExtractYoutubeVideoId(demoUrl);
+        return youtubeVideoId is null
+            ? null
+            : $"https://img.youtube.com/vi/{youtubeVideoId}/hqdefault.jpg";
+    }
+
+    private static string? ExtractYoutubeVideoId(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return null;
+        }
+
+        var match = Regex.Match(
+            url,
+            @"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})",
+            RegexOptions.IgnoreCase);
+
+        if (!match.Success || match.Groups.Count < 2)
+        {
+            return null;
+        }
+
+        var videoId = match.Groups[1].Value;
+        return videoId.Length == 11 ? videoId : null;
     }
 
     private static bool TryMapVoteDbException(DbUpdateException ex, out string message)

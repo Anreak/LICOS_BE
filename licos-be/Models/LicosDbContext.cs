@@ -33,6 +33,8 @@ public partial class LicosDbContext : DbContext
 
     public virtual DbSet<CompetitionComment> CompetitionComments { get; set; }
 
+    public virtual DbSet<CompetitionOrganizerJudge> CompetitionOrganizerJudges { get; set; }
+
     public virtual DbSet<CompetitionParticipant> CompetitionParticipants { get; set; }
 
     public virtual DbSet<Conversation> Conversations { get; set; }
@@ -232,102 +234,105 @@ public partial class LicosDbContext : DbContext
         });
 
         modelBuilder.Entity<Competition>(entity =>
+{
+    entity.ToTable("Competitions", "competition", tb =>
         {
-            entity.ToTable("Competitions", "competition");
-
-            entity.HasIndex(e => new { e.StatusCode, e.RegistrationOpenAt, e.SubmissionCloseAt }, "IX_Competitions_StatusCode");
-
-            entity.HasIndex(e => e.CompetitionCode, "UQ_Competitions_CompetitionCode").IsUnique();
-
-            entity.Property(e => e.CompetitionId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.AppealCloseAt).HasPrecision(0);
-            entity.Property(e => e.ApprovedAt).HasPrecision(0);
-            entity.Property(e => e.AwardedAt).HasPrecision(0);
-            entity.Property(e => e.ClosedAt).HasPrecision(0);
-            entity.Property(e => e.CompetitionCode)
-                .HasMaxLength(40)
-                .IsUnicode(false);
-            entity.Property(e => e.CreatedAt)
-                .HasPrecision(0)
-                .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.EvaluationModeCode)
-                .HasMaxLength(20)
-                .IsUnicode(false);
-            entity.Property(e => e.FundingSourceCode)
-                .HasMaxLength(16)
-                .IsUnicode(false)
-                .HasDefaultValue("LAB");
-            entity.Property(e => e.LikeWeightPct).HasColumnType("decimal(5, 2)");
-            entity.Property(e => e.MentorReviewNote).HasMaxLength(1000);
-            entity.Property(e => e.MentorReviewedAt).HasPrecision(0);
-            entity.Property(e => e.MentorReviewRequestedAt).HasPrecision(0);
-            entity.Property(e => e.MentorReviewStatusCode)
-                .HasMaxLength(16)
-                .IsUnicode(false)
-                .HasDefaultValue("NOT_REQUESTED");
-            entity.Property(e => e.OrganizerWeightPct)
-                .HasDefaultValue(100.00m)
-                .HasColumnType("decimal(5, 2)");
-            entity.Property(e => e.ParticipationModeCode)
-                .HasMaxLength(16)
-                .IsUnicode(false);
-            entity.Property(e => e.PauseReason).HasMaxLength(1000);
-            entity.Property(e => e.PausedAt).HasPrecision(0);
-            entity.Property(e => e.PreviousStatusCode)
-                .HasMaxLength(32)
-                .IsUnicode(false);
-            entity.Property(e => e.RegistrationCloseAt).HasPrecision(0);
-            entity.Property(e => e.RegistrationOpenAt).HasPrecision(0);
-            entity.Property(e => e.ResultsPublishedAt).HasPrecision(0);
-            entity.Property(e => e.RowVersion)
-                .IsRowVersion()
-                .IsConcurrencyToken();
-            entity.Property(e => e.StatusCode)
-                .HasMaxLength(32)
-                .IsUnicode(false)
-                .HasDefaultValue("DRAFT");
-            entity.Property(e => e.SubmissionCloseAt).HasPrecision(0);
-            entity.Property(e => e.SubmissionOpenAt).HasPrecision(0);
-            entity.Property(e => e.Summary).HasMaxLength(1000);
-            entity.Property(e => e.TotalBudgetVnd)
-                .HasDefaultValue(0m)
-                .HasColumnType("decimal(18, 2)");
-            entity.Property(e => e.Title).HasMaxLength(200);
-            entity.Property(e => e.UpdatedAt)
-                .HasPrecision(0)
-                .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.VotingCloseAt).HasPrecision(0);
-            entity.Property(e => e.VotingOpenAt).HasPrecision(0);
-
-            entity.HasOne(d => d.ApprovedByUser).WithMany(p => p.CompetitionApprovedByUsers)
-                .HasForeignKey(d => d.ApprovedByUserId)
-                .HasConstraintName("FK_Competitions_ApprovedByUser");
-
-            entity.HasOne(d => d.CreatedByUser).WithMany(p => p.CompetitionCreatedByUsers)
-                .HasForeignKey(d => d.CreatedByUserId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_Competitions_CreatedByUser");
-
-            entity.HasOne(d => d.MentorReviewRequestedByUser).WithMany(p => p.CompetitionMentorReviewRequestedByUsers)
-                .HasForeignKey(d => d.MentorReviewRequestedByUserId)
-                .HasConstraintName("FK_Competitions_MentorReviewRequestedByUser");
-
-            entity.HasOne(d => d.MentorReviewedByUser).WithMany(p => p.CompetitionMentorReviewedByUsers)
-                .HasForeignKey(d => d.MentorReviewedByUserId)
-                .HasConstraintName("FK_Competitions_MentorReviewedByUser");
-
-            entity.HasOne(d => d.PausedByUser).WithMany(p => p.CompetitionPausedByUsers)
-                .HasForeignKey(d => d.PausedByUserId)
-                .HasConstraintName("FK_Competitions_PausedByUser");
-
-            entity.HasOne(d => d.UpdatedByUser).WithMany(p => p.CompetitionUpdatedByUsers)
-                .HasForeignKey(d => d.UpdatedByUserId)
-                .HasConstraintName("FK_Competitions_UpdatedByUser");
-
-            entity.HasOne(d => d.Banner).WithMany()
-                .HasForeignKey(d => d.BannerId)
-                .HasConstraintName("FK_Competitions_Banner");
+            tb.HasTrigger("trg_Competitions_EnforceStatusBasedEditPolicy");
+            tb.HasTrigger("trg_Competitions_EnsureOrganizerJudges");
         });
+
+    entity.HasIndex(e => new { e.StatusCode, e.RegistrationOpenAt, e.SubmissionCloseAt }, "IX_Competitions_StatusCode");
+
+    entity.HasIndex(e => e.CompetitionCode, "UQ_Competitions_CompetitionCode").IsUnique();
+
+    entity.Property(e => e.CompetitionId).HasDefaultValueSql("(newsequentialid())");
+    entity.Property(e => e.AppealCloseAt).HasPrecision(0);
+    entity.Property(e => e.ApprovedAt).HasPrecision(0);
+    entity.Property(e => e.AwardedAt).HasPrecision(0);
+    entity.Property(e => e.ClosedAt).HasPrecision(0);
+    entity.Property(e => e.CompetitionCode)
+        .HasMaxLength(40)
+        .IsUnicode(false);
+    entity.Property(e => e.CreatedAt)
+        .HasPrecision(0)
+        .HasDefaultValueSql("(sysutcdatetime())");
+    entity.Property(e => e.EvaluationModeCode)
+        .HasMaxLength(20)
+        .IsUnicode(false);
+    entity.Property(e => e.FundingSourceCode)
+        .HasMaxLength(16)
+        .IsUnicode(false)
+        .HasDefaultValue("LAB");
+    entity.Property(e => e.LikeWeightPct).HasColumnType("decimal(5, 2)");
+    entity.Property(e => e.MentorReviewNote).HasMaxLength(1000);
+    entity.Property(e => e.MentorReviewRequestedAt).HasPrecision(0);
+    entity.Property(e => e.MentorReviewStatusCode)
+        .HasMaxLength(16)
+        .IsUnicode(false)
+        .HasDefaultValue("NOT_REQUESTED");
+    entity.Property(e => e.MentorReviewedAt).HasPrecision(0);
+    entity.Property(e => e.OrganizerWeightPct)
+        .HasDefaultValue(100.00m)
+        .HasColumnType("decimal(5, 2)");
+    entity.Property(e => e.ParticipationModeCode)
+        .HasMaxLength(16)
+        .IsUnicode(false);
+    entity.Property(e => e.PauseReason).HasMaxLength(1000);
+    entity.Property(e => e.PausedAt).HasPrecision(0);
+    entity.Property(e => e.PreviousStatusCode)
+        .HasMaxLength(32)
+        .IsUnicode(false);
+    entity.Property(e => e.RegistrationCloseAt).HasPrecision(0);
+    entity.Property(e => e.RegistrationOpenAt).HasPrecision(0);
+    entity.Property(e => e.ResultsPublishedAt).HasPrecision(0);
+    entity.Property(e => e.RowVersion)
+        .IsRowVersion()
+        .IsConcurrencyToken();
+    entity.Property(e => e.StatusCode)
+        .HasMaxLength(32)
+        .IsUnicode(false)
+        .HasDefaultValue("DRAFT");
+    entity.Property(e => e.SubmissionCloseAt).HasPrecision(0);
+    entity.Property(e => e.SubmissionDriveUrl).HasMaxLength(1000);
+    entity.Property(e => e.SubmissionOpenAt).HasPrecision(0);
+    entity.Property(e => e.Summary).HasMaxLength(1000);
+    entity.Property(e => e.Title).HasMaxLength(200);
+    entity.Property(e => e.TotalBudgetVnd).HasColumnType("decimal(18, 2)");
+    entity.Property(e => e.UpdatedAt)
+        .HasPrecision(0)
+        .HasDefaultValueSql("(sysutcdatetime())");
+    entity.Property(e => e.VotingCloseAt).HasPrecision(0);
+    entity.Property(e => e.VotingOpenAt).HasPrecision(0);
+
+    entity.HasOne(d => d.ApprovedByUser).WithMany(p => p.CompetitionApprovedByUsers)
+        .HasForeignKey(d => d.ApprovedByUserId)
+        .HasConstraintName("FK_Competitions_ApprovedByUser");
+
+    entity.HasOne(d => d.Banner).WithMany(p => p.Competitions)
+        .HasForeignKey(d => d.BannerId)
+        .HasConstraintName("FK_Competitions_Banner");
+
+    entity.HasOne(d => d.CreatedByUser).WithMany(p => p.CompetitionCreatedByUsers)
+        .HasForeignKey(d => d.CreatedByUserId)
+        .OnDelete(DeleteBehavior.ClientSetNull)
+        .HasConstraintName("FK_Competitions_CreatedByUser");
+
+    entity.HasOne(d => d.MentorReviewRequestedByUser).WithMany(p => p.CompetitionMentorReviewRequestedByUsers)
+        .HasForeignKey(d => d.MentorReviewRequestedByUserId)
+        .HasConstraintName("FK_Competitions_MentorReviewRequestedByUser");
+
+    entity.HasOne(d => d.MentorReviewedByUser).WithMany(p => p.CompetitionMentorReviewedByUsers)
+        .HasForeignKey(d => d.MentorReviewedByUserId)
+        .HasConstraintName("FK_Competitions_MentorReviewedByUser");
+
+    entity.HasOne(d => d.PausedByUser).WithMany(p => p.CompetitionPausedByUsers)
+        .HasForeignKey(d => d.PausedByUserId)
+        .HasConstraintName("FK_Competitions_PausedByUser");
+
+    entity.HasOne(d => d.UpdatedByUser).WithMany(p => p.CompetitionUpdatedByUsers)
+        .HasForeignKey(d => d.UpdatedByUserId)
+        .HasConstraintName("FK_Competitions_UpdatedByUser");
+});
 
         modelBuilder.Entity<Media>(entity =>
         {
@@ -392,6 +397,33 @@ public partial class LicosDbContext : DbContext
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_CompetitionComments_User");
         });
+
+        modelBuilder.Entity<CompetitionOrganizerJudge>(entity =>
+{
+    entity.ToTable("CompetitionOrganizerJudges", "competition", tb => tb.HasTrigger("trg_CompetitionOrganizerJudges_EnforcePolicy"));
+
+    entity.HasIndex(e => new { e.CompetitionId, e.OrganizerUserId }, "UQ_CompetitionOrganizerJudges_CompetitionOrganizer").IsUnique();
+
+    entity.Property(e => e.CompetitionOrganizerJudgeId).HasDefaultValueSql("(newsequentialid())");
+    entity.Property(e => e.AssignedAt)
+        .HasPrecision(0)
+        .HasDefaultValueSql("(sysutcdatetime())");
+
+    entity.HasOne(d => d.AssignedByUser).WithMany(p => p.CompetitionOrganizerJudgeAssignedByUsers)
+        .HasForeignKey(d => d.AssignedByUserId)
+        .OnDelete(DeleteBehavior.ClientSetNull)
+        .HasConstraintName("FK_CompetitionOrganizerJudges_AssignedByUser");
+
+    entity.HasOne(d => d.Competition).WithMany(p => p.CompetitionOrganizerJudges)
+        .HasForeignKey(d => d.CompetitionId)
+        .OnDelete(DeleteBehavior.ClientSetNull)
+        .HasConstraintName("FK_CompetitionOrganizerJudges_Competition");
+
+    entity.HasOne(d => d.OrganizerUser).WithMany(p => p.CompetitionOrganizerJudgeOrganizerUsers)
+        .HasForeignKey(d => d.OrganizerUserId)
+        .OnDelete(DeleteBehavior.ClientSetNull)
+        .HasConstraintName("FK_CompetitionOrganizerJudges_OrganizerUser");
+});
 
         modelBuilder.Entity<CompetitionParticipant>(entity =>
         {
@@ -494,6 +526,8 @@ public partial class LicosDbContext : DbContext
                 .HasMaxLength(20)
                 .IsUnicode(false)
                 .HasDefaultValue("MEMBER");
+            entity.Property(e => e.LastReadAt).HasPrecision(0)
+                .IsRequired(false);
 
             entity.HasOne(d => d.Conversation).WithMany(p => p.ConversationParticipants)
                 .HasForeignKey(d => d.ConversationId)
@@ -866,7 +900,10 @@ public partial class LicosDbContext : DbContext
         {
             entity.HasKey(e => e.CriterionId);
 
-            entity.ToTable("ScoringCriteria", "competition");
+            entity.ToTable("ScoringCriteria", "competition", tb =>
+            {
+                tb.HasTrigger("trg_ScoringCriteria_EnforceDraftOnlyEdit");
+            });
 
             entity.HasIndex(e => new { e.CompetitionId, e.CriterionCode }, "UQ_ScoringCriteria_CompetitionCode").IsUnique();
 
@@ -1167,30 +1204,36 @@ public partial class LicosDbContext : DbContext
         });
 
         modelBuilder.Entity<User>(entity =>
-        {
-            entity.ToTable("Users", "auth");
+{
+    entity.ToTable("Users", "auth");
 
-            entity.HasIndex(e => new { e.Status, e.Email }, "IX_Users_Status_Email");
+    entity.HasIndex(e => new { e.Status, e.Email }, "IX_Users_Status_Email");
 
-            entity.HasIndex(e => e.Email, "UQ_Users_Email").IsUnique();
+    entity.HasIndex(e => e.Email, "UQ_Users_Email").IsUnique();
 
-            entity.Property(e => e.UserId).HasDefaultValueSql("(newsequentialid())");
-            entity.Property(e => e.AvatarUrl).HasMaxLength(1000);
-            entity.Property(e => e.CreatedAt)
-                .HasPrecision(0)
-                .HasDefaultValueSql("(sysutcdatetime())");
-            entity.Property(e => e.Email).HasMaxLength(320);
-            entity.Property(e => e.FullName).HasMaxLength(200);
-            entity.Property(e => e.GoogleSub).HasMaxLength(128);
-            entity.Property(e => e.RowVersion)
-                .IsRowVersion()
-                .IsConcurrencyToken();
-            entity.Property(e => e.Status)
-                .HasMaxLength(20)
-                .HasDefaultValue("PENDING");
-            entity.Property(e => e.TimeZoneId).HasMaxLength(64);
-            entity.Property(e => e.TimeZoneUpdatedAt).HasPrecision(0);
-        });
+    entity.Property(e => e.UserId).HasDefaultValueSql("(newsequentialid())");
+    entity.Property(e => e.AvatarUrl).HasMaxLength(1000);
+    entity.Property(e => e.Contact).HasMaxLength(255);
+    entity.Property(e => e.CreatedAt)
+        .HasPrecision(0)
+        .HasDefaultValueSql("(sysutcdatetime())");
+    entity.Property(e => e.Email).HasMaxLength(320);
+    entity.Property(e => e.FullName).HasMaxLength(200);
+    entity.Property(e => e.GoogleSub).HasMaxLength(128);
+    entity.Property(e => e.IsContactPublic).HasDefaultValue(true);
+    entity.Property(e => e.RowVersion)
+        .IsRowVersion()
+        .IsConcurrencyToken();
+    entity.Property(e => e.Status)
+        .HasMaxLength(20)
+        .HasDefaultValue("PENDING");
+    entity.Property(e => e.TimeZoneId).HasMaxLength(64);
+    entity.Property(e => e.TimeZoneUpdatedAt).HasPrecision(0);
+
+    entity.HasOne(d => d.AvatarMedia).WithMany(p => p.Users)
+        .HasForeignKey(d => d.AvatarMediaId)
+        .HasConstraintName("FK_Users_AvatarMedia");
+});
 
         modelBuilder.Entity<UserSystemRole>(entity =>
         {
