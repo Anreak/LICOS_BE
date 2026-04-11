@@ -348,7 +348,6 @@ namespace licos_be.Services
                     UpdatedAt = DateTime.UtcNow,
                     IsFinalized = true,
                     FinalizedAt = DateTime.UtcNow,
-                    Status = ScoreSheetStatus.Finalized.ToString()
                 };
 
                 await _context.JudgeScoreSheets.AddAsync(sheet);

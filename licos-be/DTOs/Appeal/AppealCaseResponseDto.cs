@@ -26,5 +26,11 @@ public class AppealCaseResponseDto
     public DateTime? AppealCloseAt { get; set; }
     public byte[] RowVersion { get; set; } = null!;
 
+    public decimal? FinalResolvedScore { get; set; }
+    public int TotalJudgesRequired { get; set; }
+    public int TotalJudgesResponded { get; set; }
+    public bool CurrentUserHasResolved { get; set; }
+    public string? CurrentUserEventTypeCode { get; set; }
+
     public List<AppealEventResponseDto> Events { get; set; } = new();
 }

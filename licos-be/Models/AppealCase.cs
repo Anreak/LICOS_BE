@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace licos_be.Models;
@@ -36,6 +36,12 @@ public partial class AppealCase
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }
+
+    public decimal? FinalResolvedScore { get; set; }
+
+    public int TotalJudgesRequired { get; set; }
+
+    public int TotalJudgesResponded { get; set; }
 
     public byte[] RowVersion { get; set; } = null!;
 
