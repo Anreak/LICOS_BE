@@ -66,7 +66,7 @@ namespace licos_be.Services
         //    }).ToList();
         //}
         // =====================================================
-        // 1. GET SCORE SHEET BY ASSIGNED JUDGE
+        // 1. GET SCORE SHEET BY ASSIGNED JUDGEScore list cannot be empty"
         // =====================================================
         public async Task<List<CriterionScoreDto>> GetScoreSheet(Guid submissionId, Guid organizerUserId)
         {
@@ -86,7 +86,7 @@ namespace licos_be.Services
                     cj.OrganizerUserId == organizerUserId);
 
             if (assignment == null)
-                throw new UnauthorizedAccessException("This organizer is not assigned to grade this competition.");
+                throw new Exception("You are not assigned as judge for this competition");
 
             // 3. Lấy tiêu chí của cuộc thi
             var criteria = await _scoreRepository.GetCriteriaByCompetition(competitionId);
@@ -151,9 +151,7 @@ namespace licos_be.Services
         //  3. UC-38: GRADE SUBMISSION
         // =============================     
         public async Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request)
-        {
-            if (request?.Scores == null || request.Scores.Count == 0)
-                throw new Exception("Score list cannot be empty");
+        {        
 
             var submission = await _submissionRepository.GetById(submissionId);
             if (submission == null)
@@ -176,6 +174,9 @@ namespace licos_be.Services
             if (!isJudge)
                 throw new Exception("You are not assigned as judge for this competition");
 
+            if (request?.Scores == null || request.Scores.Count == 0)
+                throw new Exception("Score list cannot be empty");
+
             var existing = await _context.JudgeScoreSheets
                 .AnyAsync(x =>
                     x.SubmissionId == submissionId &&
@@ -197,8 +198,9 @@ namespace licos_be.Services
 
             if (request.Scores.Count != criteria.Count)
                 throw new Exception("You must score all criteria");
+            if (request.Scores.Any(s => s.RawScore == null))
+                throw new Exception("You must score all criteria");
 
-   
             if (request.Scores.Select(x => x.CriterionId).Distinct().Count() != request.Scores.Count)
                 throw new Exception("Duplicate criteria detected");
 
@@ -235,18 +237,20 @@ namespace licos_be.Services
                     if (c.MaxScore <= 0)
                         throw new Exception($"Invalid MaxScore for {c.CriterionName}");
 
-                    if (s.RawScore < 0 || s.RawScore > c.MaxScore)
+                    var score = s.RawScore ?? throw new Exception("You must score all criteria");
+
+                    if (score < 0 || score > c.MaxScore)
                         throw new Exception($"{c.CriterionName} invalid");
 
-                    rawTotal += s.RawScore;
-                    normalizedTotal += (s.RawScore / c.MaxScore) * c.WeightPct;
+                    rawTotal += score;
+                    normalizedTotal += (score / c.MaxScore) * c.WeightPct;
 
                     items.Add(new JudgeScoreItem
                     {
                         JudgeScoreItemId = Guid.NewGuid(),
                         JudgeScoreSheetId = sheet.JudgeScoreSheetId,
                         CriterionId = s.CriterionId,
-                        RawScore = s.RawScore,
+                        RawScore = score,
                         Comment = s.Comment,
                         CreatedAt = DateTime.UtcNow
                     });
@@ -350,18 +354,20 @@ namespace licos_be.Services
                     if (c == null)
                         throw new Exception("Criterion not found");
 
-                    if (s.RawScore < 0 || s.RawScore > c.MaxScore)
+                    var score = s.RawScore ?? throw new Exception("You must score all criteria");
+
+                    if (score < 0 || score > c.MaxScore)
                         throw new Exception($"{c.CriterionName} invalid");
 
-                    rawTotal += s.RawScore;
-                    normalizedTotal += (s.RawScore / c.MaxScore) * c.WeightPct;
+                    rawTotal += score;
+                    normalizedTotal += (score / c.MaxScore) * c.WeightPct;
 
                     newItems.Add(new JudgeScoreItem
                     {
                         JudgeScoreItemId = Guid.NewGuid(),
                         JudgeScoreSheetId = sheet.JudgeScoreSheetId,
                         CriterionId = s.CriterionId,
-                        RawScore = s.RawScore,
+                        RawScore = score,
                         Comment = s.Comment,
                         CreatedAt = DateTime.UtcNow
                     });

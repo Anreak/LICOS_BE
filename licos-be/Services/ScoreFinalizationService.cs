@@ -450,6 +450,8 @@ namespace licos_be.Services
 
                 // 15. COMMIT
                 await transaction.CommitAsync();
+
+                return "Competition score and ranking finalized successfully.";
             }
             catch
             {

@@ -31,6 +31,8 @@ namespace licos_be.Constants
 
         // Competition Participant Notifications
         public const string ParticipantRemoved = "PARTICIPANT_REMOVED";
+
+        public const string CompetitionClosed = "COMPETITION_CLOSED";
     }
 }
 

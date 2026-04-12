@@ -16,12 +16,14 @@ namespace licos_be.Services
         private readonly LicosDbContext _context;
         private readonly IFinalizeRepository _repo;
         private readonly ILogger<FinalizeCompetitionService> _logger;
+        private readonly INotificationService _notificationService;
 
-        public FinalizeCompetitionService(LicosDbContext context, IFinalizeRepository repo, ILogger<FinalizeCompetitionService> logger)
+        public FinalizeCompetitionService(LicosDbContext context, IFinalizeRepository repo, ILogger<FinalizeCompetitionService> logger, INotificationService notificationService)
         {
             _context = context;
             _repo = repo;
             _logger = logger;
+            _notificationService = notificationService;
         }
 
         public async Task<FinalizeReportDto> GetFinalizeCompetitionPreviewAsync(Guid competitionId, Guid userId)
@@ -209,15 +211,18 @@ namespace licos_be.Services
                 {
                     ["title"] = "Cuộc thi đã kết thúc",
                     ["message"] = $"Cuộc thi {competition.Title} đã chính thức kết thúc.",
-                    ["CompetitionId"] = competitionId.ToString()
+                    ["CompetitionId"] = competitionId.ToString(),
+                    ["CompetitionTitle"] = competition.Title,
                 }
             )).ToList();
 
-            // nếu bạn có service
             // await _notificationService.NotifyBulkAsync(payloads, NotificationTypes.CompetitionClosed);
-
+            _context.Competitions.Update(competition);
             await _repo.SaveChangesAsync();
-
+            await _notificationService.NotifyBulkAsync(
+                payloads,
+                NotificationTypes.CompetitionClosed
+            );
             return new FinalizeCompetitionResultDto
             {
                 CompetitionId = competition.CompetitionId,
