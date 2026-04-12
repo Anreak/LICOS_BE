@@ -1,9 +1,11 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using licos_be.Models;
 
 namespace licos_be.Interfaces.Repositories;
 
 public interface ITeamRepository
 {
+    Task<IDbContextTransaction> BeginTransactionAsync();
     Task<Team?> GetTeamByIdAsync(Guid teamId);
     Task<Team?> GetTeamWithMembersAndCompetitionAsync(Guid teamId);
     Task<IEnumerable<Team>> GetActiveTeamsByCompetitionIdAsync(Guid competitionId);

@@ -106,7 +106,7 @@ public class TeamController : ControllerBase
         catch (UnauthorizedAccessException ex) { return Forbid(ex.Message); }
         catch (DbUpdateConcurrencyException ex) 
         { 
-            if (ex.Message.Contains("previously declined")) return Conflict(ex.Message);
+            if (ex.Message.Contains("từ chối") || ex.Message.Contains("Force=true")) return Conflict(ex.Message);
             return Conflict("Có lỗi xảy ra do trạng thái đội đã thay đổi. Vui lòng thử lại."); 
         }
         catch (InvalidOperationException ex) { return BadRequest(ex.Message); }

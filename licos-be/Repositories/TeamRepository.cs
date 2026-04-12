@@ -2,6 +2,7 @@ using licos_be.Interfaces.Repositories;
 using licos_be.Constants;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace licos_be.Repositories;
 
@@ -12,6 +13,11 @@ public class TeamRepository : ITeamRepository
     public TeamRepository(LicosDbContext context)
     {
         _context = context;
+    }
+
+    public async Task<IDbContextTransaction> BeginTransactionAsync()
+    {
+        return await _context.Database.BeginTransactionAsync();
     }
 
     public async Task<Team?> GetTeamByIdAsync(Guid teamId)

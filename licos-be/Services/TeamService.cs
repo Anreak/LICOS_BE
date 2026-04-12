@@ -206,6 +206,7 @@ public class TeamService : ITeamService
 
         await _teamRepo.UpdateTeamAsync(team);
         await _teamRepo.SaveChangesAsync();
+        await BroadcastTeamUpdatedAsync(teamId, leaderId);
     }
 
     public async Task DeleteTeamAsync(Guid leaderId, Guid teamId)
@@ -230,6 +231,43 @@ public class TeamService : ITeamService
         await _teamRepo.RemoveTeamAsync(team);
         await _teamRepo.SaveChangesAsync();
 
+        // 1. Notify original members (TEAM_KICKED) - triggers redirection to home for members
+        var memberIds = team.TeamMembers
+            .Where(tm => tm.UserId != leaderId)
+            .Select(tm => tm.UserId)
+            .Distinct()
+            .ToList();
+
+        var memberPayload = new
+        {
+            Type = "TEAM_KICKED",
+            CompetitionId = team.CompetitionId,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        foreach (var uid in memberIds)
+        {
+            await _notificationService.SendToUser(uid, memberPayload);
+        }
+
+        // 2. Notify pending invitees (TEAM_INVITE_CANCELED) - triggers reload for invited users
+        var inviteeIds = team.TeamInvites
+            .Where(ti => ti.State == (byte)InviteState.Pending)
+            .Select(ti => ti.ReceiverId)
+            .Distinct()
+            .ToList();
+
+        var invitePayload = new
+        {
+            Type = "TEAM_INVITE_CANCELED",
+            CompetitionId = team.CompetitionId,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        foreach (var uid in inviteeIds)
+        {
+            await _notificationService.SendToUser(uid, invitePayload);
+        }
     }
 
     public async Task InviteMemberAsync(Guid leaderId, Guid teamId, InviteMemberDto dto)
@@ -340,6 +378,7 @@ public class TeamService : ITeamService
         );
 
         await _teamRepo.SaveChangesAsync();
+        await BroadcastTeamUpdatedAsync(teamId, leaderId);
     }
 
     public async Task RemoveMemberAsync(Guid leaderId, Guid teamId, Guid userId)
@@ -361,6 +400,15 @@ public class TeamService : ITeamService
                 pendingInvite.State = (byte)InviteState.Voided;
                 await _teamRepo.UpdateTeamInviteAsync(pendingInvite);
                 await _teamRepo.SaveChangesAsync();
+
+                // Trigger redirection for the invited user (Real-time only, no DB insert)
+                await _notificationService.SendToUser(userId, new { 
+                    Type = "TEAM_INVITE_CANCELED", 
+                    CompetitionId = team.CompetitionId,
+                    CreatedAt = DateTime.UtcNow 
+                });
+
+                await BroadcastTeamUpdatedAsync(teamId, leaderId, userId);
                 return;
             }
             throw new KeyNotFoundException("Không tìm thấy thành viên hoặc lời mời đang chờ trong đội.");
@@ -399,6 +447,15 @@ public class TeamService : ITeamService
         }
 
         await _teamRepo.SaveChangesAsync();
+        
+        // Notify the removed member separately to trigger redirection
+        await _notificationService.SendToUser(userId, new { 
+            Type = "TEAM_KICKED", 
+            CompetitionId = team.CompetitionId,
+            CreatedAt = DateTime.UtcNow 
+        });
+
+        await BroadcastTeamUpdatedAsync(teamId, leaderId, userId);
     }
 
     public async Task RespondInviteAsync(Guid userId, Guid teamId, RespondInviteDto dto)
@@ -500,6 +557,7 @@ public class TeamService : ITeamService
         }
 
         await _teamRepo.SaveChangesAsync();
+        await BroadcastTeamUpdatedAsync(teamId, userId);
     }
 
     public async Task LeaveTeamAsync(Guid userId, Guid teamId)
@@ -556,6 +614,7 @@ public class TeamService : ITeamService
         }
 
         await _teamRepo.SaveChangesAsync();
+        await BroadcastTeamUpdatedAsync(teamId, userId);
     }
 
     public async Task<IEnumerable<UserSearchDto>> SearchUsersToInviteAsync(Guid leaderId, Guid competitionId, string query)
@@ -584,21 +643,21 @@ public class TeamService : ITeamService
                 .FirstOrDefault();
             var participantRecord = participantsInCompetition.FirstOrDefault(pc => pc.UserId == user.UserId);
             
-            string status = "Sẵn sàng";
+            string status = "Available";
             if (participantRecord != null && participantRecord.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
             {
-                status = "Bị loại";
+                status = "Disqualified";
             }
             else if (memberRecord != null)
             {
-                status = "Đã tham gia";
+                status = "Joined";
             }
             else if (inviteRecord != null)
             {
                 if (inviteRecord.State == (byte)InviteState.Pending)
-                    status = "Đã mời";
+                    status = "Invited";
                 else if (inviteRecord.State == (byte)InviteState.Declined)
-                    status = "Từ chối";
+                    status = "Declined";
             }
 
             result.Add(new UserSearchDto
@@ -644,10 +703,52 @@ public class TeamService : ITeamService
         if (newLeader == null)
             throw new KeyNotFoundException("Không tìm thấy người dùng mục tiêu trong đội.");
 
-        currentLeader.IsLeader = false;
-        newLeader.IsLeader = true;
+        using var transaction = await _teamRepo.BeginTransactionAsync();
+        try
+        {
+            // 1. Remove leadership from current leader and save 
+            // (Intermediate state with 0 leaders is allowed by the unique index)
+            currentLeader.IsLeader = false;
+            await _teamRepo.SaveChangesAsync();
 
-        await _teamRepo.SaveChangesAsync();
+            // 2. Assign leadership to new leader and save
+            newLeader.IsLeader = true;
+            await _teamRepo.SaveChangesAsync();
+
+            await transaction.CommitAsync();
+            
+            await BroadcastTeamUpdatedAsync(teamId, leaderId);
+        }
+        catch (Exception)
+        {
+            await transaction.RollbackAsync();
+            throw; // Re-throw to be handled by controller/global handler
+        }
+    }
+
+    private async Task BroadcastTeamUpdatedAsync(Guid teamId, Guid? excludeUserId = null, params Guid[] extraUserIds)
+    {
+        var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
+        if (team == null) return;
+        
+        var members = team.TeamMembers.Select(tm => tm.UserId).ToList();
+        foreach (var id in extraUserIds)
+        {
+            members.Add(id);
+        }
+        
+        var uniqueSubscribers = members.Distinct().ToList();
+        if (excludeUserId.HasValue)
+        {
+            uniqueSubscribers.Remove(excludeUserId.Value);
+        }
+
+        var payload = new { Type = "TEAM_UPDATED", CreatedAt = DateTime.UtcNow };
+
+        foreach (var uid in uniqueSubscribers)
+        {
+            await _notificationService.SendToUser(uid, payload);
+        }
     }
 
     private TeamDto MapToDto(Team team)
