@@ -30,5 +30,5 @@ public interface ICertificateService
 
     Task<IEnumerable<CertificateCardDto>> GetMyCertificatesAsync(Guid userId);
 
-    Task<CertificateDetailDto?> GetCertificateDetailAsync(string certificateCode);
+    Task<CertificateDetailDto?> GetCertificateDetailAsync(string certificateCode, Guid? userId = null, string? userRole = null);
 }

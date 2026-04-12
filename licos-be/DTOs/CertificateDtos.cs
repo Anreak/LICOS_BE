@@ -70,6 +70,7 @@ public class CertificateDetailDto
     public string? TeamDescription { get; set; }
     public List<CertificateTeamMemberDto> TeamMembers { get; set; } = new();
     public string CertificateCode { get; set; } = null!;
+    public bool CanDownload { get; set; }
 }
 
 public class CertificateTeamMemberDto

@@ -414,7 +414,7 @@ public class CertificateService : ICertificateService
         });
     }
 
-    public async Task<CertificateDetailDto?> GetCertificateDetailAsync(string certificateCode)
+    public async Task<CertificateDetailDto?> GetCertificateDetailAsync(string certificateCode, Guid? userId = null, string? userRole = null)
     {
         var cert = await _repo.GetIssuedCertificateByUuidAsync(certificateCode);
         if (cert == null) return null;
@@ -427,7 +427,10 @@ public class CertificateService : ICertificateService
             CertificateImageUrl = cert.FileUrl,
             CertificateDescription = cert.CertificateTemplate.Description,
             IsTeam = cert.TeamId.HasValue,
-            CertificateCode = cert.CertificateCode
+            CertificateCode = cert.CertificateCode,
+            CanDownload = userId.HasValue && !string.IsNullOrEmpty(userRole) 
+                ? await IsUserAuthorizedToDownloadAsync(certificateCode, userId.Value, userRole)
+                : false
         };
 
         if (cert.TeamId.HasValue)
