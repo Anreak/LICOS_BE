@@ -23,6 +23,7 @@ public partial class JudgeScoreSheet
 
     public bool IsFinalized { get; set; }
 
+
     public DateTime? FinalizedAt { get; set; }
 
     public DateTime CreatedAt { get; set; }

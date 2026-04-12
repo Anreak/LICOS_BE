@@ -4,14 +4,12 @@ namespace licos_be.DTOs.Appeal;
 
 public class ResolveAppealCaseDto
 {
-    [Required]
     [MaxLength(2000)]
-    public string ResolutionSummary { get; set; } = null!;
+    public string? ResolutionSummary { get; set; }
 
     [Required]
     [MaxLength(50)]
-    public string ActionTaken { get; set; } = null!; // ADJUSTED_SCORE, REJECTED, OTHER
+    public string ActionTaken { get; set; } = null!; // APPROVED, REJECTED
 
-    [Required]
-    public byte[] RowVersion { get; set; } = null!;
+    public byte[]? RowVersion { get; set; }
 }
