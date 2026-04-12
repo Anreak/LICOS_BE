@@ -165,6 +165,9 @@ namespace licos_be.Services
             if (competition == null)
                 throw new Exception("Competition not found");
 
+            if (competition.StatusCode == CompetitionStatusCode.Closed)
+                throw new InvalidOperationException("Competition is closed");
+
             var isJudge = await _context.CompetitionOrganizerJudges
                 .AnyAsync(x =>
                     x.CompetitionId == competition.CompetitionId &&
@@ -219,9 +222,7 @@ namespace licos_be.Services
                     UpdatedAt = DateTime.UtcNow,
                     IsFinalized = true,
                     FinalizedAt = DateTime.UtcNow,
-                };
-
-                await _context.JudgeScoreSheets.AddAsync(sheet);
+                };             
 
                 var items = new List<JudgeScoreItem>();
 
@@ -250,6 +251,11 @@ namespace licos_be.Services
                         CreatedAt = DateTime.UtcNow
                     });
                 }
+
+                await _context.JudgeScoreSheets.AddAsync(sheet);
+                await _context.JudgeScoreItems.AddRangeAsync(items);
+
+                await _context.SaveChangesAsync();
 
                 sheet.RawTotalScore = rawTotal;
                 sheet.NormalizedScore = normalizedTotal;
@@ -296,6 +302,17 @@ namespace licos_be.Services
 
             if (competition == null)
                 throw new Exception("Competition not found");
+
+            if (competition.StatusCode == CompetitionStatusCode.Closed)
+                throw new InvalidOperationException("Competition is closed");
+
+            var isJudge = await _context.CompetitionOrganizerJudges
+                .AnyAsync(x =>
+                    x.CompetitionId == competition.CompetitionId &&
+                    x.OrganizerUserId == judgeId);
+
+            if (!isJudge)
+                throw new Exception("You are not assigned as judge");
 
             ValidateEvaluationMode(competition);
 
@@ -388,7 +405,7 @@ namespace licos_be.Services
                                 ["UpdatedBy"] = updatedBy?.FullName ?? "Judge",
                                 ["UpdatedAt"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm UTC"),
                                 ["title"] = "Điểm số đã được cập nhật",
-                                ["message"] = $"Điểm số của bạn cho <b>{competition.Title}</b> đã được cập nhật từ {previousTotalScore:0.##} lên {rawTotal:0.##}."
+                                ["message"] = $"Điểm số của bạn cho {competition.Title} đã được cập nhật từ {previousTotalScore:0.##} lên {rawTotal:0.##}."
                             }
                         )
                     };
@@ -461,6 +478,9 @@ namespace licos_be.Services
 
             if (competition == null)
                 throw new Exception("Competition not found");
+
+            if (competition.StatusCode == CompetitionStatusCode.Closed)
+                return; 
 
             ValidateEvaluationMode(competition);
 
