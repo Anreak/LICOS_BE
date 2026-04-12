@@ -7,6 +7,7 @@ using licos_be.Models;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
+using licos_be.Constants;
 
 namespace licos_be.Services;
 
@@ -33,6 +34,9 @@ public class SubmissionService : ISubmissionService
         var competition = await _db.Competitions
             .FirstOrDefaultAsync(c => c.CompetitionId == dto.CompetitionId)
             ?? throw new InvalidOperationException("Competition not found.");
+
+        if (competition.StatusCode == CompetitionStatusCode.Closed)
+            throw new InvalidOperationException("Competition is closed");
 
         var now = DateTime.UtcNow;
         if (now < competition.SubmissionOpenAt)
@@ -143,6 +147,9 @@ public class SubmissionService : ISubmissionService
             .Include(s => s.Competition)
             .FirstOrDefaultAsync(s => s.SubmissionId == submissionId)
             ?? throw new InvalidOperationException("Submission not found.");
+
+        if (submission.Competition.StatusCode == CompetitionStatusCode.Closed)
+            throw new InvalidOperationException("Competition is closed");
 
         // 2) Verify ownership
         if (string.Equals(submission.OwnerTypeCode, "TEAM", StringComparison.OrdinalIgnoreCase))
@@ -447,6 +454,11 @@ public class SubmissionService : ISubmissionService
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.CompetitionId == submission.CompetitionId)
             ?? throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Competition not found.");
+
+        if (competition.StatusCode == CompetitionStatusCode.Closed)
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Competition is closed.");
 
         var nowUtc = DateTime.UtcNow;
         ValidateVotingWindow(nowUtc, competition.VotingOpenAt, competition.VotingCloseAt);
