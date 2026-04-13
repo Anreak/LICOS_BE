@@ -114,9 +114,21 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
     public async Task<IReadOnlyCollection<CompetitionResponse>> GetMentorReviewQueueAsync(
         CancellationToken cancellationToken)
     {
+        var reviewableStatuses = new[]
+        {
+            "PENDING_MENTOR_REVIEW",
+            "REGISTRATION_OPEN",
+            "SUBMISSION_OPEN",
+            "JUDGING",
+            "RESULTS_PUBLISHED",
+            "APPEAL_OPEN",
+            "AWARDING",
+            "PAUSED"
+        };
+
         return await _dbContext.Competitions
             .AsNoTracking()
-            .Where(x => x.MentorReviewStatusCode == "PENDING")
+            .Where(x => x.MentorReviewStatusCode == "PENDING" && reviewableStatuses.Contains(x.StatusCode))
             .OrderBy(x => x.MentorReviewRequestedAt ?? x.UpdatedAt)
             .ThenBy(x => x.CompetitionCode)
             .Select(CompetitionResponseProjection)

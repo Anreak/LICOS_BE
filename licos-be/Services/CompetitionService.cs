@@ -72,6 +72,18 @@ public sealed class CompetitionService(
         StatusPaused
     ];
 
+    private static readonly string[] MentorReviewableStatuses =
+    [
+        StatusPendingMentorReview,
+        StatusRegistrationOpen,
+        StatusSubmissionOpen,
+        StatusJudging,
+        StatusResultsPublished,
+        StatusAppealOpen,
+        StatusAwarding,
+        StatusPaused
+    ];
+
     private readonly ICompetitionRepository _competitionRepository = competitionRepository;
     private readonly INotificationService _notificationService = notificationService;
     private readonly ILogger<CompetitionService> _logger = logger;
@@ -1307,6 +1319,11 @@ public sealed class CompetitionService(
         var previousStatus = competition.StatusCode;
         var now = DateTime.UtcNow;
         competition.StatusCode = StatusCancelled;
+        if (string.Equals(competition.MentorReviewStatusCode, MentorReviewPending, StringComparison.OrdinalIgnoreCase))
+        {
+            competition.MentorReviewStatusCode = MentorReviewNotRequested;
+        }
+
         competition.PreviousStatusCode = null;
         competition.PausedAt = null;
         competition.PausedByUserId = null;
@@ -1446,6 +1463,13 @@ public sealed class CompetitionService(
                 "Only competitions with pending mentor review can be approved.");
         }
 
+        if (!IsMentorReviewableStatus(competition.StatusCode))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Mentor review action is no longer valid for the current competition status.");
+        }
+
         var now = DateTime.UtcNow;
         var isLabFunded = string.Equals(competition.FundingSourceCode, FundingLab, StringComparison.OrdinalIgnoreCase);
         var previousStatus = competition.StatusCode;
@@ -1507,6 +1531,13 @@ public sealed class CompetitionService(
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
                 "Only competitions with pending mentor review can be rejected.");
+        }
+
+        if (!IsMentorReviewableStatus(competition.StatusCode))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Mentor review action is no longer valid for the current competition status.");
         }
 
         var now = DateTime.UtcNow;
@@ -2861,6 +2892,11 @@ public sealed class CompetitionService(
     {
         return string.Equals(statusCode, StatusClosed, StringComparison.OrdinalIgnoreCase)
             || string.Equals(statusCode, StatusCancelled, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsMentorReviewableStatus(string? statusCode)
+    {
+        return MentorReviewableStatuses.Contains(statusCode ?? string.Empty, StringComparer.OrdinalIgnoreCase);
     }
 
     private static string ResolveOrganizerDashboardGroup(string? statusCode)
