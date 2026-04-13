@@ -98,7 +98,7 @@ namespace licos_be.Services
         // =========================
         // PUBLIC (User)
         // =========================    
-        public async Task<List<OfficialLeaderboardDto>> GetPublicLeaderboardAsync(Guid competitionId, string? search)
+        public async Task<PublicLeaderboardResponseDto> GetPublicLeaderboardAsync(Guid competitionId, string? search)
         {
             var competition = await _context.Competitions
                 .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
@@ -107,7 +107,12 @@ namespace licos_be.Services
                 throw new Exception("Competition not found");
 
             if (competition.ResultsPublishedAt == null)
-                return new List<OfficialLeaderboardDto>();
+                return new PublicLeaderboardResponseDto
+                {
+                    CompetitionName = competition.Title,
+                    TotalParticipants = 0,
+                    Leaderboard = new List<OfficialLeaderboardDto>()
+                };
 
             var query = _context.OfficialScores
                 .Where(x => x.CompetitionId == competitionId && x.IsPublished)
@@ -147,7 +152,12 @@ namespace licos_be.Services
                 })
                 .ToListAsync();
 
-            return leaderboard;
+            return new PublicLeaderboardResponseDto
+            {
+                CompetitionName = competition.Title,
+                TotalParticipants = leaderboard.Count, 
+                Leaderboard = leaderboard
+            };
         }
     }
 }

@@ -23,7 +23,7 @@ namespace licos_be.Services
         private readonly INotificationService _notificationService;
         private readonly LicosDbContext _context;
 
-        public ChatService(IChatRepository chatRepository, ICompetitionRepository competitionRepository,IHubContext<ChatHub> hub, INotificationService notificationService, LicosDbContext context)
+        public ChatService(IChatRepository chatRepository, ICompetitionRepository competitionRepository,IHubContext<ChatHub> hub, INotificationService notificationService,LicosDbContext context)
         {
             _chatRepository = chatRepository;
             _competitionRepository = competitionRepository;
@@ -93,21 +93,47 @@ namespace licos_be.Services
             if (conversation == null)
                 throw new Exception("Không tìm thấy cuộc trò chuyện");
 
-            var isMember = conversation.ConversationParticipants
-                .Any(p => p.UserId == userId && p.IsActive);
+            var participants = conversation.ConversationParticipants?
+                .Where(p => p.IsActive)
+                .ToList() ?? new List<ConversationParticipant>();
+
+            var isMember = participants
+                .Any(p => p.UserId == userId);
 
             if (!isMember)
                 throw new Exception("Không có quyền");
 
-            return conversation.ConversationParticipants
+            var userIds = participants
+                .Select(p => p.UserId)
+                .Distinct()
+                .ToList();
+
+            var onlineUserIds = await _context.Sessions
+                 .Where(s =>
+                     userIds.Contains(s.UserId) &&
+                     s.RevokedAt == null &&
+                     s.ExpiresAt > DateTime.UtcNow &&
+                     s.LastSeenAt >= DateTime.UtcNow.AddMinutes(-15))
+                 .Select(s => s.UserId)
+                 .Distinct()
+                 .ToListAsync();
+
+            return participants
                 .Select(p => new ParticipantDto
                 {
                     UserId = p.UserId,
-                    FullName = p.User.FullName,
-                    AvatarUrl = p.User.AvatarUrl,
-                    Role = p.ParticipantRoleCode,
+                    FullName = p.User?.FullName ?? "Unknown",
+                    AvatarUrl = p.User?.AvatarUrl,
+                    Role = p.ParticipantRoleCode switch
+                    {
+                        "ORGANIZER" => "organizer",
+                        "ADMIN" => "admin",
+                        "MENTOR" => "mentor",
+                        _ => "member"
+                    },
                     IsActive = p.IsActive,
-                    ChatRestrictedUntil = p.ChatRestrictedUntil
+                    ChatRestrictedUntil = p.ChatRestrictedUntil,
+                    IsOnline = onlineUserIds.Contains(p.UserId)
                 })
                 .ToList();
         }
@@ -672,6 +698,15 @@ namespace licos_be.Services
                 EditedAt = m.EditedAt,
                 IsDeleted = m.DeletedAt != null
             };
+        }
+
+        private bool IsOrganizer(Conversation conversation, Guid userId)
+        {
+            return conversation.ConversationParticipants
+                .Any(p =>
+                    p.UserId == userId &&
+                    p.IsActive &&
+                    p.ParticipantRoleCode == "ORGANIZER");
         }
     }
 }

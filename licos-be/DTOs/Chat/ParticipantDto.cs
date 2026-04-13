@@ -8,5 +8,6 @@
         public string Role { get; set; } = "";
         public bool IsActive { get; set; }
         public DateTime? ChatRestrictedUntil { get; set; }
+        public bool IsOnline { get; set; }
     }
 }
