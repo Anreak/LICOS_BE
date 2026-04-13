@@ -117,6 +117,7 @@ namespace licos_be.Services
                 {
                     Title = competition.Title,
                     StatusCode = competition.StatusCode,
+                    EvaluationModeCode = competition.EvaluationModeCode,
                     VotingCloseAt = competition.VotingCloseAt,
                     OrganizerWeightPct = competition.OrganizerWeightPct,
                     LikeWeightPct = competition.LikeWeightPct,
@@ -249,7 +250,7 @@ namespace licos_be.Services
         // =========================
         // SCORE FINALIZE FLOW
         // =========================
-        public async Task FinalizeScoreAndRankAsync(Guid competitionId, Guid userId)
+        public async Task<string> FinalizeScoreAndRankAsync(Guid competitionId, Guid userId)
         {
             using var transaction = await _context.Database.BeginTransactionAsync();
 
@@ -268,11 +269,17 @@ namespace licos_be.Services
                 // 3. VALIDATE MODE
                 ValidateEvaluationMode(competition);
 
-                // 4. VALIDATE VOTING TIME
+                // 4. VALIDATE VOTING TIME 
                 var now = DateTime.UtcNow;
-                if (competition.VotingCloseAt.HasValue && now < competition.VotingCloseAt)
-                    throw new Exception("Voting has not ended");
 
+                if (IsLikeBasedMode(competition.EvaluationModeCode))
+                {
+                    if (!competition.VotingCloseAt.HasValue)
+                        throw new Exception("Voting close time is not configured");
+
+                    if (now < competition.VotingCloseAt.Value)
+                        throw new Exception("Voting has not ended");
+                }
 
                 // 5. GET SUBMISSIONS
                 var submissions = await _context.Submissions
@@ -443,6 +450,8 @@ namespace licos_be.Services
 
                 // 15. COMMIT
                 await transaction.CommitAsync();
+
+                return "Competition score and ranking finalized successfully.";
             }
             catch
             {
@@ -450,10 +459,15 @@ namespace licos_be.Services
                 throw;
             }
         }
-        
+
         // =========================
         // HELPER
         // =========================
+        private static bool IsLikeBasedMode(string mode)
+        {
+            return mode == EvaluationMode.WEIGHTED
+                || mode == EvaluationMode.LIKE_ONLY;
+        }
         private static void ValidateEvaluationMode(Competition competition)
         {
             switch (competition.EvaluationModeCode)

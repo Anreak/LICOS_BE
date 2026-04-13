@@ -1,4 +1,4 @@
-﻿using licos_be.Constants;
+using licos_be.Constants;
 using licos_be.DTOs.Notification;
 using licos_be.Hubs;
 using licos_be.Interfaces.IRepositories;
@@ -135,7 +135,7 @@ public class NotificationService : INotificationService
         }
 
         // SignR 
-        await _hub.Clients.Group(receiverId.ToString())
+        await _hub.Clients.Group($"user_{receiverId}")
             .SendAsync("ReceiveNotification", new
             {
                 notificationId = notification.NotificationId,
@@ -227,7 +227,7 @@ public class NotificationService : INotificationService
                 }
             }
 
-            await _hub.Clients.Group(n.ReceiverId.ToString())
+            await _hub.Clients.Group($"user_{n.ReceiverId}")
                 .SendAsync("ReceiveNotification", new
                 {
                     notificationId = n.NotificationId,

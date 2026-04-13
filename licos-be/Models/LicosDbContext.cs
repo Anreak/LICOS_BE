@@ -118,6 +118,12 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.UpdatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.FinalResolvedScore)
+                .HasColumnType("decimal(9, 2)");
+            entity.Property(e => e.TotalJudgesRequired)
+                .HasDefaultValue(0);
+            entity.Property(e => e.TotalJudgesResponded)
+                .HasDefaultValue(0);
 
             entity.HasOne(d => d.AssignedOrganizerUser).WithMany(p => p.AppealCaseAssignedOrganizerUsers)
                 .HasForeignKey(d => d.AssignedOrganizerUserId)
@@ -823,6 +829,7 @@ public partial class LicosDbContext : DbContext
 
             entity.Property(e => e.PrizeAwardId).HasDefaultValueSql("(newsequentialid())");
             entity.Property(e => e.AwardNote).HasMaxLength(1000);
+            entity.Property(e => e.UrlImage);
             entity.Property(e => e.AwardedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");

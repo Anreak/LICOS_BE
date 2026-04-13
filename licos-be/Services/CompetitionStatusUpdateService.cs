@@ -171,7 +171,7 @@ public sealed class CompetitionStatusUpdateService(
                 try
                 {
                     _logger.LogInformation("Starting Awarding Workflow for Competition {CompetitionId}", transitionEvent.CompetitionId);
-                    
+
                     // 1. Award Prizes
                     await _prizeService.AwardPrizesAsync(transitionEvent.CompetitionId);
 

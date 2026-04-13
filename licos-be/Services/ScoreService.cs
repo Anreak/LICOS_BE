@@ -66,7 +66,7 @@ namespace licos_be.Services
         //    }).ToList();
         //}
         // =====================================================
-        // 1. GET SCORE SHEET BY ASSIGNED JUDGE
+        // 1. GET SCORE SHEET BY ASSIGNED JUDGEScore list cannot be empty"
         // =====================================================
         public async Task<List<CriterionScoreDto>> GetScoreSheet(Guid submissionId, Guid organizerUserId)
         {
@@ -86,7 +86,7 @@ namespace licos_be.Services
                     cj.OrganizerUserId == organizerUserId);
 
             if (assignment == null)
-                throw new UnauthorizedAccessException("This organizer is not assigned to grade this competition.");
+                throw new Exception("You are not assigned as judge for this competition");
 
             // 3. Lấy tiêu chí của cuộc thi
             var criteria = await _scoreRepository.GetCriteriaByCompetition(competitionId);
@@ -149,121 +149,10 @@ namespace licos_be.Services
 
         // =============================
         //  3. UC-38: GRADE SUBMISSION
-        // =============================
-
-        //public async Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request)
-        //{
-        //    if (request.Scores == null || request.Scores.Count == 0)
-        //        throw new Exception("Score list cannot be empty");
-
-        //    var submission = await _submissionRepository.GetById(submissionId);
-        //    if (submission == null)
-        //        throw new Exception("Submission not found");
-
-        //    if (submission.StatusCode == null)
-        //        throw new Exception("Invalid submission state");
-
-        //    // LOCK: chỉ cho chấm 1 lần
-        //    var existing = await _context.JudgeScoreSheets
-        //        .FirstOrDefaultAsync(x =>
-        //            x.SubmissionId == submissionId &&
-        //            x.CompetitionId == submission.CompetitionId &&
-        //            x.IsFinalized);
-
-        //    if (existing != null)
-        //        throw new Exception("Submission already graded. Locked.");
-
-        //    var latestVersion = submission.SubmissionVersions
-        //        .OrderByDescending(v => v.VersionNumber)
-        //        .FirstOrDefault();
-
-        //    if (latestVersion == null)
-        //        throw new Exception("No version found");
-
-        //    var criteria = await _scoreRepository.GetCriteriaByCompetition(submission.CompetitionId);
-
-        //    using var transaction = await _context.Database.BeginTransactionAsync();
-
-        //    try
-        //    {
-        //        decimal rawTotal = 0;
-        //        decimal normalizedTotal = 0;
-
-        //        var sheet = new JudgeScoreSheet
-        //        {
-        //            JudgeScoreSheetId = Guid.NewGuid(),
-        //            CompetitionId = submission.CompetitionId,
-        //            SubmissionId = submissionId,
-        //            ScoredVersionId = latestVersion.SubmissionVersionId,
-        //            JudgeUserId = judgeId,
-        //            CreatedAt = DateTime.UtcNow,
-        //            UpdatedAt = DateTime.UtcNow,
-        //            IsFinalized = true,
-        //            FinalizedAt = DateTime.UtcNow
-        //        };
-
-        //        await _context.JudgeScoreSheets.AddAsync(sheet);
-
-        //        var items = new List<JudgeScoreItem>();
-
-        //        foreach (var s in request.Scores)
-        //        {
-        //            var c = criteria.FirstOrDefault(x => x.CriterionId == s.CriterionId);
-        //            if (c == null)
-        //                throw new Exception("Criterion not found");
-
-        //            if (s.RawScore < 0 || s.RawScore > c.MaxScore)
-        //                throw new Exception($"{c.CriterionName} invalid");
-
-        //            rawTotal += s.RawScore;
-        //            normalizedTotal += (s.RawScore / c.MaxScore) * c.WeightPct;
-
-        //            items.Add(new JudgeScoreItem
-        //            {
-        //                JudgeScoreItemId = Guid.NewGuid(),
-        //                JudgeScoreSheetId = sheet.JudgeScoreSheetId,
-        //                CriterionId = s.CriterionId,
-        //                RawScore = s.RawScore,
-        //                Comment = s.Comment,
-        //                CreatedAt = DateTime.UtcNow
-        //            });
-        //        }
-
-        //        sheet.RawTotalScore = rawTotal;
-        //        sheet.NormalizedScore = normalizedTotal;
-
-        //        await _context.JudgeScoreItems.AddRangeAsync(items);
-
-        //        await _submissionRepository.UpdateSubmissionStatus(
-        //            submissionId,
-        //            SubmissionStatus.Graded.ToString()
-        //        );
-
-        //        await _context.SaveChangesAsync();
-        //        await transaction.CommitAsync();
-
-        //        return "Score saved successfully";
-        //    }
-        //    catch
-        //    {
-        //        await transaction.RollbackAsync();
-        //        throw;
-        //    }
-        //}
-        public enum ScoreSheetStatus
-        {
-            Draft,
-            Finalized
-        }
-
+        // =============================     
         public async Task<string> GradeSubmission(Guid submissionId, Guid judgeId, ScoreRequestDto request)
-        {
-            if (request?.Scores == null || request.Scores.Count == 0)
-                throw new Exception("Score list cannot be empty");
+        {        
 
-            // =========================
-            // GET SUBMISSION + COMPETITION
-            // =========================
             var submission = await _submissionRepository.GetById(submissionId);
             if (submission == null)
                 throw new Exception("Submission not found");
@@ -274,9 +163,9 @@ namespace licos_be.Services
             if (competition == null)
                 throw new Exception("Competition not found");
 
-            // =========================
-            // CHECK JUDGE PERMISSION
-            // =========================
+            if (competition.StatusCode == CompetitionStatusCode.Closed)
+                throw new InvalidOperationException("Competition is closed");
+
             var isJudge = await _context.CompetitionOrganizerJudges
                 .AnyAsync(x =>
                     x.CompetitionId == competition.CompetitionId &&
@@ -285,9 +174,9 @@ namespace licos_be.Services
             if (!isJudge)
                 throw new Exception("You are not assigned as judge for this competition");
 
-            // =========================
-            // CHECK DUPLICATE SCORING
-            // =========================
+            if (request?.Scores == null || request.Scores.Count == 0)
+                throw new Exception("Score list cannot be empty");
+
             var existing = await _context.JudgeScoreSheets
                 .AnyAsync(x =>
                     x.SubmissionId == submissionId &&
@@ -296,9 +185,6 @@ namespace licos_be.Services
             if (existing)
                 throw new Exception("You already graded this submission");
 
-            // =========================
-            // GET LATEST VERSION
-            // =========================
             var latestVersion = submission.SubmissionVersions
                 .OrderByDescending(v => v.VersionNumber)
                 .FirstOrDefault();
@@ -306,22 +192,15 @@ namespace licos_be.Services
             if (latestVersion == null)
                 throw new Exception("No version found");
 
-            // =========================
-            // GET CRITERIA
-            // =========================
             var criteria = await _scoreRepository.GetCriteriaByCompetition(submission.CompetitionId);
             if (criteria == null || criteria.Count == 0)
                 throw new Exception("No scoring criteria defined");
 
-            // =========================
-            // VALIDATE FULL CRITERIA
-            // =========================
             if (request.Scores.Count != criteria.Count)
                 throw new Exception("You must score all criteria");
+            if (request.Scores.Any(s => s.RawScore == null))
+                throw new Exception("You must score all criteria");
 
-            // =========================
-            // VALIDATE DUPLICATE CRITERION
-            // =========================
             if (request.Scores.Select(x => x.CriterionId).Distinct().Count() != request.Scores.Count)
                 throw new Exception("Duplicate criteria detected");
 
@@ -334,9 +213,6 @@ namespace licos_be.Services
                 decimal rawTotal = 0;
                 decimal normalizedTotal = 0;
 
-                // =========================
-                // CREATE JUDGE SCORE SHEET
-                // =========================
                 var sheet = new JudgeScoreSheet
                 {
                     JudgeScoreSheetId = Guid.NewGuid(),
@@ -348,16 +224,11 @@ namespace licos_be.Services
                     UpdatedAt = DateTime.UtcNow,
                     IsFinalized = true,
                     FinalizedAt = DateTime.UtcNow,
-                    Status = ScoreSheetStatus.Finalized.ToString()
-                };
-
-                await _context.JudgeScoreSheets.AddAsync(sheet);
+                };             
 
                 var items = new List<JudgeScoreItem>();
 
-                // =========================
-                // LOOP SCORE ITEMS
-                // =========================
+   
                 foreach (var s in request.Scores)
                 {
                     if (!criteriaDict.TryGetValue(s.CriterionId, out var c))
@@ -366,32 +237,33 @@ namespace licos_be.Services
                     if (c.MaxScore <= 0)
                         throw new Exception($"Invalid MaxScore for {c.CriterionName}");
 
-                    if (s.RawScore < 0 || s.RawScore > c.MaxScore)
+                    var score = s.RawScore ?? throw new Exception("You must score all criteria");
+
+                    if (score < 0 || score > c.MaxScore)
                         throw new Exception($"{c.CriterionName} invalid");
 
-                    rawTotal += s.RawScore;
-                    normalizedTotal += (s.RawScore / c.MaxScore) * c.WeightPct;
+                    rawTotal += score;
+                    normalizedTotal += (score / c.MaxScore) * c.WeightPct;
 
                     items.Add(new JudgeScoreItem
                     {
                         JudgeScoreItemId = Guid.NewGuid(),
                         JudgeScoreSheetId = sheet.JudgeScoreSheetId,
                         CriterionId = s.CriterionId,
-                        RawScore = s.RawScore,
+                        RawScore = score,
                         Comment = s.Comment,
                         CreatedAt = DateTime.UtcNow
                     });
                 }
 
+                await _context.JudgeScoreSheets.AddAsync(sheet);
+                await _context.JudgeScoreItems.AddRangeAsync(items);
+
+                await _context.SaveChangesAsync();
+
                 sheet.RawTotalScore = rawTotal;
                 sheet.NormalizedScore = normalizedTotal;
 
-                await _context.JudgeScoreItems.AddRangeAsync(items);
-                await _context.SaveChangesAsync();
-
-                // =========================
-                // UPDATE SUBMISSION STATUS IF ALL JUDGES HAVE SCORED
-                // =========================
                 var totalJudges = await _context.CompetitionOrganizerJudges
                     .CountAsync(x => x.CompetitionId == competition.CompetitionId);
 
@@ -405,11 +277,6 @@ namespace licos_be.Services
                         SubmissionStatus.Graded.ToString()
                     );
                 }
-
-                // =========================
-                // NOTE: OfficialScore is NOT calculated here
-                // It will be calculated in FinalizeCompetitionAsync()
-                // =========================
 
                 await transaction.CommitAsync();
 
@@ -439,6 +306,17 @@ namespace licos_be.Services
 
             if (competition == null)
                 throw new Exception("Competition not found");
+
+            if (competition.StatusCode == CompetitionStatusCode.Closed)
+                throw new InvalidOperationException("Competition is closed");
+
+            var isJudge = await _context.CompetitionOrganizerJudges
+                .AnyAsync(x =>
+                    x.CompetitionId == competition.CompetitionId &&
+                    x.OrganizerUserId == judgeId);
+
+            if (!isJudge)
+                throw new Exception("You are not assigned as judge");
 
             ValidateEvaluationMode(competition);
 
@@ -476,18 +354,20 @@ namespace licos_be.Services
                     if (c == null)
                         throw new Exception("Criterion not found");
 
-                    if (s.RawScore < 0 || s.RawScore > c.MaxScore)
+                    var score = s.RawScore ?? throw new Exception("You must score all criteria");
+
+                    if (score < 0 || score > c.MaxScore)
                         throw new Exception($"{c.CriterionName} invalid");
 
-                    rawTotal += s.RawScore;
-                    normalizedTotal += (s.RawScore / c.MaxScore) * c.WeightPct;
+                    rawTotal += score;
+                    normalizedTotal += (score / c.MaxScore) * c.WeightPct;
 
                     newItems.Add(new JudgeScoreItem
                     {
                         JudgeScoreItemId = Guid.NewGuid(),
                         JudgeScoreSheetId = sheet.JudgeScoreSheetId,
                         CriterionId = s.CriterionId,
-                        RawScore = s.RawScore,
+                        RawScore = score,
                         Comment = s.Comment,
                         CreatedAt = DateTime.UtcNow
                     });
@@ -531,7 +411,7 @@ namespace licos_be.Services
                                 ["UpdatedBy"] = updatedBy?.FullName ?? "Judge",
                                 ["UpdatedAt"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm UTC"),
                                 ["title"] = "Điểm số đã được cập nhật",
-                                ["message"] = $"Điểm số của bạn cho <b>{competition.Title}</b> đã được cập nhật từ {previousTotalScore:0.##} lên {rawTotal:0.##}."
+                                ["message"] = $"Điểm số của bạn cho {competition.Title} đã được cập nhật từ {previousTotalScore:0.##} lên {rawTotal:0.##}."
                             }
                         )
                     };
@@ -604,6 +484,9 @@ namespace licos_be.Services
 
             if (competition == null)
                 throw new Exception("Competition not found");
+
+            if (competition.StatusCode == CompetitionStatusCode.Closed)
+                return; 
 
             ValidateEvaluationMode(competition);
 

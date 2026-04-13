@@ -1,4 +1,5 @@
 using licos_be.DTOs;
+using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -12,10 +13,12 @@ namespace licos_be.Controllers;
 public class CertificateController : ControllerBase
 {
     private readonly ICertificateService _certificateService;
+    private readonly IUserRepository _userRepository;
 
-    public CertificateController(ICertificateService certificateService)
+    public CertificateController(ICertificateService certificateService, IUserRepository userRepository)
     {
         _certificateService = certificateService;
+        _userRepository = userRepository;
     }
 
     // ───────── Templates (CRUD) ─────────
@@ -230,9 +233,23 @@ public class CertificateController : ControllerBase
     }
 
     [HttpGet("user/{userId}")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetUserCertificates(Guid userId)
     {
-        var certificates = await _certificateService.GetIssuedCertificatesByUserIdAsync(userId);
+        var targetUser = await _userRepository.GetUserByIdAsync(userId);
+        if (targetUser == null) return NotFound(new { message = "User not found." });
+
+        var currentUserId = GetUserId();
+        var roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
+        var isPrivileged = roles.Contains("ADMIN") || roles.Contains("ORGANIZER");
+
+        // Privacy check: If not owner and not Admin/Organizer, check IsContactPublic
+        if (currentUserId != userId && !isPrivileged && !targetUser.IsContactPublic)
+        {
+            return Forbid();
+        }
+
+        var certificates = await _certificateService.GetMyCertificatesAsync(userId);
         return Ok(certificates);
     }
 
@@ -251,7 +268,11 @@ public class CertificateController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> GetCertificateDetail(string code)
     {
-        var detail = await _certificateService.GetCertificateDetailAsync(code);
+        var userId = GetUserId();
+        var roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
+        var priorityRole = roles.Contains("ADMIN") ? "ADMIN" : (roles.Contains("ORGANIZER") ? "ORGANIZER" : "USER");
+
+        var detail = await _certificateService.GetCertificateDetailAsync(code, userId, priorityRole);
         if (detail == null) return NotFound(new { message = "Certificate not found." });
         return Ok(detail);
     }

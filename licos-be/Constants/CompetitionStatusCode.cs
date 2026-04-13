@@ -13,6 +13,9 @@ public static class CompetitionStatusCode
     public const string StatusScored = "SCORED";
     public const string Result_Published = "RESULTS_PUBLISHED";
     public const string Finalized = "FINALIZE";
+
+    public const string Awarding = "AWARDING";
+
     public const string Closed = "CLOSED";
     public const string Cancelled = "CANCELLED";
 

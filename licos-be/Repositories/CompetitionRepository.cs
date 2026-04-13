@@ -387,6 +387,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 Summary = x.Summary,
                 Description = x.Description,
                 RulesText = x.RulesText,
+                SubmissionDriveUrl = x.SubmissionDriveUrl,
                 StatusCode = x.StatusCode,
                 ParticipationModeCode = x.ParticipationModeCode,
                 EvaluationModeCode = x.EvaluationModeCode,

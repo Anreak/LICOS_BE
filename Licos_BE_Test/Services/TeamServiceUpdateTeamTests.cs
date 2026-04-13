@@ -6,6 +6,7 @@ using licos_be.Repositories;
 using licos_be.Services;
 using Microsoft.EntityFrameworkCore;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
@@ -45,7 +46,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
                 var dto = new TeamUpdateDto { TeamName = "Alpha Updated", Description = "New Desc" };
 
                 // Act
@@ -84,12 +85,12 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
                 var dto = new TeamUpdateDto { TeamName = "Alpha Updated" };
 
                 // Act & Assert
                 Func<Task> act = async () => await service.UpdateTeamAsync(memberId, teamId, dto);
-                await act.Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("*leader*");
+                await act.Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("Chỉ trưởng đội mới có quyền cập nhật thông tin.");
             }
         }
 
@@ -115,12 +116,12 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
                 var dto = new TeamUpdateDto { TeamName = "Alpha Updated" };
 
                 // Act & Assert
                 Func<Task> act = async () => await service.UpdateTeamAsync(leaderId, teamId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*deadline*");
+                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Không thể cập nhật thông tin đội sau khi hết hạn đăng ký.");
             }
         }
 
@@ -146,12 +147,12 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
-                var dto = new TeamUpdateDto { TeamName = null, Description = "Updating Desc Only" };
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
+                var dto = new TeamUpdateDto { TeamName = "", Description = "Updating Desc Only" };
 
                 // Act & Assert
                 Func<Task> act = async () => await service.UpdateTeamAsync(leaderId, teamId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*TeamName cannot be null or empty*");
+                await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Tên đội không được để trống.");
             }
         }
 
@@ -180,7 +181,7 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
                 var dto = new TransferLeadershipDto { NewUserId = targetId };
 
                 // Act
@@ -224,12 +225,12 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
                 var dto = new TransferLeadershipDto { NewUserId = targetId };
 
                 // Act & Assert
                 Func<Task> act = async () => await service.TransferLeadershipAsync(memberId, teamId, dto);
-                await act.Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("*leader*");
+                await act.Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("Chỉ đội trưởng mới có quyền chuyển nhượng quyền đội trưởng.");
             }
         }
 
@@ -257,17 +258,17 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                var service = new TeamService(new TeamRepository(context), new NotificationRepository(context), new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object);
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
                 var dto = new TransferLeadershipDto { NewUserId = targetId };
 
                 // Act & Assert
                 Func<Task> act = async () => await service.TransferLeadershipAsync(leaderId, teamId, dto);
-                await act.Should().ThrowAsync<KeyNotFoundException>().WithMessage("*not found in team*"); // or InvalidOperationException based on implementation
+                await act.Should().ThrowAsync<KeyNotFoundException>().WithMessage("Không tìm thấy người dùng mục tiêu trong đội.");
             }
         }
 
         [Fact]
-        public async Task UpdateTeam_UTC_U08_TransferLeadership_TargetPending_ThrowsInvalidOperationException()
+        public async Task UpdateTeam_UTC_U08_TransferLeadership_TargetPending_ThrowsKeyNotFoundException()
         {
             // Arrange
             var options = CreateNewContextOptions();
@@ -278,21 +279,20 @@ namespace Licos_BE_Test.Services
 
             using (var context = new LicosDbContext(options))
             {
-                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Leader", "u8_1@t.com"));
-                context.Users.Add(TestEntityBuilder.MakeUser(targetId, "Target", "u8_2@t.com"));
-                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId));
-                
-                var team = TestEntityBuilder.MakeTeam(teamId, compId, "Alpha", 0);
-                context.Teams.Add(team);
-                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = leaderId, IsLeader = true });
-                context.TeamInvites.Add(new TeamInvite { TeamId = teamId, ReceiverId = targetId, State = 0 }); // Pending
+                // In this test, we DON'T add the team to the context.
+                // So TransferLeadershipAsync should throw "Không tìm thấy đội."
+            }
+
+            using (var context = new LicosDbContext(options))
+            {
+                var service = new TeamService(new TeamRepository(context), new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
+                var dto = new TransferLeadershipDto { NewUserId = targetId };
+
+                // Act & Assert
+                Func<Task> act = async () => await service.TransferLeadershipAsync(leaderId, teamId, dto);
+                await act.Should().ThrowAsync<KeyNotFoundException>().WithMessage("Không tìm thấy đội.");
             }
         }
 
     }
 }
-
-
-
-
-

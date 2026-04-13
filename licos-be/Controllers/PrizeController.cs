@@ -2,6 +2,7 @@ using licos_be.DTOs;
 using licos_be.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace licos_be.Controllers;
 
@@ -14,6 +15,18 @@ public class PrizeController : ControllerBase
     public PrizeController(IPrizeService prizeService)
     {
         _prizeService = prizeService;
+    }
+
+    private Guid CurrentUserId
+    {
+        get
+        {
+            var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                               ?? User.FindFirst("id")?.Value;
+            if (Guid.TryParse(userIdString, out Guid userId))
+                return userId;
+            throw new UnauthorizedAccessException("User is not authenticated.");
+        }
     }
 
     [HttpGet("competition/{competitionId}")]
@@ -47,6 +60,24 @@ public class PrizeController : ControllerBase
     public async Task<IActionResult> DeletePrize(Guid prizeId)
     {
         var result = await _prizeService.DeletePrizeAsync(prizeId);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    [HttpGet("awards/{competitionId}")]
+    [Authorize(Roles = "ORGANIZER")]
+    public async Task<IActionResult> GetPrizeAwards(Guid competitionId)
+    {
+        var awards = await _prizeService.GetPrizeAwardsForCompetitionAsync(competitionId);
+        return Ok(new BaseResponse<IEnumerable<PrizeAwardDto>> { Success = true, Data = awards });
+    }
+
+    [HttpPost("awards/confirm")]
+    [Authorize(Roles = "ORGANIZER")]
+    public async Task<IActionResult> ConfirmAward([FromBody] ConfirmAwardDto dto)
+    {
+        dto.AwardedByUserId = CurrentUserId;
+        var result = await _prizeService.ConfirmAwardAsync(dto);
         if (!result.Success) return BadRequest(result);
         return Ok(result);
     }

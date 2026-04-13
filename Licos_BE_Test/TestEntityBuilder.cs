@@ -36,7 +36,7 @@ namespace Licos_BE_Test
                 CreatedByUserId = Guid.Empty,
                 StatusCode = CompetitionStatusCode.Open,
                 ParticipationModeCode = teamOnly ? ParticipationMode.Team : ParticipationMode.Any,
-                EvaluationModeCode = EvaluationMode.Judge,
+                EvaluationModeCode = EvaluationMode.WEIGHTED,
                 OrganizerWeightPct = 50,
                 LikeWeightPct = 50,
                 MinTeamMembers = minTeamMembers.HasValue ? (byte?)minTeamMembers.Value : null,
@@ -59,6 +59,40 @@ namespace Licos_BE_Test
                 Status = status,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
+            };
+
+        public static Prize MakePrize(Guid prizeId, Guid compId, string name = "Test Prize", int? rankFrom = 1, int? rankTo = 1) =>
+            new Prize
+            {
+                PrizeId = prizeId,
+                CompetitionId = compId,
+                PrizeName = name,
+                RankFrom = rankFrom,
+                RankTo = rankTo,
+                CreatedAt = DateTime.UtcNow
+            };
+
+        public static PrizeReward MakePrizeReward(Guid rewardId, Guid prizeId, string name = "Test Reward", int quantity = 1) =>
+            new PrizeReward
+            {
+                PrizeRewardId = rewardId,
+                PrizeId = prizeId,
+                RewardName = name,
+                Quantity = quantity
+            };
+
+        public static OfficialScore MakeOfficialScore(Guid scoreId, Guid compId, Guid subId, decimal finalScore, int? rank = null) =>
+            new OfficialScore
+            {
+                OfficialScoreId = scoreId,
+                CompetitionId = compId,
+                SubmissionId = subId,
+                ScoredVersionId = Guid.NewGuid(), // Placeholder
+                FinalScore = finalScore,
+                RankNumber = rank,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow,
+                RowVersion = new byte[8]
             };
     }
 }

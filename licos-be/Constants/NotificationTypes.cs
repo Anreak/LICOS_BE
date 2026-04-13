@@ -1,4 +1,4 @@
-﻿namespace licos_be.Constants
+namespace licos_be.Constants
 {
     public class NotificationTypes
     {
@@ -25,8 +25,14 @@
         public const string CompetitionResumed = "COMPETITION_RESUMED";
 
         // UC-ORG-04
+        // Team Notifications
+        public const string TeamInvitationCancelled = "TEAM_INVITATION_CANCELLED";
+        public const string TeamDeleted = "TEAM_DELETED";
+
+        // Competition Participant Notifications
         public const string ParticipantRemoved = "PARTICIPANT_REMOVED";
 
+        public const string CompetitionClosed = "COMPETITION_CLOSED";
     }
 }
 

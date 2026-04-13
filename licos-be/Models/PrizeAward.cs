@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace licos_be.Models;
@@ -22,6 +22,8 @@ public partial class PrizeAward
     public Guid? AwardedByUserId { get; set; }
 
     public string? AwardNote { get; set; }
+
+    public string? UrlImage { get; set; }
 
     public virtual User? AwardedByUser { get; set; }
 

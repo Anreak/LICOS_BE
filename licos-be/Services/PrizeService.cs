@@ -120,7 +120,7 @@ public class PrizeService : IPrizeService
             await _prizeRepo.AddPrizeAsync(prize);
             await _prizeRepo.SaveChangesAsync();
 
-            return new BaseResponse<PrizeDto> { Success = true, Message = "Đã thêm phần thưởng mới thành công." };
+            return new BaseResponse<PrizeDto> { Success = true, Message = "Lưu giải thưởng thành công!" };
         }
         catch (Exception ex)
         {
@@ -143,29 +143,29 @@ public class PrizeService : IPrizeService
 
         if (dto.Rewards != null && dto.Rewards.Count > 5)
         {
-            return new BaseResponse<PrizeDto> { Success = false, Message = "A prize cannot have more than 5 physical items." };
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Một giải thưởng không được có quá 5 vật phẩm." };
         }
 
         if (dto.RankFrom != null && dto.RankTo != null && dto.RankTo < dto.RankFrom)
         {
-            return new BaseResponse<PrizeDto> { Success = false, Message = "Rank To must be greater than or equal to Rank From." };
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Hạng kết thúc phải lớn hơn hoặc bằng hạng bắt đầu." };
         }
 
         // Length validations
         if (dto.PrizeName.Length > 200)
-            return new BaseResponse<PrizeDto> { Success = false, Message = "Prize name cannot exceed 200 characters." };
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Tên giải thưởng không được vượt quá 200 ký tự." };
         
         if (dto.PrizeDescription?.Length > 1000)
-            return new BaseResponse<PrizeDto> { Success = false, Message = "Prize description cannot exceed 1000 characters." };
+            return new BaseResponse<PrizeDto> { Success = false, Message = "Mô tả giải thưởng không được vượt quá 1000 ký tự." };
 
         if (dto.Rewards != null)
         {
             foreach (var r in dto.Rewards)
             {
                 if (r.RewardName?.Length > 200)
-                    return new BaseResponse<PrizeDto> { Success = false, Message = "Reward name cannot exceed 200 characters." };
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Tên phần thưởng không được vượt quá 200 ký tự." };
                 if (r.Description?.Length > 1000)
-                    return new BaseResponse<PrizeDto> { Success = false, Message = "Reward description cannot exceed 1000 characters." };
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Mô tả phần thưởng không được vượt quá 1000 ký tự." };
             }
         }
 
@@ -194,7 +194,7 @@ public class PrizeService : IPrizeService
         {
             await _prizeRepo.SaveChangesAsync();
 
-            return new BaseResponse<PrizeDto> { Success = true, Message = "Cập nhật thông tin phần thưởng thành công." };
+            return new BaseResponse<PrizeDto> { Success = true, Message = "Lưu giải thưởng thành công!" };
         }
         catch (Exception ex)
         {
@@ -270,10 +270,7 @@ public class PrizeService : IPrizeService
                     PrizeId = prize.PrizeId,
                     CompetitionId = competitionId,
                     SubmissionId = recipient.SubmissionId,
-                    AwardedAt = DateTime.UtcNow,
-                    AwardNote = prize.RankFrom != null 
-                        ? $"Tự động trao giải cho Hạng {recipient.RankNumber}" 
-                        : $"Tự động trao giải khuyến khích: {prize.PrizeName}"
+                    AwardedAt = DateTime.UtcNow
                 };
 
                 // Link to Team (preferred) or User
@@ -302,6 +299,67 @@ public class PrizeService : IPrizeService
             await _prizeRepo.AddPrizeAwardBatchAsync(newAwards);
             await _prizeRepo.SaveChangesAsync();
             _logger.LogInformation("Successfully awarded {Count} prizes for competition {CompetitionId}", newAwards.Count, competitionId);
+        }
+    }
+
+    public async Task<IEnumerable<PrizeAwardDto>> GetPrizeAwardsForCompetitionAsync(Guid competitionId)
+    {
+        var awards = await _prizeRepo.GetPrizeAwardsByCompetitionIdAsync(competitionId);
+        return awards.Select(a => new PrizeAwardDto
+        {
+            PrizeAwardId = a.PrizeAwardId,
+            PrizeId = a.PrizeId,
+            PrizeName = a.Prize?.PrizeName ?? string.Empty,
+            RankFrom = a.Prize?.RankFrom,
+            RankTo = a.Prize?.RankTo,
+            CompetitionId = a.CompetitionId,
+            SubmissionId = a.SubmissionId,
+            UserId = a.UserId,
+            UserName = a.User?.FullName,
+            TeamId = a.TeamId,
+            TeamName = a.Team?.TeamName,
+            AwardedAt = a.AwardedAt,
+            AwardedByUserId = a.AwardedByUserId,
+            AwardedByUserName = a.AwardedByUser?.FullName,
+            AwardNote = a.AwardNote,
+            UrlImage = a.UrlImage
+        });
+    }
+
+    public async Task<BaseResponse<bool>> ConfirmAwardAsync(ConfirmAwardDto dto)
+    {
+        try
+        {
+            var existingAwards = await _prizeRepo.GetPrizeAwardsByCompetitionIdAsync(dto.CompetitionId);
+            var awardList = existingAwards.ToList();
+
+            if (!awardList.Any())
+            {
+                return new BaseResponse<bool> { Success = false, Message = "Chưa có giải thưởng nào được tạo cho cuộc thi này. Vui lòng kiểm tra lại." };
+            }
+
+            // Check if already confirmed (UrlImage already set)
+            if (awardList.Any(a => !string.IsNullOrEmpty(a.UrlImage)))
+            {
+                return new BaseResponse<bool> { Success = false, Message = "Cuộc thi này đã được xác nhận trao giải trước đó." };
+            }
+
+            if (string.IsNullOrEmpty(dto.UrlImage))
+            {
+                return new BaseResponse<bool> { Success = false, Message = "Vui lòng tải lên ít nhất một ảnh minh chứng trao giải." };
+            }
+
+            await _prizeRepo.UpdatePrizeAwardsUrlImageAsync(dto.CompetitionId, dto.UrlImage, dto.AwardedByUserId);
+            await _prizeRepo.SaveChangesAsync();
+
+            _logger.LogInformation("Award confirmed for competition {CompetitionId} by user {UserId}", dto.CompetitionId, dto.AwardedByUserId);
+
+            return new BaseResponse<bool> { Success = true, Message = "Xác nhận trao giải thành công.", Data = true };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error confirming award for competition {CompetitionId}", dto.CompetitionId);
+            return new BaseResponse<bool> { Success = false, Message = $"Lỗi khi xác nhận trao giải: {ex.Message}" };
         }
     }
 }

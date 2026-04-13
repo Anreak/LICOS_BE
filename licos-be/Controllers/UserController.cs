@@ -44,18 +44,38 @@ public class UserController : ControllerBase
     // ───────── Profile ─────────
 
     [HttpGet("profile")]
-    [Authorize]
+    [AllowAnonymous]
     public async Task<IActionResult> GetProfile([FromQuery] Guid? id)
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!Guid.TryParse(userIdClaim, out var currentUserId))
-            return Unauthorized(new { message = "Invalid token." });
+        
+        if (id == null)
+        {
+            if (userIdClaim == null)
+                return Unauthorized(new { message = "You must be logged in to view your own profile." });
+                
+            if (!Guid.TryParse(userIdClaim, out var currentUserId))
+                return Unauthorized(new { message = "Invalid token." });
+            
+            id = currentUserId;
+        }
 
-        var targetId = id ?? currentUserId;
+        var targetId = id.Value;
 
         try
         {
             var profile = await _profileService.GetProfileAsync(targetId);
+            
+            // Privacy check: If the caller is not the owner and profile is not public
+            var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var currentUserRole = User.FindFirstValue(ClaimTypes.Role);
+            
+            if (targetId.ToString() != currentUserIdStr && currentUserRole != "ADMIN" && currentUserRole != "ORGANIZER")
+            {
+                if (!profile.IsContactPublic)
+                    return Forbid("This profile is private.");
+            }
+            
             return Ok(profile);
         }
         catch (KeyNotFoundException ex)

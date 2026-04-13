@@ -1,4 +1,4 @@
-﻿using licos_be.Constants;
+using licos_be.Constants;
 using licos_be.Interfaces.IServices;
 
 namespace licos_be.Services
@@ -79,7 +79,7 @@ namespace licos_be.Services
                         $"At: <b>{data["AtUtc"]}</b><br/>" +
                         (string.IsNullOrWhiteSpace(data["Note"]) ? "" : $"Note: {data["Note"]}")
                     );
-                case "PARTICIPANT_REMOVED":
+                case NotificationTypes.ParticipantRemoved:
                     return (
                         $"Participation Updated: {data["CompetitionName"]}",
                         $"Your participant status in <b>{data["CompetitionName"]}</b> was changed to <b>{data["RemovalType"]}</b>.<br/>" +

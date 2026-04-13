@@ -38,7 +38,14 @@ public class AppealCaseService : IAppealCaseService
         var officialScore = await _db.OfficialScores
             .FirstOrDefaultAsync(os => os.SubmissionId == submission.SubmissionId);
 
-        // 5) Create a Conversation for direct communication between member and organizer
+        // 5) Get all OrganizerJudges for this competition
+        var judges = await _db.CompetitionOrganizerJudges
+            .Where(j => j.CompetitionId == dto.CompetitionId)
+            .ToListAsync();
+
+        var totalJudges = judges.Count;
+
+        // 6) Create a Conversation for direct communication between member and organizer
         var conversationId = Guid.NewGuid();
         string rawTitle = $"Appeal: {dto.TargetScoreComponent ?? "Score Issue"} - {competition.Title}";
         string safeTitle = rawTitle.Length > 200 ? rawTitle.Substring(0, 197) + "..." : rawTitle;
@@ -57,7 +64,7 @@ public class AppealCaseService : IAppealCaseService
         };
         _db.Conversations.Add(conversation);
 
-        // Add participants: requester member + competition organizer
+        // Add participants: requester member + competition organizer + all judges
         _db.ConversationParticipants.Add(new ConversationParticipant
         {
             ConversationParticipantId = Guid.NewGuid(),
@@ -68,6 +75,7 @@ public class AppealCaseService : IAppealCaseService
             JoinedAt = now,
         });
 
+        // Add the competition creator (AssignedOrganizerUserId)
         if (userId != competition.CreatedByUserId)
         {
             _db.ConversationParticipants.Add(new ConversationParticipant
@@ -81,7 +89,25 @@ public class AppealCaseService : IAppealCaseService
             });
         }
 
-        // 6) Create AppealCase
+        // Add all judges to conversation
+        var addedUserIds = new HashSet<Guid> { userId, competition.CreatedByUserId };
+        foreach (var judge in judges)
+        {
+            if (addedUserIds.Add(judge.OrganizerUserId))
+            {
+                _db.ConversationParticipants.Add(new ConversationParticipant
+                {
+                    ConversationParticipantId = Guid.NewGuid(),
+                    ConversationId = conversationId,
+                    UserId = judge.OrganizerUserId,
+                    ParticipantRoleCode = "ORGANIZER",
+                    IsActive = true,
+                    JoinedAt = now,
+                });
+            }
+        }
+
+        // 7) Create AppealCase
         var appealCaseId = Guid.NewGuid();
         var appealCase = new AppealCase
         {
@@ -96,12 +122,14 @@ public class AppealCaseService : IAppealCaseService
             DueAt = competition.AppealCloseAt,
             AssignedOrganizerUserId = competition.CreatedByUserId,
             AppealReason = dto.AppealReason,
+            TotalJudgesRequired = totalJudges,
+            TotalJudgesResponded = 0,
             CreatedAt = now,
             UpdatedAt = now,
         };
         _db.AppealCases.Add(appealCase);
 
-        // 7) Create initial AppealEvent
+        // 8) Create initial AppealEvent
         _db.AppealEvents.Add(new AppealEvent
         {
             AppealEventId = Guid.NewGuid(),
@@ -174,14 +202,22 @@ public class AppealCaseService : IAppealCaseService
     // ───────── Organizer: Get All Appeals across all competitions ─────────
     public async Task<List<AppealCaseResponseDto>> GetAllAppealsForOrganizerAsync(Guid organizerUserId)
     {
-        // Get all competition IDs owned by this organizer
-        var orgCompetitionIds = await _db.Competitions
+        // Get competition IDs where this user is either the creator OR a judge
+        var ownedCompetitionIds = await _db.Competitions
             .AsNoTracking()
             .Where(c => c.CreatedByUserId == organizerUserId)
             .Select(c => c.CompetitionId)
             .ToListAsync();
 
-        if (orgCompetitionIds.Count == 0)
+        var judgeCompetitionIds = await _db.CompetitionOrganizerJudges
+            .AsNoTracking()
+            .Where(j => j.OrganizerUserId == organizerUserId)
+            .Select(j => j.CompetitionId)
+            .ToListAsync();
+
+        var allCompetitionIds = ownedCompetitionIds.Union(judgeCompetitionIds).Distinct().ToList();
+
+        if (allCompetitionIds.Count == 0)
             return new List<AppealCaseResponseDto>();
 
         var appeals = await _db.AppealCases
@@ -189,19 +225,19 @@ public class AppealCaseService : IAppealCaseService
                 .ThenInclude(e => e.EventByUser)
             .Include(a => a.OfficialScore)
             .Include(a => a.RequesterUser)
-            .Where(a => orgCompetitionIds.Contains(a.CompetitionId))
+            .Where(a => allCompetitionIds.Contains(a.CompetitionId))
             .OrderByDescending(a => a.SubmittedAt)
             .ToListAsync();
 
         // Load competition titles
         var competitionTitles = await _db.Competitions
             .AsNoTracking()
-            .Where(c => orgCompetitionIds.Contains(c.CompetitionId))
+            .Where(c => allCompetitionIds.Contains(c.CompetitionId))
             .ToDictionaryAsync(c => c.CompetitionId, c => c.Title);
 
         return appeals.Select(a =>
             MapToResponse(a, a.OfficialScore?.FinalScore, a.OfficialScore?.RankNumber, a.AppealEvents.ToList(),
-                competitionTitles.GetValueOrDefault(a.CompetitionId))
+                competitionTitles.GetValueOrDefault(a.CompetitionId), organizerUserId)
         ).ToList();
     }
 
@@ -213,8 +249,13 @@ public class AppealCaseService : IAppealCaseService
             .FirstOrDefaultAsync(c => c.CompetitionId == competitionId)
             ?? throw new InvalidOperationException("Competition not found.");
 
-        if (competition.CreatedByUserId != organizerUserId)
-            throw new UnauthorizedAccessException("Only the competition organizer can view appeals.");
+        // Allow competition owner OR assigned judges
+        var isOwner = competition.CreatedByUserId == organizerUserId;
+        var isJudge = await _db.CompetitionOrganizerJudges
+            .AnyAsync(j => j.CompetitionId == competitionId && j.OrganizerUserId == organizerUserId);
+
+        if (!isOwner && !isJudge)
+            throw new UnauthorizedAccessException("Only the competition organizer or assigned judges can view appeals.");
 
         var appeals = await _db.AppealCases
             .Include(a => a.AppealEvents)
@@ -226,11 +267,11 @@ public class AppealCaseService : IAppealCaseService
             .ToListAsync();
 
         return appeals.Select(a =>
-            MapToResponse(a, a.OfficialScore?.FinalScore, a.OfficialScore?.RankNumber, a.AppealEvents.ToList(), competition.Title)
+            MapToResponse(a, a.OfficialScore?.FinalScore, a.OfficialScore?.RankNumber, a.AppealEvents.ToList(), competition.Title, organizerUserId)
         ).ToList();
     }
 
-    // ───────── Organizer: Resolve Appeal ─────────
+    // ───────── Organizer Judge: Resolve Appeal ─────────
     public async Task<AppealCaseResponseDto> ResolveAppealAsync(
         Guid organizerUserId, Guid appealCaseId, ResolveAppealCaseDto dto)
     {
@@ -242,54 +283,150 @@ public class AppealCaseService : IAppealCaseService
             .FirstOrDefaultAsync(a => a.AppealCaseId == appealCaseId)
             ?? throw new InvalidOperationException("Appeal case not found.");
 
-        // Only the assigned organizer can resolve
-        if (appeal.AssignedOrganizerUserId != organizerUserId)
-            throw new UnauthorizedAccessException("Only the assigned organizer can resolve this appeal.");
-
+        // Verify appeal is still PROCESSING
         if (appeal.StatusCode is "PROCESSED" or "REJECTED" or "CLOSED")
             throw new InvalidOperationException($"Appeal case is already {appeal.StatusCode}.");
 
+        // Verify user is a judge for this competition
+        var isJudge = await _db.CompetitionOrganizerJudges
+            .AnyAsync(j => j.CompetitionId == appeal.CompetitionId && j.OrganizerUserId == organizerUserId);
+
+        if (!isJudge)
+            throw new UnauthorizedAccessException("Only assigned judges can resolve this appeal.");
+
+        // Verify this judge has not already processed this appeal
+        var alreadyProcessed = appeal.AppealEvents
+            .Any(e => e.EventByUserId == organizerUserId
+                && (e.EventTypeCode == "APPROVED" || e.EventTypeCode == "REJECTED"));
+
+        if (alreadyProcessed)
+            throw new InvalidOperationException("Bạn đã xử lý khiếu nại này rồi.");
+
         var now = DateTime.UtcNow;
-
-        // Determine new status based on action
-        var newStatus = dto.ActionTaken?.ToUpperInvariant() switch
-        {
-            "REJECTED" => "REJECTED",
-            _ => "PROCESSED"
-        };
-
-        // Capture old score before any changes
         var oldFinalScore = appeal.OfficialScore?.FinalScore;
 
-        appeal.StatusCode = newStatus;
-        appeal.ResolutionSummary = dto.ResolutionSummary;
-        appeal.ResolvedAt = now;
-        appeal.ClosedAt = now;
-        appeal.UpdatedAt = now;
+        // Determine event type
+        var eventTypeCode = dto.ActionTaken?.ToUpperInvariant() switch
+        {
+            "REJECTED" => "REJECTED",
+            _ => "APPROVED"
+        };
 
-        // Create resolution event with old/new score values
+        // For APPROVED: the new score will be captured after Grade page updates the OfficialScore
+        // For now, create the event. The Grade page flow will update this via separate call.
+        string? newValue = null;
+        if (eventTypeCode == "APPROVED")
+        {
+            // The judge has already re-graded via Grade page.
+            // Capture the current OfficialScore.FinalScore as their "new" proposed score.
+            newValue = oldFinalScore?.ToString();
+        }
+
+        // Create resolution event for this judge
         _db.AppealEvents.Add(new AppealEvent
         {
             AppealEventId = Guid.NewGuid(),
             AppealCaseId = appealCaseId,
-            EventTypeCode = newStatus == "REJECTED" ? "REJECTED" : "APPROVED",
+            EventTypeCode = eventTypeCode,
             EventByUserId = organizerUserId,
             EventAt = now,
             EventNote = dto.ResolutionSummary,
             OldValue = oldFinalScore?.ToString(),
-            NewValue = newStatus == "REJECTED" ? oldFinalScore?.ToString() : null,
+            NewValue = eventTypeCode == "REJECTED" ? oldFinalScore?.ToString() : newValue,
         });
+
+        // Update judge count
+        appeal.TotalJudgesResponded += 1;
+        appeal.UpdatedAt = now;
+
+        // Check if all judges have responded
+        if (appeal.TotalJudgesResponded >= appeal.TotalJudgesRequired && appeal.TotalJudgesRequired > 0)
+        {
+            // Reload events to include the new one we just added
+            var allResolutionEvents = appeal.AppealEvents
+                .Where(e => e.EventTypeCode == "APPROVED" || e.EventTypeCode == "REJECTED")
+                .ToList();
+
+            // Add current event to the in-memory list
+            allResolutionEvents.Add(new AppealEvent
+            {
+                EventTypeCode = eventTypeCode,
+                OldValue = oldFinalScore?.ToString(),
+                NewValue = eventTypeCode == "REJECTED" ? oldFinalScore?.ToString() : newValue,
+            });
+
+            // Calculate final score:
+            // REJECTED → use old score, APPROVED → use new score
+            // Average of all scores
+            var allScores = new List<decimal>();
+            foreach (var ev in allResolutionEvents)
+            {
+                if (ev.EventTypeCode == "REJECTED")
+                {
+                    // Use old score
+                    if (decimal.TryParse(ev.OldValue, out var oldScore))
+                        allScores.Add(oldScore);
+                }
+                else if (ev.EventTypeCode == "APPROVED")
+                {
+                    // Use new score
+                    if (decimal.TryParse(ev.NewValue, out var newScore))
+                        allScores.Add(newScore);
+                }
+            }
+
+            if (allScores.Count > 0)
+            {
+                var finalResolvedScore = allScores.Average();
+                appeal.FinalResolvedScore = Math.Round((decimal)finalResolvedScore, 2);
+
+                // Update OfficialScore if exists
+                if (appeal.OfficialScore != null)
+                {
+                    appeal.OfficialScore.FinalScore = appeal.FinalResolvedScore.Value;
+                    appeal.OfficialScore.UpdatedAt = now;
+                    appeal.OfficialScore.UpdatedByUserId = organizerUserId;
+                }
+            }
+
+            // Determine final status: if all REJECTED, mark as REJECTED; otherwise PROCESSED
+            var hasAnyApproved = allResolutionEvents.Any(e => e.EventTypeCode == "APPROVED");
+            appeal.StatusCode = hasAnyApproved ? "PROCESSED" : "REJECTED";
+            appeal.ResolutionSummary = hasAnyApproved
+                ? $"Điểm cuối cùng sau khi xử lý khiếu nại: {appeal.FinalResolvedScore:0.##}"
+                : "Tất cả giám khảo đã từ chối khiếu nại. Giữ nguyên điểm cũ.";
+            appeal.ResolvedAt = now;
+            appeal.ClosedAt = now;
+        }
 
         await _db.SaveChangesAsync();
 
-        return MapToResponse(appeal, appeal.OfficialScore?.FinalScore, appeal.OfficialScore?.RankNumber, appeal.AppealEvents.ToList());
+        return MapToResponse(appeal, appeal.OfficialScore?.FinalScore, appeal.OfficialScore?.RankNumber,
+            appeal.AppealEvents.ToList(), null, organizerUserId);
     }
 
     // ───────── Mappers ─────────
     private static AppealCaseResponseDto MapToResponse(
         AppealCase appealCase, decimal? officialScoreValue, int? rankNumber, List<AppealEvent> events,
-        string? competitionTitle = null)
+        string? competitionTitle = null, Guid? currentUserId = null)
     {
+        // For blind review: only show events by current user or system events (SUBMITTED)
+        var visibleEvents = events;
+        if (currentUserId.HasValue)
+        {
+            visibleEvents = events
+                .Where(e => e.EventByUserId == currentUserId.Value
+                    || e.EventByUserId == null
+                    || e.EventTypeCode == "SUBMITTED")
+                .ToList();
+        }
+
+        // Check if current user has already resolved
+        var currentUserEvent = currentUserId.HasValue
+            ? events.FirstOrDefault(e => e.EventByUserId == currentUserId.Value
+                && (e.EventTypeCode == "APPROVED" || e.EventTypeCode == "REJECTED"))
+            : null;
+
         return new AppealCaseResponseDto
         {
             AppealCaseId = appealCase.AppealCaseId,
@@ -301,6 +438,7 @@ public class AppealCaseService : IAppealCaseService
             ResolutionSummary = appealCase.ResolutionSummary,
             OfficialScoreValue = officialScoreValue,
             RankNumber = rankNumber,
+            RowVersion = appealCase.RowVersion,
             ConversationId = appealCase.DirectConversationId,
             RequesterUserName = appealCase.RequesterUser?.FullName,
             RequesterEmail = appealCase.RequesterUser?.Email,
@@ -308,7 +446,12 @@ public class AppealCaseService : IAppealCaseService
             ResolvedAt = appealCase.ResolvedAt,
             ClosedAt = appealCase.ClosedAt,
             CreatedAt = appealCase.CreatedAt,
-            Events = events
+            FinalResolvedScore = appealCase.FinalResolvedScore,
+            TotalJudgesRequired = appealCase.TotalJudgesRequired,
+            TotalJudgesResponded = appealCase.TotalJudgesResponded,
+            CurrentUserHasResolved = currentUserEvent != null,
+            CurrentUserEventTypeCode = currentUserEvent?.EventTypeCode,
+            Events = visibleEvents
                 .OrderByDescending(e => e.EventAt)
                 .Select(e => new AppealEventResponseDto
                 {
@@ -322,5 +465,43 @@ public class AppealCaseService : IAppealCaseService
                     NewValue = e.NewValue,
                 }).ToList(),
         };
+    }
+
+    // ───────── Auto Reject Appeals ─────────
+    public async Task AutoRejectOverdueAppealsAsync()
+    {
+        var now = DateTime.UtcNow;
+
+        var overdueAppeals = await _db.AppealCases
+            .Include(a => a.OfficialScore)
+            .Where(a => a.StatusCode == "PROCESSING" && a.DueAt.HasValue && a.DueAt.Value < now)
+            .ToListAsync();
+
+        if (overdueAppeals.Count == 0)
+            return;
+
+        foreach (var appeal in overdueAppeals)
+        {
+            appeal.StatusCode = "REJECTED";
+            appeal.ResolutionSummary = "Hệ thống tự động từ chối khiếu nại do đã quá thời hạn giải quyết.";
+            appeal.ResolvedAt = now;
+            appeal.ClosedAt = now;
+            appeal.UpdatedAt = now;
+            appeal.FinalResolvedScore = null;
+
+            _db.AppealEvents.Add(new AppealEvent
+            {
+                AppealEventId = Guid.NewGuid(),
+                AppealCaseId = appeal.AppealCaseId,
+                EventTypeCode = "REJECTED",
+                EventByUserId = null,
+                EventAt = now,
+                EventNote = "Hệ thống tự động từ chối khiếu nại do đã quá thời hạn giải quyết.",
+                OldValue = appeal.OfficialScore?.FinalScore.ToString(),
+                NewValue = appeal.OfficialScore?.FinalScore.ToString(),
+            });
+        }
+
+        await _db.SaveChangesAsync();
     }
 }

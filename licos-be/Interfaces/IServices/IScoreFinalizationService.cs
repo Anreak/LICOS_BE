@@ -14,7 +14,7 @@ namespace licos_be.Interfaces.IServices
         // =========================
         // SCORE FINALIZE FLOW
         // =========================
-        Task FinalizeScoreAndRankAsync(Guid competitionId, Guid finalizedByUserId);
+        Task<string> FinalizeScoreAndRankAsync(Guid competitionId, Guid finalizedByUserId);
         
     }
 }
