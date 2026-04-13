@@ -1,4 +1,4 @@
-﻿using licos_be.Constants;
+using licos_be.Constants;
 using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
@@ -66,7 +66,7 @@ public class ParticipantService : IParticipantService
             throw new InvalidOperationException("Thời gian đăng ký đã kết thúc.");
 
         var existing = await _participantRepo.GetParticipantAsync(competitionId, userId);
-        if (existing == null) throw new KeyNotFoundException("Không tìm thấy người tham gia.");
+        if (existing == null) throw new KeyNotFoundException("Bạn chưa đăng ký tham gia cuộc thi này.");
         
         if (existing.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
              throw new InvalidOperationException("Không thể hủy đăng ký vì bạn đã bị loại.");

@@ -44,9 +44,9 @@ public class ParticipantController : ControllerBase
         {
             return BadRequest(ex.Message);
         }
-        catch (KeyNotFoundException)
+        catch (KeyNotFoundException ex)
         {
-            return NotFound("Competition not found.");
+            return NotFound(ex.Message);
         }
     }
 
@@ -62,9 +62,9 @@ public class ParticipantController : ControllerBase
         {
             return BadRequest(ex.Message);
         }
-        catch (KeyNotFoundException)
+        catch (KeyNotFoundException ex)
         {
-            return NotFound("Participant or Competition not found.");
+            return NotFound(ex.Message);
         }
     }
 
@@ -77,9 +77,9 @@ public class ParticipantController : ControllerBase
             await _participantService.KickParticipantAsync(competitionId, userId);
             return Ok(new { message = "Participant kicked successfully." });
         }
-        catch (KeyNotFoundException)
+        catch (KeyNotFoundException ex)
         {
-            return NotFound("Participant not found.");
+            return NotFound(ex.Message);
         }
     }
 }

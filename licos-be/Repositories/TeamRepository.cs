@@ -164,6 +164,7 @@ public class TeamRepository : ITeamRepository
 
     public void MarkTeamRowVersionAsModified(Team team)
     {
+        team.UpdatedAt = DateTime.UtcNow;
         _context.Entry(team).Property("RowVersion").IsModified = true;
     }
 
