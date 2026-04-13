@@ -250,7 +250,7 @@ namespace licos_be.Services
         // =========================
         // SCORE FINALIZE FLOW
         // =========================
-        public async Task FinalizeScoreAndRankAsync(Guid competitionId, Guid userId)
+        public async Task<string> FinalizeScoreAndRankAsync(Guid competitionId, Guid userId)
         {
             using var transaction = await _context.Database.BeginTransactionAsync();
 
