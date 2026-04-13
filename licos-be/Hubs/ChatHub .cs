@@ -8,15 +8,9 @@ namespace licos_be.Hubs
 {
     public class ChatHub : Hub
     {
-        private static readonly ConcurrentDictionary<Guid, ConcurrentDictionary<string, byte>> _connections
-            = new();
-
-        private static readonly ConcurrentDictionary<string, DateTime> _typingTracker
-            = new();
 
         private readonly IChatRepository _chatRepository;
         private readonly IChatService _chatService;
-
         public ChatHub(IChatRepository chatRepository, IChatService chatService)
         {
             _chatRepository = chatRepository;
@@ -32,12 +26,9 @@ namespace licos_be.Hubs
 
             if (userId != Guid.Empty)
             {
-                var userConnections = _connections.GetOrAdd(userId, _ => new ConcurrentDictionary<string, byte>());
-                userConnections.TryAdd(Context.ConnectionId, 0);
-
                 await Groups.AddToGroupAsync(Context.ConnectionId, $"user_{userId}");
 
-                await Clients.Others.SendAsync("UserOnline", new
+                await Clients.All.SendAsync("UserStatusChanged", new
                 {
                     userId,
                     isOnline = true
@@ -51,20 +42,13 @@ namespace licos_be.Hubs
         {
             var userId = GetUserId();
 
-            if (_connections.TryGetValue(userId, out var connections))
+            if (userId != Guid.Empty)
             {
-                connections.TryRemove(Context.ConnectionId, out _);
-
-                if (connections.IsEmpty)
+                await Clients.All.SendAsync("UserStatusChanged", new
                 {
-                    _connections.TryRemove(userId, out _);
-
-                    await Clients.Others.SendAsync("UserOffline", new
-                    {
-                        userId,
-                        isOnline = false
-                    });
-                }
+                    userId,
+                    isOnline = false
+                });
             }
 
             await base.OnDisconnectedAsync(exception);
@@ -99,17 +83,12 @@ namespace licos_be.Hubs
         public async Task SendTyping(Guid conversationId, bool isTyping)
         {
             var userId = GetUserId();
+            var participant = await _chatRepository.GetParticipantAsync(conversationId, userId);
+            if (participant == null || !participant.IsActive)
+                return;
 
-            var key = $"{userId}_{conversationId}";
-            var now = DateTime.UtcNow;
-
-            if (_typingTracker.TryGetValue(key, out var lastTime))
-            {
-                if ((now - lastTime).TotalMilliseconds < 500)
-                    return;
-            }
-
-            _typingTracker[key] = now;
+            if (participant.ChatRestrictedUntil > DateTime.UtcNow)
+                return;
 
             await Clients.OthersInGroup(conversationId.ToString())
                 .SendAsync("UserTyping", new
@@ -150,12 +129,5 @@ namespace licos_be.Hubs
             return claim != null ? Guid.Parse(claim.Value) : Guid.Empty;
         }
 
-        // =========================
-        // CHECK ONLINE (FOR SERVICE)
-        // =========================
-        public static bool IsUserOnline(Guid userId)
-        {
-            return _connections.ContainsKey(userId);
-        }
     }
 }

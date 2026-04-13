@@ -12,6 +12,6 @@ namespace licos_be.Interfaces.IServices
         // =========================
         // PUBLIC (User)
         // =========================
-        Task<List<OfficialLeaderboardDto>> GetPublicLeaderboardAsync(Guid competitionId, string? search);
+        Task<PublicLeaderboardResponseDto> GetPublicLeaderboardAsync(Guid competitionId, string? search);
     }
 }

@@ -59,6 +59,7 @@ namespace licos_be.Repositories
                 .Include(c => c.Messages)
                      .ThenInclude(m => m.SenderUser)
                 .Include(c => c.ConversationParticipants)
+                        .ThenInclude(p => p.User)
                 .FirstOrDefaultAsync(c => c.ConversationId == conversationId);
         }
         public async Task<User?> GetUserByIdAsync(Guid userId)
