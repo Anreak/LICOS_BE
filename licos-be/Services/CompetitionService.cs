@@ -2702,6 +2702,14 @@ public sealed class CompetitionService(
     {
         normalizedCriteria = [];
         validationError = null;
+        var normalizedEvaluationMode = NullIfWhiteSpace(evaluationModeCode)?.ToUpperInvariant() ?? EvaluationOrganizerOnly;
+
+        // LIKE_ONLY does not use organizer scoring criteria.
+        // Canonical rule: ignore payload and persist criteria as empty.
+        if (string.Equals(normalizedEvaluationMode, EvaluationLikeOnly, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
 
         var source = criteria ?? [];
         var duplicateCodeGuard = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -2777,7 +2785,6 @@ public sealed class CompetitionService(
                 IsActive: item.IsActive));
         }
 
-        var normalizedEvaluationMode = NullIfWhiteSpace(evaluationModeCode)?.ToUpperInvariant() ?? EvaluationOrganizerOnly;
         if (normalizedEvaluationMode != EvaluationLikeOnly)
         {
             var activeCriteria = normalizedCriteria.Where(x => x.IsActive).ToList();
