@@ -18,6 +18,7 @@ public class CertificateRepository : ICertificateRepository
         return await _context.CertificateTemplates
             .Include(t => t.BackgroundMedia)
             .Include(t => t.CertTemplateFields)
+            .Include(t => t.IssuedCertificates)
             .Include(t => t.Prizes)
                 .ThenInclude(p => p.Competition)
             .FirstOrDefaultAsync(t => t.CertificateTemplateId == templateId);

@@ -11,15 +11,18 @@ public class PrizeService : IPrizeService
 {
     private readonly IPrizeRepository _prizeRepo;
     private readonly IOfficialScoreRepository _officialScoreRepo;
+    private readonly ICompetitionRepository _competitionRepo;
     private readonly ILogger<PrizeService> _logger;
 
     public PrizeService(
         IPrizeRepository prizeRepo, 
         IOfficialScoreRepository officialScoreRepo,
+        ICompetitionRepository competitionRepo,
         ILogger<PrizeService> logger)
     {
         _prizeRepo = prizeRepo;
         _officialScoreRepo = officialScoreRepo;
+        _competitionRepo = competitionRepo;
         _logger = logger;
     }
 
@@ -50,6 +53,12 @@ public class PrizeService : IPrizeService
 
     public async Task<BaseResponse<PrizeDto>> AddPrizeAsync(CreatePrizeDto dto)
     {
+        var lockCheck = await CheckCompetitionLockAsync(dto.CompetitionId);
+        if (!lockCheck.Success)
+        {
+            return new BaseResponse<PrizeDto> { Success = false, Message = lockCheck.Message };
+        }
+
         // Validation: BR-PR-01 & A3
         if (string.IsNullOrWhiteSpace(dto.PrizeName))
         {
@@ -133,7 +142,15 @@ public class PrizeService : IPrizeService
     {
         var prize = await _prizeRepo.GetPrizeByIdAsync(prizeId);
         if (prize == null)
+        {
             return new BaseResponse<PrizeDto> { Success = false, Message = "Không tìm thấy giải thưởng." };
+        }
+
+        var lockCheck = await CheckCompetitionLockAsync(prize.CompetitionId);
+        if (!lockCheck.Success)
+        {
+            return new BaseResponse<PrizeDto> { Success = false, Message = lockCheck.Message };
+        }
 
         // Validation: BR-PR-01 & A3
         if (string.IsNullOrWhiteSpace(dto.PrizeName))
@@ -207,7 +224,15 @@ public class PrizeService : IPrizeService
     {
         var prize = await _prizeRepo.GetPrizeByIdAsync(prizeId);
         if (prize == null)
+        {
             return new BaseResponse<bool> { Success = false, Message = "Không tìm thấy giải thưởng." };
+        }
+
+        var lockCheck = await CheckCompetitionLockAsync(prize.CompetitionId);
+        if (!lockCheck.Success)
+        {
+            return new BaseResponse<bool> { Success = false, Message = lockCheck.Message };
+        }
 
         try
         {
@@ -361,5 +386,21 @@ public class PrizeService : IPrizeService
             _logger.LogError(ex, "Error confirming award for competition {CompetitionId}", dto.CompetitionId);
             return new BaseResponse<bool> { Success = false, Message = $"Lỗi khi xác nhận trao giải: {ex.Message}" };
         }
+    }
+
+    private async Task<(bool Success, string Message)> CheckCompetitionLockAsync(Guid competitionId)
+    {
+        var competition = await _competitionRepo.GetByIdAsync(competitionId);
+        if (competition == null)
+        {
+            return (false, "Không tìm thấy cuộc thi.");
+        }
+
+        if (competition.RegistrationOpenAt != null && DateTime.UtcNow >= competition.RegistrationOpenAt)
+        {
+            return (false, "Không thể chỉnh sửa hoặc thêm giải thưởng sau khi cuộc thi đã mở đăng ký.");
+        }
+
+        return (true, string.Empty);
     }
 }
