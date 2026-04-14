@@ -1,59 +1,61 @@
-﻿using DocumentFormat.OpenXml.InkML;
+﻿
 using licos_be.Constants;
 using licos_be.DTOs.FinalizeCompetition;
-using licos_be.DTOs.ScoreFinalize;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Services;
 using licos_be.Models;
 using licos_fe.DTOs.FinalizeCompetition;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace licos_be.Services
 {
     public class FinalizeCompetitionService : IFinalizeCompetitionService
     {
-      
         private readonly LicosDbContext _context;
         private readonly IFinalizeRepository _repo;
         private readonly ILogger<FinalizeCompetitionService> _logger;
         private readonly INotificationService _notificationService;
+        private readonly IPrizeService _prizeService;
+        private readonly ICertificateService _certificateService;
 
-        public FinalizeCompetitionService(LicosDbContext context, IFinalizeRepository repo, ILogger<FinalizeCompetitionService> logger, INotificationService notificationService)
+        public FinalizeCompetitionService(
+            LicosDbContext context,
+            IFinalizeRepository repo,
+            ILogger<FinalizeCompetitionService> logger,
+            INotificationService notificationService,
+            IPrizeService prizeService,
+            ICertificateService certificateService)
         {
             _context = context;
             _repo = repo;
             _logger = logger;
             _notificationService = notificationService;
+            _prizeService = prizeService;
+            _certificateService = certificateService;
         }
 
+        // =========================
+        // PREVIEW (FOR UI ONLY)
+        // =========================
         public async Task<FinalizeReportDto> GetFinalizeCompetitionPreviewAsync(Guid competitionId, Guid userId)
         {
-            var competition = await _repo.GetByIdAsync(competitionId);
+            var competition = await _context.Competitions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
 
             if (competition == null)
-                throw new Exception("Competition not found");
+                throw new Exception("Không tìm thấy cuộc thi.");
 
             if (competition.CreatedByUserId != userId)
-                throw new UnauthorizedAccessException("Access denied");
+                throw new UnauthorizedAccessException("Không có quyền truy cập.");
 
-            var now = DateTime.UtcNow;
+            var reasons = await ValidateFinalizeRulesAsync(competitionId, competition);
 
-            // Timeline status
-            var submissionClosed = now >= competition.SubmissionCloseAt;
-
-            var votingClosed =
-                !competition.VotingCloseAt.HasValue ||
-                now >= competition.VotingCloseAt.Value;
-
-            var resultsPublished = competition.ResultsPublishedAt.HasValue;
-
-            //var appealClosed =
-            //    !competition.AppealCloseAt.HasValue ||
-            //    now >= competition.AppealCloseAt.Value;
-
-            var awarded = !competition.AwardedAt.HasValue? false : true;
-
-            //Data statistics 
+            // =========================
+            // DATA
+            // =========================
             var totalParticipants = await _context.CompetitionParticipants
                 .CountAsync(x => x.CompetitionId == competitionId);
 
@@ -82,48 +84,13 @@ namespace licos_be.Services
                 .Distinct()
                 .CountAsync();
 
-            var allGraded = totalSubmissions > 0 && gradedSubmissions == totalSubmissions;
+            var completionRate = totalSubmissions > 0
+                ? (double)gradedSubmissions / totalSubmissions * 100
+                : 0;
 
             // =========================
-            // BLOCKING RULES
+            // RETURN FULL DATA
             // =========================
-            var reasons = new List<string>();
-
-            if (!submissionClosed)
-                reasons.Add("Thời gian nộp bài vẫn còn mở");
-
-            if (!votingClosed)
-                reasons.Add("Thời gian bình chọn vẫn đang diễn ra");
-
-            if (totalSubmissions == 0)
-                reasons.Add("Chưa có bài nộp nào");
-
-            if (!allGraded)
-                reasons.Add("Chưa chấm điểm tất cả bài nộp");
-
-            if (!resultsPublished)
-                reasons.Add("Kết quả chưa được công bố");
-
-            //if (!competition.AppealCloseAt.HasValue)
-            //{
-            //    reasons.Add("Thiếu mốc thời gian kết thúc khiếu nại");
-            //}
-            //else if (competition.AppealCloseAt <= competition.ResultsPublishedAt)
-            //{
-            //    reasons.Add("Thời gian khiếu nại phải sau thời gian công bố kết quả");
-            //}
-
-            //if (!appealClosed)
-            //    reasons.Add("Giai đoạn khiếu nại chưa kết thúc");
-
-            if (!awarded)
-                reasons.Add("Chưa trao giải");
-
-            if (competition.StatusCode != CompetitionStatusCode.Awarding)
-                reasons.Add("Cuộc thi chưa ở trạng thái trao giải (AWARDING)");
-
-            var canFinalize = reasons.Count == 0;
-
             return new FinalizeReportDto
             {
                 Competition = new CompetitionSummaryDto
@@ -152,9 +119,7 @@ namespace licos_be.Services
                 {
                     GradedSubmissions = gradedSubmissions,
                     UngradedSubmissions = totalSubmissions - gradedSubmissions,
-                    CompletionRate = totalSubmissions > 0
-                        ? (double)gradedSubmissions / totalSubmissions * 100
-                        : 0
+                    CompletionRate = completionRate
                 },
 
                 Voting = new VotingSummaryDto
@@ -165,15 +130,16 @@ namespace licos_be.Services
 
                 Result = new ResultSummaryDto
                 {
-                    IsPublished = resultsPublished,
-                    WinnerSubmissionId = null 
+                    IsPublished = competition.ResultsPublishedAt.HasValue,
+                    WinnerSubmissionId = null
                 },
 
                 Finalization = new FinalizationStatusDto
                 {
-                    CanFinalize = canFinalize,
+                    CanFinalize = reasons.Count == 0,
                     BlockingReasons = reasons
                 },
+
                 Timeline = new FinalizeTimelineDto
                 {
                     SubmissionCloseAt = competition.SubmissionCloseAt,
@@ -185,65 +151,211 @@ namespace licos_be.Services
             };
         }
 
+        // =========================
+        // FINALIZE (WRITE)
+        // =========================
         public async Task<FinalizeCompetitionResultDto> FinalizeAsync(Guid competitionId, Guid userId)
         {
             var competition = await _repo.GetByIdAsync(competitionId);
 
             if (competition == null)
-                throw new KeyNotFoundException("Competition not found.");
+                throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
 
             if (competition.CreatedByUserId != userId)
-                throw new UnauthorizedAccessException("Access denied.");
+                throw new UnauthorizedAccessException("Không có quyền truy cập.");
 
             if (competition.StatusCode == CompetitionStatusCode.Closed)
-                throw new InvalidOperationException("Competition has already been finalized.");
+                throw new InvalidOperationException("Cuộc thi đã được hoàn tất.");
 
-            var preview = await GetFinalizeCompetitionPreviewAsync(competitionId, userId);
+            // Validate: chỉ block các điều kiện cứng, không block AWARDING
+            var reasons = await ValidateFinalizeRulesAsync(competitionId, competition);
+            if (reasons.Any())
+            {
+                _logger.LogError(
+                    "Finalize blocked for competition {CompetitionId}: {Reasons}",
+                    competitionId,
+                    string.Join(", ", reasons));
 
-            if (!preview.Finalization.CanFinalize)
                 throw new InvalidOperationException(
-                    "Cannot finalize competition due to incomplete processes."
-                );
+                    $"Cannot finalize:\n- {string.Join("\n- ", reasons)}");
+            }
 
             var now = DateTime.UtcNow;
 
-            // =========================
-            // FINALIZE
-            // =========================
-            competition.PreviousStatusCode = competition.StatusCode;
-            competition.StatusCode = CompetitionStatusCode.Closed;
-            competition.ClosedAt = now;
-            competition.UpdatedAt = now;
-
-            var participants = await _context.CompetitionParticipants
-                .Where(x => x.CompetitionId == competitionId)
-                .Select(x => x.UserId)
-                .ToListAsync();
-
-            var payloads = participants.Select(userId => (
-                userId,
-                new Dictionary<string, string>
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                // Nếu Worker chưa kịp chuyển sang AWARDING, mình tự xử lý
+                if (competition.StatusCode != CompetitionStatusCode.Awarding)
                 {
-                    ["title"] = "Cuộc thi đã kết thúc",
-                    ["message"] = $"Cuộc thi {competition.Title} đã chính thức kết thúc.",
-                    ["CompetitionId"] = competitionId.ToString(),
-                    ["CompetitionTitle"] = competition.Title,
-                }
-            )).ToList();
+                    _logger.LogInformation(
+                        "Buộc chuyển sang chế độ AWARDING cho cuộc thi {CompetitionId}", competitionId);
 
-            // await _notificationService.NotifyBulkAsync(payloads, NotificationTypes.CompetitionClosed);
-            _context.Competitions.Update(competition);
-            await _repo.SaveChangesAsync();
-            await _notificationService.NotifyBulkAsync(
-                payloads,
-                NotificationTypes.CompetitionClosed
-            );
+                    await _context.Competitions
+                        .Where(x => x.CompetitionId == competitionId)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(x => x.PreviousStatusCode, x => x.StatusCode)
+                            .SetProperty(x => x.StatusCode, _ => CompetitionStatusCode.Awarding)
+                            .SetProperty(x => x.UpdatedAt, _ => now));
+                }
+
+                // Chạy awarding nếu chưa có (idempotent guard)
+                if (!competition.AwardedAt.HasValue)
+                {
+                    _logger.LogInformation(
+                        "Đang thực hiện quy trình trao giải cho cuộc thi {CompetitionId}", competitionId);
+
+                    await _prizeService.AwardPrizesAsync(competitionId);
+                    await _certificateService.GenerateBatchAsync(competitionId);
+
+                    await _context.Competitions
+                        .Where(x => x.CompetitionId == competitionId)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(x => x.AwardedAt, _ => now)
+                            .SetProperty(x => x.UpdatedAt, _ => now));
+                }
+
+                // Anti-race: chỉ update nếu chưa CLOSED
+                var affectedRows = await _context.Competitions
+                    .Where(x => x.CompetitionId == competitionId
+                             && x.StatusCode != CompetitionStatusCode.Closed)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(x => x.PreviousStatusCode, x => x.StatusCode)
+                        .SetProperty(x => x.StatusCode, _ => CompetitionStatusCode.Closed)
+                        .SetProperty(x => x.ClosedAt, _ => now)
+                        .SetProperty(x => x.UpdatedAt, _ => now)
+                        .SetProperty(x => x.UpdatedByUserId, _ => userId));
+
+                if (affectedRows == 0)
+                    throw new InvalidOperationException("Trạng thái cuộc thi đã thay đổi. Vui lòng làm mới trang.");
+
+                _context.AuditLogs.Add(new AuditLog
+                {
+                    AuditLogId = Guid.NewGuid(),
+                    ActorUserId = userId,
+                    ActionCode = "COMPETITION_FINALIZED",
+                    EntityTypeCode = "Competition",
+                    EntityId = competitionId,
+                    CompetitionId = competitionId,
+                    CorrelationId = Guid.NewGuid(),
+                    DetailsJson = JsonSerializer.Serialize(new
+                    {
+                        From = competition.StatusCode,
+                        To = CompetitionStatusCode.Closed,
+                        At = now
+                    }),
+                    OccurredAt = now
+                });
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+
+            try
+            {
+                var participants = await _context.CompetitionParticipants
+                    .Where(x => x.CompetitionId == competitionId)
+                    .Select(x => x.UserId)
+                    .ToListAsync();
+
+                var payloads = participants.Select(u => (
+                    u,
+                    new Dictionary<string, string>
+                    {
+                        ["title"] = "Cuộc thi đã kết thúc",
+                        ["message"] = $"Cuộc thi {competition.Title} đã kết thúc",
+                        ["CompetitionId"] = competitionId.ToString()
+                    }
+                )).ToList();
+
+                await _notificationService.NotifyBulkAsync(payloads, NotificationTypes.CompetitionClosed);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "Failed to send completion notifications for competition {CompetitionId}", competitionId);
+            }
+
             return new FinalizeCompetitionResultDto
             {
-                CompetitionId = competition.CompetitionId,
-                StatusCode = competition.StatusCode,
+                CompetitionId = competitionId,
+                StatusCode = CompetitionStatusCode.Closed,
                 ClosedAt = now
             };
+        }
+
+        // =========================
+        // SHARED VALIDATION
+        // =========================
+        private async Task<List<string>> ValidateFinalizeRulesAsync(
+       Guid competitionId,
+       Competition competition)
+        {
+            var now = DateTime.UtcNow;
+            var reasons = new List<string>();
+
+            var submissionClosed = now >= competition.SubmissionCloseAt;
+
+            var votingClosed =
+                !competition.VotingCloseAt.HasValue ||
+                now >= competition.VotingCloseAt.Value;
+
+            var resultsPublished = competition.ResultsPublishedAt.HasValue;
+
+            var totalSubmissions = await _context.Submissions
+                .CountAsync(x => x.CompetitionId == competitionId);
+
+            var validSubmissions = await _context.Submissions
+                .CountAsync(x =>
+                    x.CompetitionId == competitionId &&
+                    x.WithdrawnAt == null &&
+                    x.DisqualifiedReason == null
+                );
+
+            var gradedSubmissions = await _context.JudgeScoreSheets
+                .Where(x => x.CompetitionId == competitionId && x.IsFinalized)
+                .Select(x => x.SubmissionId)
+                .Distinct()
+                .CountAsync();
+
+            var alreadyAwarded = competition.AwardedAt.HasValue;
+
+            var allGraded =
+                alreadyAwarded ||
+                validSubmissions == 0 ||
+                gradedSubmissions == validSubmissions;
+
+            if (!submissionClosed)
+                reasons.Add("Submission vẫn còn mở");
+
+            if (!votingClosed)
+                reasons.Add("Voting vẫn còn mở");
+
+            if (!allGraded)
+                reasons.Add("Chưa tất cả bài dự thi được chấm điểm");
+
+            if (!resultsPublished)
+                reasons.Add("Kết quả chưa được công bố");
+
+
+            var canAutoMoveToAwarding =
+                resultsPublished &&
+                (!competition.AppealCloseAt.HasValue || now >= competition.AppealCloseAt.Value);
+
+            if (!canAutoMoveToAwarding)
+            {
+                _logger.LogWarning(
+                    "⚠️ Buộc hoàn tất trước khi cửa sổ kháng cáo đóng. CompetitionId={CompetitionId}",
+                    competitionId
+                );
+            }
+
+            return reasons;
         }
     }
 }

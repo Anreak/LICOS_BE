@@ -53,7 +53,7 @@ public class NotificationService : INotificationService
                 return new NotificationListResponse
                 {
                     Notifications = new List<NotificationResponseDTO>(),
-                    Message = "No notification."
+                    Message = "Không có thông báo."
                 };
             }
 
@@ -74,7 +74,7 @@ public class NotificationService : INotificationService
         }
         catch
         {
-            throw new Exception("Unable to load notification. Please try again later.");
+            throw new Exception("Không thể tải thông báo. Vui lòng thử lại sau.");
         }
     }
     public async Task<int> GetUnreadCountAsync(Guid userId)
@@ -430,7 +430,7 @@ public class NotificationService : INotificationService
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Reminder ERROR for user {userId}: {ex.Message}");
+            Console.WriteLine($"Lỗi nhắc nhở cho người dùng {userId}: {ex.Message}");
         }
     }
 

@@ -56,7 +56,7 @@ namespace licos_be.Services
                 .Any(p => p.UserId == userId && p.IsActive);
 
             if (!isParticipant)
-                throw new Exception("No permission");
+                throw new Exception("Không được phép");
 
             var query = _context.Messages
                 .AsNoTracking()

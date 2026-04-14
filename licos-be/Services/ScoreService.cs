@@ -31,41 +31,6 @@ namespace licos_be.Services
         }
 
         // =====================================================
-        // 1. GET SCORE SHEET
-        // =====================================================
-        //public async Task<List<CriterionScoreDto>> GetScoreSheet(Guid submissionId, Guid judgeId)
-        //{
-        //    var submission = await _submissionRepository.GetById(submissionId);
-
-        //    if (submission == null)
-        //        throw new Exception("Submission not found");
-
-        //    var competitionId = submission.CompetitionId;
-
-        //    var criteria = await _scoreRepository.GetCriteriaByCompetition(competitionId);
-
-        //    var sheet = await _scoreRepository.GetScoreSheet(submissionId, judgeId);
-
-        //    var items = sheet != null
-        //        ? await _scoreRepository.GetScoreItems(sheet.JudgeScoreSheetId)
-        //        : new List<JudgeScoreItem>();
-
-        //    return criteria.Select(c =>
-        //    {
-        //        var item = items.FirstOrDefault(i => i.CriterionId == c.CriterionId);
-
-        //        return new CriterionScoreDto
-        //        {
-        //            CriterionId = c.CriterionId,
-        //            CriterionName = c.CriterionName,
-        //            Description = c.Description,
-        //            MaxScore = c.MaxScore,
-        //            RawScore = item?.RawScore,
-        //            Comment = item?.Comment
-        //        };
-        //    }).ToList();
-        //}
-        // =====================================================
         // 1. GET SCORE SHEET BY ASSIGNED JUDGEScore list cannot be empty"
         // =====================================================
         public async Task<List<CriterionScoreDto>> GetScoreSheet(Guid submissionId, Guid organizerUserId)
@@ -74,7 +39,7 @@ namespace licos_be.Services
             var submission = await _submissionRepository.GetById(submissionId);
 
             if (submission == null)
-                throw new Exception("Submission not found");
+                throw new Exception("Không tìm thấy bài dự thi");
 
             var competitionId = submission.CompetitionId;
 
@@ -86,7 +51,7 @@ namespace licos_be.Services
                     cj.OrganizerUserId == organizerUserId);
 
             if (assignment == null)
-                throw new Exception("You are not assigned as judge for this competition");
+                throw new Exception("Bạn không được phân công làm giám khảo cho cuộc thi này");
 
             // 3. Lấy tiêu chí của cuộc thi
             var criteria = await _scoreRepository.GetCriteriaByCompetition(competitionId);
@@ -155,22 +120,22 @@ namespace licos_be.Services
 
             var submission = await _submissionRepository.GetById(submissionId);
             if (submission == null)
-                throw new Exception("Submission not found");
+                throw new Exception("Không tìm thấy bài dự thi");
 
             var competition = await _context.Competitions
                 .FirstOrDefaultAsync(x => x.CompetitionId == submission.CompetitionId);
 
             if (competition == null)
-                throw new Exception("Competition not found");
+                throw new Exception("Không tìm thấy cuộc thi");
 
             if (competition.SubmissionCloseAt == null)
-                throw new Exception("Submission close time not set");
+                throw new Exception("Thời gian kết thúc nộp bài chưa được đặt");
 
             if (DateTime.UtcNow < competition.SubmissionCloseAt)
-                throw new InvalidOperationException("You can only grade after submission deadline");
+                throw new InvalidOperationException("Bạn chỉ có thể chấm điểm sau khi kết thúc nộp bài");
 
             if (competition.StatusCode == CompetitionStatusCode.Closed)
-                throw new InvalidOperationException("Competition is closed");
+                throw new InvalidOperationException("Cuộc thi đã đóng");
 
             var isJudge = await _context.CompetitionOrganizerJudges
                 .AnyAsync(x =>
@@ -178,10 +143,10 @@ namespace licos_be.Services
                     x.OrganizerUserId == judgeId);
 
             if (!isJudge)
-                throw new Exception("You are not assigned as judge for this competition");
+                throw new Exception("Bạn không được phân công làm giám khảo cho cuộc thi này");
 
             if (request?.Scores == null || request.Scores.Count == 0)
-                throw new Exception("Score list cannot be empty");
+                throw new Exception("Danh sách điểm không được để trống");
 
             var existing = await _context.JudgeScoreSheets
                 .AnyAsync(x =>
@@ -189,26 +154,25 @@ namespace licos_be.Services
                     x.JudgeUserId == judgeId);
 
             if (existing)
-                throw new Exception("You already graded this submission");
+                throw new Exception("Bạn đã chấm điểm bài dự thi này");
 
             var latestVersion = submission.SubmissionVersions
                 .OrderByDescending(v => v.VersionNumber)
                 .FirstOrDefault();
 
             if (latestVersion == null)
-                throw new Exception("No version found");
+                throw new Exception("Không tìm thấy phiên bản nào");
 
             var criteria = await _scoreRepository.GetCriteriaByCompetition(submission.CompetitionId);
             if (criteria == null || criteria.Count == 0)
-                throw new Exception("No scoring criteria defined");
-
+                throw new Exception("Chưa có tiêu chí chấm điểm nào");
             if (request.Scores.Count != criteria.Count)
-                throw new Exception("You must score all criteria");
+                throw new Exception("Bạn phải chấm điểm tất cả các tiêu chí");
             if (request.Scores.Any(s => s.RawScore == null))
-                throw new Exception("You must score all criteria");
+                throw new Exception("Bạn phải chấm điểm tất cả các tiêu chí");
 
             if (request.Scores.Select(x => x.CriterionId).Distinct().Count() != request.Scores.Count)
-                throw new Exception("Duplicate criteria detected");
+                throw new Exception("Phát hiện tiêu chí trùng lặp");
 
             var criteriaDict = criteria.ToDictionary(x => x.CriterionId);
 
@@ -238,15 +202,15 @@ namespace licos_be.Services
                 foreach (var s in request.Scores)
                 {
                     if (!criteriaDict.TryGetValue(s.CriterionId, out var c))
-                        throw new Exception("Criterion not found");
+                        throw new Exception("Không tìm thấy tiêu chí");
 
                     if (c.MaxScore <= 0)
-                        throw new Exception($"Invalid MaxScore for {c.CriterionName}");
+                        throw new Exception($"Giá trị MaxScore không hợp lệ cho {c.CriterionName}");
 
-                    var score = s.RawScore ?? throw new Exception("You must score all criteria");
+                    var score = s.RawScore ?? throw new Exception("Bạn phải chấm điểm tất cả các tiêu chí");
 
                     if (score < 0 || score > c.MaxScore)
-                        throw new Exception($"{c.CriterionName} invalid");
+                        throw new Exception($"{c.CriterionName} không hợp lệ");
 
                     rawTotal += score;
                     normalizedTotal += (score / c.MaxScore) * c.WeightPct;
@@ -301,20 +265,19 @@ namespace licos_be.Services
         public async Task<string> UpdateScoreAsync(Guid submissionId, Guid judgeId, ScoreRequestDto request)
         {
             if (request.Scores == null || request.Scores.Count == 0)
-                throw new Exception("Score list cannot be empty");
+                throw new Exception("Danh sách điểm không được để trống");
 
             var submission = await _submissionRepository.GetById(submissionId);
             if (submission == null)
-                throw new Exception("Submission not found");
-
+                throw new Exception("Không tìm thấy bài dự thi");
             var competition = await _context.Competitions
                 .FirstOrDefaultAsync(x => x.CompetitionId == submission.CompetitionId);
 
             if (competition == null)
-                throw new Exception("Competition not found");
+                throw new Exception("Không tìm thấy cuộc thi");
 
             if (competition.StatusCode == CompetitionStatusCode.Closed)
-                throw new InvalidOperationException("Competition is closed");
+                throw new InvalidOperationException("Cuộc thi đã đóng");
 
             var isJudge = await _context.CompetitionOrganizerJudges
                 .AnyAsync(x =>
@@ -322,7 +285,7 @@ namespace licos_be.Services
                     x.OrganizerUserId == judgeId);
 
             if (!isJudge)
-                throw new Exception("You are not assigned as judge");
+                throw new Exception("Bạn không được phân công làm giám khảo");
 
             ValidateEvaluationMode(competition);
 
@@ -333,7 +296,7 @@ namespace licos_be.Services
                     x.IsFinalized);
 
             if (sheet == null)
-                throw new Exception("Score sheet not found");
+                throw new Exception("Không tìm thấy bảng điểm");
 
             var criteria = await _scoreRepository.GetCriteriaByCompetition(submission.CompetitionId);
 
@@ -354,12 +317,12 @@ namespace licos_be.Services
                 {
                     var c = criteria.FirstOrDefault(x => x.CriterionId == s.CriterionId);
                     if (c == null)
-                        throw new Exception("Criterion not found");
+                        throw new Exception("Không tìm thấy tiêu chí");
 
-                    var score = s.RawScore ?? throw new Exception("You must score all criteria");
+                    var score = s.RawScore ?? throw new Exception("Bạn phải chấm điểm tất cả các tiêu chí");
 
                     if (score < 0 || score > c.MaxScore)
-                        throw new Exception($"{c.CriterionName} invalid");
+                        throw new Exception($"{c.CriterionName} không hợp lệ");
 
                     rawTotal += score;
                     normalizedTotal += (score / c.MaxScore) * c.WeightPct;
@@ -422,7 +385,7 @@ namespace licos_be.Services
                     }
                 }
 
-                    return "Updated & leaderboard recalculated successfully";
+                    return "Cập nhật thành công & bảng xếp hạng đã được tính lại";
             }
             catch
             {
@@ -485,7 +448,7 @@ namespace licos_be.Services
                 .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
 
             if (competition == null)
-                throw new Exception("Competition not found");
+                throw new Exception("Không tìm thấy cuộc thi");
 
             if (competition.StatusCode == CompetitionStatusCode.Closed)
                 return; 
@@ -626,21 +589,21 @@ namespace licos_be.Services
             {
                 case EvaluationMode.WEIGHTED:
                     if (competition.OrganizerWeightPct + competition.LikeWeightPct != 100)
-                        throw new Exception("Weight must = 100");
+                        throw new Exception("Tổng trọng số phải bằng 100");
                     break;
 
                 case EvaluationMode.ORGANIZER_ONLY:
                     if (competition.OrganizerWeightPct != 100)
-                        throw new Exception("Invalid ORGANIZER_ONLY");
+                        throw new Exception("Trọng số của tổ chức không hợp lệ");
                     break;
 
                 case EvaluationMode.LIKE_ONLY:
                     if (competition.LikeWeightPct != 100)
-                        throw new Exception("Invalid LIKE_ONLY");
+                        throw new Exception("Trọng số của lượt thích không hợp lệ");
                     break;
 
                 default:
-                    throw new Exception("Invalid mode");
+                    throw new Exception("Chế độ đánh giá không hợp lệ");
             }
         }
 
@@ -663,7 +626,7 @@ namespace licos_be.Services
                 EvaluationMode.LIKE_ONLY =>
                     likeScore,
 
-                _ => throw new Exception("Invalid evaluation mode")
+                _ => throw new Exception("Chế độ đánh giá không hợp lệ")
             };
 
             return Math.Round(result, 2);
