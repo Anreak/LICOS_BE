@@ -23,83 +23,59 @@ namespace licos_be.Services
             _scoreFinalizationRepository = scoreFinalizationRepository;
             _logger = logger;
         }
+
         public async Task PublishResultsAsync(Guid competitionId, Guid userId)
         {
             using var transaction = await _context.Database.BeginTransactionAsync();
 
-            try
+            var competition = await _scoreFinalizationRepository.GetByIdAsync(competitionId);
+
+            if (competition == null)
+                throw new Exception("Không tìm thấy cuộc thi");
+
+            if (competition.CreatedByUserId != userId)
+                throw new UnauthorizedAccessException("Không có quyền truy cập");
+
+            if (competition.StatusCode != CompetitionStatusCode.Judging)
+                throw new InvalidOperationException("Cuộc thi phải ở trạng thái ĐANG CHẤM ĐIỂM");
+
+            var scores = await _context.OfficialScores
+                .Where(x => x.CompetitionId == competitionId)
+                .ToListAsync();
+
+            if (scores.Count == 0)
+                throw new Exception("Không có điểm số");
+
+            if (scores.Any(x => x.RankNumber == null))
+                throw new Exception("Xếp hạng chưa sẵn sàng");
+
+            var now = DateTime.UtcNow;
+
+            var affected = await _context.Competitions
+                .Where(x => x.CompetitionId == competitionId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.PreviousStatusCode, x => x.StatusCode)
+                    .SetProperty(x => x.StatusCode, _ => CompetitionStatusCode.StatusResultsPublished)
+                    .SetProperty(x => x.ResultsPublishedAt, _ => now)
+                    .SetProperty(x => x.UpdatedAt, _ => now)
+                    .SetProperty(x => x.UpdatedByUserId, _ => userId)
+                );
+
+            if (affected == 0)
+                throw new Exception("Cập nhật thất bại");
+
+            foreach (var score in scores)
             {
-                // 1. GET COMPETITION
-                var competition = await _scoreFinalizationRepository.GetByIdAsync(competitionId);
-
-                if (competition == null)
-                    throw new Exception("Competition not found");
-
-                if (competition.StatusCode == "RESULTS_PUBLISHED")
-                {
-                    _logger.LogInformation("Competition already published");
-                    return;
-                }
-
-                // 2. CHECK AUTH
-                if (competition.CreatedByUserId != userId)
-                    throw new UnauthorizedAccessException("Access denied");
-
-                if (competition.StatusCode != CompetitionStatusCode.Judging)
-                    throw new InvalidOperationException("Competition must be in JUDGING before publishing results");
-
-                // 3. GET OFFICIAL SCORES
-                var scores = await _context.OfficialScores
-                    .Where(x => x.CompetitionId == competitionId)
-                    .ToListAsync();
-
-                // A2 – NO PARTICIPANTS
-                if (scores.Count == 0)
-                    throw new Exception("No participants available for ranking");
-
-                // 4. VALIDATE RANKING (safety)
-                if (scores.Any(x => x.RankNumber == null))
-                    throw new Exception("Ranking not calculated");
-
-                var now = DateTime.UtcNow;
-
-                // 6. UPDATE COMPETITION
-                competition.PreviousStatusCode = competition.StatusCode;
-                competition.StatusCode = CompetitionStatusCode.StatusResultsPublished;
-
-                competition.ResultsPublishedAt = now;
-
-                competition.UpdatedAt = now;
-
-                // 5. PUBLISH RESULTS
-                foreach (var score in scores)
-                {
-                    score.IsPublished = true;
-                    score.PublishedAt = DateTime.UtcNow;
-                    score.UpdatedAt = DateTime.UtcNow;
-                    score.UpdatedByUserId = userId;
-                }            
-
-                _context.Competitions.Update(competition);
-                _context.OfficialScores.UpdateRange(scores);
-
-
-                // 7. SAVE
-                await _context.SaveChangesAsync();
-
-                // 8. SEND NOTIFICATION
-                //await SendResultNotifications(competitionId);
-
-                // 9. COMMIT
-                await transaction.CommitAsync();
+                score.IsPublished = true;
+                score.PublishedAt = now;
+                score.UpdatedAt = now;
+                score.UpdatedByUserId = userId;
             }
-            catch (Exception ex)
-            {
-                await transaction.RollbackAsync();
-                throw;
-            }
-        }
 
+            await _context.SaveChangesAsync();
+
+            await transaction.CommitAsync();
+        }       
         // =========================
         // PUBLIC (User)
         // =========================    
@@ -109,7 +85,7 @@ namespace licos_be.Services
                 .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
 
             if (competition == null)
-                throw new Exception("Competition not found");
+                throw new Exception("Không tìm thấy cuộc thi");
 
             if (competition.ResultsPublishedAt == null)
                 return new PublicLeaderboardResponseDto
