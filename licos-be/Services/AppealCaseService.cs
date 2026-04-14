@@ -129,7 +129,7 @@ public class AppealCaseService : IAppealCaseService
         };
         _db.AppealCases.Add(appealCase);
 
-        // 8) Create initial AppealEvent
+        // 8) Create initial AppealEvent (store original score in OldValue as baseline)
         _db.AppealEvents.Add(new AppealEvent
         {
             AppealEventId = Guid.NewGuid(),
@@ -140,6 +140,7 @@ public class AppealCaseService : IAppealCaseService
             EventNote = dto.TargetScoreComponent != null
                 ? $"Appeal submitted targeting: {dto.TargetScoreComponent}"
                 : "Appeal submitted",
+            OldValue = officialScore?.FinalScore.ToString(),
         });
 
         try
@@ -161,6 +162,7 @@ public class AppealCaseService : IAppealCaseService
                 EventNote = dto.TargetScoreComponent != null
                     ? $"Appeal submitted targeting: {dto.TargetScoreComponent}"
                     : "Appeal submitted",
+                OldValue = officialScore?.FinalScore.ToString(),
             }
         });
     }
@@ -303,7 +305,17 @@ public class AppealCaseService : IAppealCaseService
             throw new InvalidOperationException("Bạn đã xử lý khiếu nại này rồi.");
 
         var now = DateTime.UtcNow;
-        var oldFinalScore = appeal.OfficialScore?.FinalScore;
+
+        // Read the ORIGINAL score from the SUBMITTED event (immutable baseline)
+        // This is critical because OfficialScore.FinalScore may have already been
+        // mutated by the Grade page's RecalculateOfficialScores before this method runs.
+        var submittedEvent = appeal.AppealEvents
+            .FirstOrDefault(e => e.EventTypeCode == "SUBMITTED");
+        var originalScoreStr = submittedEvent?.OldValue;
+
+        // The current OfficialScore.FinalScore is the LATEST value
+        // (may have been updated by Grade page for APPROVED flow)
+        var currentFinalScore = appeal.OfficialScore?.FinalScore;
 
         // Determine event type
         var eventTypeCode = dto.ActionTaken?.ToUpperInvariant() switch
@@ -312,14 +324,18 @@ public class AppealCaseService : IAppealCaseService
             _ => "APPROVED"
         };
 
-        // For APPROVED: the new score will be captured after Grade page updates the OfficialScore
-        // For now, create the event. The Grade page flow will update this via separate call.
-        string? newValue = null;
+        // For APPROVED: the Grade page has already re-graded and updated OfficialScore.
+        //   OldValue = original score (before any changes), NewValue = current score (after re-grade)
+        // For REJECTED: score doesn't change from the judge's perspective.
+        //   OldValue = original score, NewValue = original score
+        string? newValue;
         if (eventTypeCode == "APPROVED")
         {
-            // The judge has already re-graded via Grade page.
-            // Capture the current OfficialScore.FinalScore as their "new" proposed score.
-            newValue = oldFinalScore?.ToString();
+            newValue = currentFinalScore?.ToString();
+        }
+        else
+        {
+            newValue = originalScoreStr;
         }
 
         // Create resolution event for this judge
@@ -331,8 +347,8 @@ public class AppealCaseService : IAppealCaseService
             EventByUserId = organizerUserId,
             EventAt = now,
             EventNote = dto.ResolutionSummary,
-            OldValue = oldFinalScore?.ToString(),
-            NewValue = eventTypeCode == "REJECTED" ? oldFinalScore?.ToString() : newValue,
+            OldValue = originalScoreStr,
+            NewValue = newValue,
         });
 
         // Update judge count
@@ -351,8 +367,8 @@ public class AppealCaseService : IAppealCaseService
             allResolutionEvents.Add(new AppealEvent
             {
                 EventTypeCode = eventTypeCode,
-                OldValue = oldFinalScore?.ToString(),
-                NewValue = eventTypeCode == "REJECTED" ? oldFinalScore?.ToString() : newValue,
+                OldValue = originalScoreStr,
+                NewValue = newValue,
             });
 
             // Calculate final score:
