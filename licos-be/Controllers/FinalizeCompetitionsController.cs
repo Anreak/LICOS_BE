@@ -38,27 +38,37 @@ namespace licos_be.Controllers
         [Authorize(Roles = RoleOrganizer)]
         public async Task<IActionResult> FinalizeCompetition(Guid competitionId)
         {
-            if (competitionId == Guid.Empty)
+            try
             {
-                return BadRequest(new { message = "Invalid competitionId" });
+                if (competitionId == Guid.Empty)
+                {
+                    return BadRequest(new { message = "Invalid competitionId" });
+                }
+
+                var userId = GetCurrentUserId();
+
+                if (userId == Guid.Empty)
+                {
+                    return Unauthorized(new { message = "User not authenticated" });
+                }
+
+                await _finalizeCompetitionService.FinalizeAsync(competitionId, userId);
+
+                return Ok(new
+                {
+                    message = "Competition finalized successfully",
+                    competitionId,
+                    finalizedBy = userId,
+                    finalizedAt = DateTime.UtcNow
+                });
             }
-
-            var userId = GetCurrentUserId();
-
-            if (userId == Guid.Empty)
+            catch (Exception ex)
             {
-                return Unauthorized(new { message = "User not authenticated" });
+                return BadRequest(new
+                {
+                    message = ex.Message
+                });
             }
-
-            await _finalizeCompetitionService.FinalizeAsync(competitionId, userId);
-
-            return Ok(new
-            {
-                message = "Competition finalized successfully",
-                competitionId,
-                finalizedBy = userId,
-                finalizedAt = DateTime.UtcNow
-            });
         }
 
        

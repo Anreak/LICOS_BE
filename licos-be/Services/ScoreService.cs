@@ -163,6 +163,12 @@ namespace licos_be.Services
             if (competition == null)
                 throw new Exception("Competition not found");
 
+            if (competition.SubmissionCloseAt == null)
+                throw new Exception("Submission close time not set");
+
+            if (DateTime.UtcNow < competition.SubmissionCloseAt)
+                throw new InvalidOperationException("You can only grade after submission deadline");
+
             if (competition.StatusCode == CompetitionStatusCode.Closed)
                 throw new InvalidOperationException("Competition is closed");
 
@@ -319,10 +325,6 @@ namespace licos_be.Services
                 throw new Exception("You are not assigned as judge");
 
             ValidateEvaluationMode(competition);
-
-            if (competition.StatusCode != CompetitionStatusCode.StatusScored &&
-                competition.StatusCode != CompetitionStatusCode.Result_Published)
-                throw new Exception("Only allow update after finalized scored");
 
             var sheet = await _context.JudgeScoreSheets
                 .FirstOrDefaultAsync(x =>
