@@ -109,7 +109,6 @@ namespace licos_be.Hubs
             if (!Guid.TryParse(targetUserId, out var targetId))
                 throw new HubException("Invalid targetUserId");
 
-            // call service
             await _chatService.RestrictChatAsync(convId, organizerId, targetId, durationMinutes);
         }
 

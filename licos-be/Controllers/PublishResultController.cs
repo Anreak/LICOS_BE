@@ -54,13 +54,32 @@ namespace licos_be.Controllers
         [HttpGet("competition/{competitionId}/leaderboard")]
         public async Task<IActionResult> GetPublicLeaderboard(Guid competitionId, [FromQuery] string? search)
         {
-            if (competitionId == Guid.Empty)
-                return BadRequest(new { message = "Invalid competitionId" });
+            try
+            {
+                    if (competitionId == Guid.Empty)
+                    return BadRequest(new { message = "Invalid competitionId" });
 
-            var result = await _publishResultService
-                .GetPublicLeaderboardAsync(competitionId, search);
+                var result = await _publishResultService
+                    .GetPublicLeaderboardAsync(competitionId, search);
 
-            return Ok(result);
+                return Ok(result);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new
+                {
+                    error = true,
+                    message = ex.Message
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new
+                {
+                    error = true,
+                    message = ex.Message
+                });
+            }
         }
 
         private Guid GetCurrentUserId()

@@ -262,6 +262,9 @@ namespace licos_be.Services
                 if (competition == null)
                     throw new Exception("Competition not found");
 
+                if (competition.StatusCode == CompetitionStatusCode.StatusSubmissionOpen)
+                    throw new InvalidOperationException("Cannot finalize score while submission is still open");
+
                 // 2. AUTHORIZATION
                 if (competition.CreatedByUserId != userId)
                     throw new UnauthorizedAccessException("Access denied");
@@ -440,7 +443,6 @@ namespace licos_be.Services
                 }
 
                 // 13. UPDATE COMPETITION
-                competition.StatusCode = CompetitionStatusCode.StatusScored;
                 competition.UpdatedAt = DateTime.UtcNow;
 
                 _context.Competitions.Update(competition);

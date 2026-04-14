@@ -1,8 +1,10 @@
 ﻿using licos_be.DTOs.Chat;
+using licos_be.Hubs;
 using licos_be.Interfaces.IServices;
 using licos_be.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using System.Security.Claims;
 
 namespace licos_be.Controllers
@@ -13,10 +15,11 @@ namespace licos_be.Controllers
     public class ChatController : ControllerBase
     {
         private readonly IChatService _service;
-
-        public ChatController(IChatService service)
+        private readonly IHubContext<ChatHub> _hubContext;
+        public ChatController(IChatService service, IHubContext<ChatHub> hubContext)
         {
             _service = service;
+            _hubContext = hubContext;
         }
         // GET: api/chat/conversations
         [HttpGet("conversations")]
@@ -74,6 +77,17 @@ namespace licos_be.Controllers
         {
             var userId = GetCurrentUserId();
             var result = await _service.SendMessageAsync(conversationId, userId, request.Content);
+            await _hubContext.Clients.Group(conversationId.ToString())
+                .SendAsync("ReceiveMessage", new
+                {
+                    messageId = result.MessageId,
+                    conversationId = conversationId,
+                    senderUserId = userId,
+                    senderName = result.SenderName,
+                    senderAvatar = result.SenderAvatar,
+                    body = result.Body,
+                    createdAt = result.CreatedAt
+                });
             return Ok(result);
         }
 

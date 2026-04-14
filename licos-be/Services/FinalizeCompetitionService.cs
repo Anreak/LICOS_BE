@@ -47,9 +47,9 @@ namespace licos_be.Services
 
             var resultsPublished = competition.ResultsPublishedAt.HasValue;
 
-            var appealClosed =
-                !competition.AppealCloseAt.HasValue ||
-                now >= competition.AppealCloseAt.Value;
+            //var appealClosed =
+            //    !competition.AppealCloseAt.HasValue ||
+            //    now >= competition.AppealCloseAt.Value;
 
             var awarded = !competition.AwardedAt.HasValue? false : true;
 
@@ -104,8 +104,23 @@ namespace licos_be.Services
             if (!resultsPublished)
                 reasons.Add("Kết quả chưa được công bố");
 
+            //if (!competition.AppealCloseAt.HasValue)
+            //{
+            //    reasons.Add("Thiếu mốc thời gian kết thúc khiếu nại");
+            //}
+            //else if (competition.AppealCloseAt <= competition.ResultsPublishedAt)
+            //{
+            //    reasons.Add("Thời gian khiếu nại phải sau thời gian công bố kết quả");
+            //}
+
+            //if (!appealClosed)
+            //    reasons.Add("Giai đoạn khiếu nại chưa kết thúc");
+
             if (!awarded)
                 reasons.Add("Chưa trao giải");
+
+            if (competition.StatusCode != CompetitionStatusCode.Awarding)
+                reasons.Add("Cuộc thi chưa ở trạng thái trao giải (AWARDING)");
 
             var canFinalize = reasons.Count == 0;
 
