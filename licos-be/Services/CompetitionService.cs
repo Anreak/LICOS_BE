@@ -1905,25 +1905,25 @@ public sealed class CompetitionService(
             return false;
         }
 
-        if (resultsPublishedAt.HasValue != appealCloseAt.HasValue)
+        if (!resultsPublishedAt.HasValue)
         {
-            validationError = "ResultsPublishedAt and AppealCloseAt must both be provided or both be null.";
+            validationError = "ResultsPublishedAt is required.";
             return false;
         }
 
-        if (resultsPublishedAt.HasValue && appealCloseAt.HasValue && appealCloseAt.Value <= resultsPublishedAt.Value)
+        if (appealCloseAt.HasValue && appealCloseAt.Value <= resultsPublishedAt.Value)
         {
             validationError = "AppealCloseAt must be later than ResultsPublishedAt.";
             return false;
         }
 
-        if (resultsPublishedAt.HasValue && resultsPublishedAt.Value < submissionCloseAt)
+        if (resultsPublishedAt.Value < submissionCloseAt)
         {
             validationError = "ResultsPublishedAt must be on or after SubmissionCloseAt.";
             return false;
         }
 
-        if (resultsPublishedAt.HasValue && votingCloseAt.HasValue && votingCloseAt.Value > resultsPublishedAt.Value)
+        if (votingCloseAt.HasValue && votingCloseAt.Value > resultsPublishedAt.Value)
         {
             validationError = "VotingCloseAt must be on or before ResultsPublishedAt.";
             return false;
