@@ -22,7 +22,6 @@ public sealed class CompetitionStatusUpdateService(
     private const string StatusResultsPublished = "RESULTS_PUBLISHED";
     private const string StatusAppealOpen = "APPEAL_OPEN";
     private const string StatusAwarding = "AWARDING";
-    private const string StatusClosed = "CLOSED";
 
     private readonly LicosDbContext _dbContext = dbContext;
     private readonly IHubContext<NotificationHub> _hubContext = hubContext;
@@ -37,8 +36,7 @@ public sealed class CompetitionStatusUpdateService(
         StatusSubmissionOpen,
         StatusJudging,
         StatusResultsPublished,
-        StatusAppealOpen,
-        StatusAwarding
+        StatusAppealOpen
     ];
 
     public async Task<CompetitionStatusUpdateSummary> UpdateCompetitionStatusesAsync(CancellationToken cancellationToken)
@@ -54,8 +52,7 @@ public sealed class CompetitionStatusUpdateService(
                 x.SubmissionOpenAt,
                 x.SubmissionCloseAt,
                 x.ResultsPublishedAt,
-                x.AppealCloseAt,
-                x.ClosedAt))
+                x.AppealCloseAt))
             .ToListAsync(cancellationToken);
 
         var warningCount = 0;
@@ -213,7 +210,7 @@ public sealed class CompetitionStatusUpdateService(
 
             StatusAppealOpen => EvaluateAppealOpenTransition(candidate, nowUtc),
 
-            StatusAwarding => EvaluateAwardingTransition(candidate, nowUtc),
+            StatusAwarding => StatusTransitionDecision.NoTransition(),
 
             _ => StatusTransitionDecision.NoTransition()
         };
@@ -221,39 +218,58 @@ public sealed class CompetitionStatusUpdateService(
 
     private static StatusTransitionDecision EvaluateJudgingTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
     {
-        if (!HasValidResultsAppealTimeline(candidate.ResultsPublishedAt, candidate.AppealCloseAt))
+        if (!candidate.ResultsPublishedAt.HasValue)
+        {
+            return StatusTransitionDecision.Warning(
+                warningCode: "MISSING_RESULTS_PUBLISHED_AT",
+                warningMessage: "ResultsPublishedAt must be set for JUDGING to transition to RESULTS_PUBLISHED.");
+        }
+
+        if (HasInvalidAppealTimeline(candidate.ResultsPublishedAt.Value, candidate.AppealCloseAt))
         {
             return StatusTransitionDecision.Warning(
                 warningCode: "INVALID_RESULTS_APPEAL_TIMELINE",
-                warningMessage: "ResultsPublishedAt and AppealCloseAt must both be set, and AppealCloseAt must be greater than ResultsPublishedAt.");
+                warningMessage: "AppealCloseAt must be greater than ResultsPublishedAt when AppealCloseAt is set.");
         }
 
-        return nowUtc >= candidate.ResultsPublishedAt!.Value
+        return nowUtc >= candidate.ResultsPublishedAt.Value
             ? StatusTransitionDecision.Transition(StatusResultsPublished, "R3_JUDGING_TO_RESULTS_PUBLISHED")
             : StatusTransitionDecision.NoTransition();
     }
 
     private static StatusTransitionDecision EvaluateResultsPublishedTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
     {
-        if (!HasValidResultsAppealTimeline(candidate.ResultsPublishedAt, candidate.AppealCloseAt))
+        if (!candidate.ResultsPublishedAt.HasValue)
+        {
+            return StatusTransitionDecision.Warning(
+                warningCode: "MISSING_RESULTS_PUBLISHED_AT",
+                warningMessage: "ResultsPublishedAt must be set for RESULTS_PUBLISHED transitions.");
+        }
+
+        if (HasInvalidAppealTimeline(candidate.ResultsPublishedAt.Value, candidate.AppealCloseAt))
         {
             return StatusTransitionDecision.Warning(
                 warningCode: "INVALID_RESULTS_APPEAL_TIMELINE",
-                warningMessage: "ResultsPublishedAt and AppealCloseAt must both be set, and AppealCloseAt must be greater than ResultsPublishedAt.");
+                warningMessage: "AppealCloseAt must be greater than ResultsPublishedAt when AppealCloseAt is set.");
         }
 
-        return nowUtc < candidate.AppealCloseAt!.Value
+        if (!candidate.AppealCloseAt.HasValue)
+        {
+            return StatusTransitionDecision.Transition(StatusAwarding, "R5A_RESULTS_PUBLISHED_TO_AWARDING_NO_APPEAL_WINDOW");
+        }
+
+        return nowUtc < candidate.AppealCloseAt.Value
             ? StatusTransitionDecision.Transition(StatusAppealOpen, "R4_RESULTS_PUBLISHED_TO_APPEAL_OPEN")
             : StatusTransitionDecision.Transition(StatusAwarding, "R5_RESULTS_PUBLISHED_TO_AWARDING");
     }
 
     private static StatusTransitionDecision EvaluateAppealOpenTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
     {
-        if (!HasValidResultsAppealTimeline(candidate.ResultsPublishedAt, candidate.AppealCloseAt))
+        if (!HasValidAppealTimeline(candidate.ResultsPublishedAt, candidate.AppealCloseAt))
         {
             return StatusTransitionDecision.Warning(
                 warningCode: "INVALID_RESULTS_APPEAL_TIMELINE",
-                warningMessage: "ResultsPublishedAt and AppealCloseAt must both be set, and AppealCloseAt must be greater than ResultsPublishedAt.");
+                warningMessage: "APPEAL_OPEN requires AppealCloseAt to be set and greater than ResultsPublishedAt.");
         }
 
         return nowUtc >= candidate.AppealCloseAt!.Value
@@ -261,21 +277,13 @@ public sealed class CompetitionStatusUpdateService(
             : StatusTransitionDecision.NoTransition();
     }
 
-    private static StatusTransitionDecision EvaluateAwardingTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
+    private static bool HasInvalidAppealTimeline(DateTime resultsPublishedAt, DateTime? appealCloseAt)
     {
-        if (!candidate.ClosedAt.HasValue)
-        {
-            return StatusTransitionDecision.Warning(
-                warningCode: "MISSING_CLOSED_AT",
-                warningMessage: "ClosedAt must be set for AWARDING to transition to CLOSED.");
-        }
-
-        return nowUtc >= candidate.ClosedAt.Value
-            ? StatusTransitionDecision.Transition(StatusClosed, "R7_AWARDING_TO_CLOSED")
-            : StatusTransitionDecision.NoTransition();
+        return appealCloseAt.HasValue
+               && appealCloseAt.Value <= resultsPublishedAt;
     }
 
-    private static bool HasValidResultsAppealTimeline(DateTime? resultsPublishedAt, DateTime? appealCloseAt)
+    private static bool HasValidAppealTimeline(DateTime? resultsPublishedAt, DateTime? appealCloseAt)
     {
         return resultsPublishedAt.HasValue
                && appealCloseAt.HasValue
@@ -315,8 +323,7 @@ public sealed class CompetitionStatusUpdateService(
         DateTime SubmissionOpenAt,
         DateTime SubmissionCloseAt,
         DateTime? ResultsPublishedAt,
-        DateTime? AppealCloseAt,
-        DateTime? ClosedAt);
+        DateTime? AppealCloseAt);
 
     private sealed record CompetitionStatusChangedEvent(
         Guid CompetitionId,

@@ -1905,13 +1905,13 @@ public sealed class CompetitionService(
             return false;
         }
 
-        if (resultsPublishedAt.HasValue != appealCloseAt.HasValue)
+        if (appealCloseAt.HasValue && !resultsPublishedAt.HasValue)
         {
-            validationError = "ResultsPublishedAt and AppealCloseAt must both be provided or both be null.";
+            validationError = "ResultsPublishedAt is required when AppealCloseAt is provided.";
             return false;
         }
 
-        if (resultsPublishedAt.HasValue && appealCloseAt.HasValue && appealCloseAt.Value <= resultsPublishedAt.Value)
+        if (appealCloseAt.HasValue && resultsPublishedAt.HasValue && appealCloseAt.Value <= resultsPublishedAt.Value)
         {
             validationError = "AppealCloseAt must be later than ResultsPublishedAt.";
             return false;
