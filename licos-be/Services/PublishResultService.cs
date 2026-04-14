@@ -1,4 +1,5 @@
-﻿using licos_be.Constants;
+﻿using DocumentFormat.OpenXml.Spreadsheet;
+using licos_be.Constants;
 using licos_be.DTOs.Leaderboard;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
@@ -44,11 +45,10 @@ namespace licos_be.Services
                 if (competition.CreatedByUserId != userId)
                     throw new UnauthorizedAccessException("Access denied");
 
-                // 3. CHECK STATUS (PHẢI SCORED)
-                if (competition.StatusCode != CompetitionStatusCode.StatusScored)
-                    throw new Exception("Competition must be  finalize scored before publishing");
+                if (competition.StatusCode != CompetitionStatusCode.Judging)
+                    throw new InvalidOperationException("Competition must be in JUDGING before publishing results");
 
-                // 4. GET OFFICIAL SCORES
+                // 3. GET OFFICIAL SCORES
                 var scores = await _context.OfficialScores
                     .Where(x => x.CompetitionId == competitionId)
                     .ToListAsync();
@@ -57,35 +57,40 @@ namespace licos_be.Services
                 if (scores.Count == 0)
                     throw new Exception("No participants available for ranking");
 
-                // 5. VALIDATE RANKING (safety)
+                // 4. VALIDATE RANKING (safety)
                 if (scores.Any(x => x.RankNumber == null))
                     throw new Exception("Ranking not calculated");
 
-                // 6. PUBLISH RESULTS
+                var now = DateTime.UtcNow;
+
+                // 6. UPDATE COMPETITION
+                competition.PreviousStatusCode = competition.StatusCode;
+                competition.StatusCode = CompetitionStatusCode.StatusResultsPublished;
+
+                competition.ResultsPublishedAt = now;
+
+                competition.UpdatedAt = now;
+
+                // 5. PUBLISH RESULTS
                 foreach (var score in scores)
                 {
                     score.IsPublished = true;
                     score.PublishedAt = DateTime.UtcNow;
                     score.UpdatedAt = DateTime.UtcNow;
                     score.UpdatedByUserId = userId;
-                }
-
-                // 7. UPDATE COMPETITION
-                competition.PreviousStatusCode = competition.StatusCode;
-                competition.StatusCode = "RESULTS_PUBLISHED";
-
-                competition.ResultsPublishedAt = DateTime.UtcNow;
-                competition.UpdatedAt = DateTime.UtcNow;
+                }            
 
                 _context.Competitions.Update(competition);
+                _context.OfficialScores.UpdateRange(scores);
 
-                // 8. SAVE
+
+                // 7. SAVE
                 await _context.SaveChangesAsync();
 
-                // 9. SEND NOTIFICATION
+                // 8. SEND NOTIFICATION
                 //await SendResultNotifications(competitionId);
 
-                // 10. COMMIT
+                // 9. COMMIT
                 await transaction.CommitAsync();
             }
             catch (Exception ex)
