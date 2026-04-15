@@ -14,5 +14,8 @@
         public string? LatestVersion { get; set; }
 
         public decimal? CurrentScore { get; set; }
+
+        public int TotalJudgesRequired { get; set; }
+        public int TotalJudgesGraded { get; set; }
     }
 }

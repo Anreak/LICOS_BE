@@ -476,7 +476,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             .AsNoTracking()
             .Where(x => x.CompetitionId == competitionId)
             .OrderBy(x => x.CalculatedRank ?? long.MaxValue)
-            .ThenByDescending(x => x.CalculatedFinalScore ?? x.StoredFinalScore)
+            .ThenByDescending(x => x.StoredFinalScore ?? x.CalculatedFinalScore)
             .ThenBy(x => x.SubmissionId)
             .Select(x => new CompetitionResultItemResponse
             {
@@ -484,7 +484,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 Rank = x.CalculatedRank,
                 OwnerDisplayName = x.OwnerDisplayName,
                 OwnerTypeCode = x.OwnerTypeCode,
-                FinalScore = x.CalculatedFinalScore ?? x.StoredFinalScore,
+                FinalScore = x.StoredFinalScore ?? x.CalculatedFinalScore,
                 OrganizerNormalizedScore = x.StoredOrganizerNormalizedScore,
                 LikeCount = x.ActiveLikeCount ?? x.StoredLikeCount,
                 LatestSubmittedAt = x.LatestSubmittedAt

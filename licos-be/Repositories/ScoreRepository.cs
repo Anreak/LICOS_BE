@@ -129,6 +129,35 @@ namespace licos_be.Repositories
                 .FirstOrDefaultAsync();
         }
 
+        public async Task<List<JudgeGradingStatusDto>> GetJudgeGradingStatus(Guid submissionId, Guid competitionId)
+        {
+            // all assigned judges
+            var judges = await _context.CompetitionOrganizerJudges
+                .Where(x => x.CompetitionId == competitionId)
+                .Select(x => x.OrganizerUserId)
+                .ToListAsync();
+
+            // judges đã chấm
+            var graded = await _context.JudgeScoreSheets
+                .Where(x => x.SubmissionId == submissionId && x.IsFinalized)
+                .Select(x => x.JudgeUserId)
+                .ToListAsync();
+
+            // join user
+            var result = await _context.Users
+                .Where(u => judges.Contains(u.UserId))
+                .Select(u => new JudgeGradingStatusDto
+                {
+                    UserId = u.UserId,
+                    FullName = u.FullName,
+                    IsGraded = graded.Contains(u.UserId)
+                })
+                .OrderByDescending(x => x.IsGraded)
+                .ToListAsync();
+
+            return result;
+        }
+
         // =========================
         // USER / COMPETITION
         // =========================

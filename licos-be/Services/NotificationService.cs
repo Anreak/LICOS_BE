@@ -455,4 +455,61 @@ public class NotificationService : INotificationService
             sendEmail: false 
         );
     }
+
+    // UC-XX: Nhắc judge sắp tới hạn publish kết quả nhưng chưa chấm đủ
+public async Task SendJudgeGradingDeadlineReminderAsync(TimeSpan reminderWindow)
+{
+    var now = DateTime.UtcNow;
+    var upper = now.Add(reminderWindow);
+
+    var competitions = await _context.Competitions
+        .Where(c =>
+            c.ExpectedResultsPublishedAt > now &&
+            c.ExpectedResultsPublishedAt <= upper)
+        .ToListAsync();
+
+    foreach (var competition in competitions)
+    {
+        var submissions = await _context.Submissions
+            .Where(s => s.CompetitionId == competition.CompetitionId)
+            .Select(s => s.SubmissionId)
+            .ToListAsync();
+
+        var totalSubmissions = submissions.Count;
+
+        if (totalSubmissions == 0) continue;
+
+        var judges = await _context.CompetitionOrganizerJudges
+            .Where(j => j.CompetitionId == competition.CompetitionId)
+            .Select(j => j.OrganizerUserId)
+            .ToListAsync();
+
+        foreach (var judgeId in judges)
+        {
+            var gradedCount = await _context.JudgeScoreSheets
+                .Where(x =>
+                    x.CompetitionId == competition.CompetitionId &&
+                    x.JudgeUserId == judgeId &&
+                    x.IsFinalized)
+                .Select(x => x.SubmissionId)
+                .Distinct()
+                .CountAsync();
+
+            if (gradedCount < totalSubmissions)
+            {
+                await NotifyAsync(
+                    judgeId,
+                    "JUDGE_GRADING_REMINDER",
+                    new Dictionary<string, string>
+                    {
+                        ["title"] = "Nhắc nhở chấm điểm",
+                        ["message"] = $"Bạn chưa chấm đủ bài cho cuộc thi {competition.Title}. Hạn công bố kết quả sắp đến.",
+                        ["CompetitionName"] = competition.Title
+                    },
+                    sendEmail: true
+                );
+            }
+        }
+    }
+}
 }
