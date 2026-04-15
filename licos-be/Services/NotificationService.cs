@@ -62,13 +62,15 @@ public class NotificationService : INotificationService
                 NotificationId = x.NotificationId,
                 Content = x.Message,
                 Type = x.Type,
-                CreatedAt = x.CreatedAt,
+                CreatedAt = x.CreatedAt, 
                 IsRead = x.IsRead
             }).ToList();
+            var totalCount = await _notificationRepository.CountByUserAsync(userId, page, pageSize);
 
             return new NotificationListResponse
             {
                 Notifications = result,
+                TotalCount = totalCount,
                 Message = "Success"
             };
         }
