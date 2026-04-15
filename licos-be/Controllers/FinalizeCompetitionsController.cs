@@ -1,4 +1,4 @@
-﻿using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -42,21 +42,21 @@ namespace licos_be.Controllers
             {
                 if (competitionId == Guid.Empty)
                 {
-                    return BadRequest(new { message = "Invalid competitionId" });
+                    return BadRequest(new { message = "ID cuộc thi không hợp lệ" });
                 }
 
                 var userId = GetCurrentUserId();
 
                 if (userId == Guid.Empty)
                 {
-                    return Unauthorized(new { message = "User not authenticated" });
+                    return Unauthorized(new { message = "Người dùng chưa xác thực" });
                 }
 
                 await _finalizeCompetitionService.FinalizeAsync(competitionId, userId);
 
                 return Ok(new
                 {
-                    message = "Competition finalized successfully",
+                    message = "Chốt kết quả cuộc thi thành công",
                     competitionId,
                     finalizedBy = userId,
                     finalizedAt = DateTime.UtcNow

@@ -1,4 +1,4 @@
-﻿using licos_be.Constants;
+using licos_be.Constants;
 using licos_be.DTOs.Leaderboard;
 using licos_be.DTOs.Score;
 using licos_be.DTOs.ScoreFinalize;
@@ -359,7 +359,7 @@ namespace licos_be.Services
                     scores = submissions.Select(s =>
                     {
                         if (!latestVersions.ContainsKey(s.SubmissionId) || latestVersions[s.SubmissionId] == Guid.Empty)
-                            throw new Exception($"Submission {s.SubmissionId} has no version");
+                            throw new Exception($"Bài nộp {s.SubmissionId} không có phiên bản nào.");
 
                         var judgeData = judgeScoreLookup.ContainsKey(s.SubmissionId)
                             ? judgeScoreLookup[s.SubmissionId]
@@ -395,7 +395,7 @@ namespace licos_be.Services
                 foreach (var score in scores)
                 {
                     if (!judgeScoreLookup.ContainsKey(score.SubmissionId))
-                        throw new Exception($"Missing judge score for {score.SubmissionId}");
+                        throw new Exception($"Thiếu dữ liệu điểm giám khảo cho bài nộp {score.SubmissionId}");
 
                     var judgeData = judgeScoreLookup[score.SubmissionId];
                     var likeCount = likeDict.GetValueOrDefault(score.SubmissionId, 0);

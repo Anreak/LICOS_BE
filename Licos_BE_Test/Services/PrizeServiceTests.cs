@@ -19,6 +19,7 @@ namespace Licos_BE_Test.Services
     {
         private readonly Mock<IPrizeRepository> _prizeRepoMock;
         private readonly Mock<IOfficialScoreRepository> _officialScoreRepoMock;
+        private readonly Mock<ICompetitionRepository> _competitionRepoMock;
         private readonly Mock<ILogger<PrizeService>> _loggerMock;
         private readonly PrizeService _service;
 
@@ -26,22 +27,45 @@ namespace Licos_BE_Test.Services
         {
             _prizeRepoMock = new Mock<IPrizeRepository>();
             _officialScoreRepoMock = new Mock<IOfficialScoreRepository>();
+            _competitionRepoMock = new Mock<ICompetitionRepository>();
             _loggerMock = new Mock<ILogger<PrizeService>>();
-            _service = new PrizeService(_prizeRepoMock.Object, _officialScoreRepoMock.Object, _loggerMock.Object);
+            _service = new PrizeService(
+                _prizeRepoMock.Object, 
+                _officialScoreRepoMock.Object, 
+                _competitionRepoMock.Object,
+                _loggerMock.Object);
         }
 
         [Fact]
         public async Task AddPrizeAsync_EmptyPrizeName_ReturnsError()
         {
             // Arrange
-            var dto = new CreatePrizeDto { PrizeName = "", CompetitionId = Guid.NewGuid() };
+            var compId = Guid.NewGuid();
+            var dto = new CreatePrizeDto { PrizeName = "", CompetitionId = compId };
+            _competitionRepoMock.Setup(r => r.GetByIdAsync(compId)).ReturnsAsync(new Competition { RegistrationOpenAt = DateTime.UtcNow.AddDays(1) });
 
             // Act
             var result = await _service.AddPrizeAsync(dto);
 
             // Assert
             result.Success.Should().BeFalse();
-            result.Message.Should().Be("Tên giải thưởng không được để trống.");
+            result.Message.Should().Be("Vui lòng điền đầy đủ tên giải thưởng.");
+        }
+
+        [Fact]
+        public async Task AddPrizeAsync_CompetitionLocked_ReturnsError()
+        {
+            // Arrange
+            var compId = Guid.NewGuid();
+            var dto = new CreatePrizeDto { PrizeName = "New Prize", CompetitionId = compId };
+            _competitionRepoMock.Setup(r => r.GetByIdAsync(compId)).ReturnsAsync(new Competition { RegistrationOpenAt = DateTime.UtcNow.AddMinutes(-5) });
+
+            // Act
+            var result = await _service.AddPrizeAsync(dto);
+
+            // Assert
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be("Không thể chỉnh sửa hoặc thêm giải thưởng sau khi cuộc thi đã mở đăng ký.");
         }
 
         [Fact]
@@ -51,6 +75,7 @@ namespace Licos_BE_Test.Services
             var compId = Guid.NewGuid();
             var dto = new CreatePrizeDto { PrizeName = "Grand Prize", CompetitionId = compId, RankFrom = 1 };
             
+            _competitionRepoMock.Setup(r => r.GetByIdAsync(compId)).ReturnsAsync(new Competition { RegistrationOpenAt = DateTime.UtcNow.AddDays(1) });
             var existingPrizes = Enumerable.Range(1, 10).Select(i => TestEntityBuilder.MakePrize(Guid.NewGuid(), compId, $"Prize {i}", i, i)).ToList();
             _prizeRepoMock.Setup(r => r.GetPrizesByCompetitionIdAsync(compId)).ReturnsAsync(existingPrizes);
 
@@ -75,6 +100,7 @@ namespace Licos_BE_Test.Services
                 Rewards = new List<CreatePrizeRewardDto> { new CreatePrizeRewardDto { RewardName = "Trophy" } }
             };
             
+            _competitionRepoMock.Setup(r => r.GetByIdAsync(compId)).ReturnsAsync(new Competition { RegistrationOpenAt = DateTime.UtcNow.AddDays(1) });
             _prizeRepoMock.Setup(r => r.GetPrizesByCompetitionIdAsync(compId)).ReturnsAsync(new List<Prize>());
 
             // Act
@@ -100,6 +126,44 @@ namespace Licos_BE_Test.Services
             // Assert
             result.Success.Should().BeFalse();
             result.Message.Should().Be("Không tìm thấy giải thưởng.");
+        }
+
+        [Fact]
+        public async Task UpdatePrizeAsync_CompetitionLocked_ReturnsError()
+        {
+            // Arrange
+            var prizeId = Guid.NewGuid();
+            var compId = Guid.NewGuid();
+            var prize = new Prize { PrizeId = prizeId, CompetitionId = compId };
+            
+            _prizeRepoMock.Setup(r => r.GetPrizeByIdAsync(prizeId)).ReturnsAsync(prize);
+            _competitionRepoMock.Setup(r => r.GetByIdAsync(compId)).ReturnsAsync(new Competition { RegistrationOpenAt = DateTime.UtcNow.AddHours(-1) });
+
+            // Act
+            var result = await _service.UpdatePrizeAsync(prizeId, new UpdatePrizeDto { PrizeName = "Updated" });
+
+            // Assert
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be("Không thể chỉnh sửa hoặc thêm giải thưởng sau khi cuộc thi đã mở đăng ký.");
+        }
+
+        [Fact]
+        public async Task DeletePrizeAsync_CompetitionLocked_ReturnsError()
+        {
+            // Arrange
+            var prizeId = Guid.NewGuid();
+            var compId = Guid.NewGuid();
+            var prize = new Prize { PrizeId = prizeId, CompetitionId = compId };
+            
+            _prizeRepoMock.Setup(r => r.GetPrizeByIdAsync(prizeId)).ReturnsAsync(prize);
+            _competitionRepoMock.Setup(r => r.GetByIdAsync(compId)).ReturnsAsync(new Competition { RegistrationOpenAt = DateTime.UtcNow.AddHours(-1) });
+
+            // Act
+            var result = await _service.DeletePrizeAsync(prizeId);
+
+            // Assert
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be("Không thể chỉnh sửa hoặc thêm giải thưởng sau khi cuộc thi đã mở đăng ký.");
         }
 
         [Fact]

@@ -28,7 +28,7 @@ namespace licos_be.Controllers;
     {
         var userId = GetUserId();
         if (userId == null)
-            return Unauthorized("User not found");
+            return Unauthorized("Không tìm thấy người dùng");
 
         var result = await _submissionRepository.GetSubmissionList(competitionId, userId.Value);
         return Ok(result);
@@ -38,7 +38,7 @@ namespace licos_be.Controllers;
     public async Task<IActionResult> GetTeamRole([FromQuery] Guid competitionId)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Mã xác thực không hợp lệ." });
 
         try
         {
@@ -65,7 +65,7 @@ namespace licos_be.Controllers;
     public async Task<IActionResult> Create([FromBody] CreateSubmissionDto dto)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Token không hợp lệ." });
 
         try
         {
@@ -90,7 +90,7 @@ namespace licos_be.Controllers;
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateSubmissionDto dto)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Token không hợp lệ." });
 
         try
         {
@@ -114,11 +114,11 @@ namespace licos_be.Controllers;
     public async Task<IActionResult> GetMySubmission([FromQuery] Guid competitionId)
         {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Token không hợp lệ." });
 
         var result = await _submissionService.GetMySubmissionAsync(userId.Value, competitionId);
         if (result == null)
-            return NotFound(new { message = "You have not submitted for this competition yet." });
+            return NotFound(new { message = "Bạn vẫn chưa nộp bài cho cuộc thi này." });
 
             return Ok(result);
         }
@@ -130,7 +130,7 @@ namespace licos_be.Controllers;
     public async Task<IActionResult> GetVersions(Guid id)
         {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Token không hợp lệ." });
 
         try
         {
@@ -154,7 +154,7 @@ namespace licos_be.Controllers;
     public async Task<IActionResult> GetVotingSubmissions(Guid competitionId)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Token không hợp lệ." });
 
         try
         {
@@ -167,7 +167,7 @@ namespace licos_be.Controllers;
         }
         catch (Exception)
         {
-            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "Unexpected error while loading voting submissions." });
+            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "Lỗi không xác định khi tải danh sách bài dự thi để bình chọn." });
         }
     }
 
@@ -194,7 +194,7 @@ namespace licos_be.Controllers;
         }
         catch (Exception)
         {
-            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "Unexpected error while voting submission." });
+            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "Lỗi không xác định khi bình chọn bài dự thi." });
         }
     }
 

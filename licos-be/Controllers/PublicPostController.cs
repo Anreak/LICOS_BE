@@ -39,7 +39,7 @@ public class PublicPostController : ControllerBase
     {
         var post = await _publicPostService.GetPostByIdAsync(id);
         if (post == null)
-            return NotFound(new { message = "Post not found." });
+            return NotFound(new { message = "Không tìm thấy bài viết." });
 
         return Ok(post);
     }
@@ -54,7 +54,7 @@ public class PublicPostController : ControllerBase
     public async Task<IActionResult> GetMyPosts()
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Token không hợp lệ." });
 
         var posts = await _publicPostService.GetPostsByUserAsync(userId.Value);
         return Ok(posts);
@@ -68,7 +68,7 @@ public class PublicPostController : ControllerBase
     public async Task<IActionResult> Create([FromForm] CreatePublicPostDto dto)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Token không hợp lệ." });
 
         try
         {
@@ -89,7 +89,7 @@ public class PublicPostController : ControllerBase
     public async Task<IActionResult> Update(Guid id, [FromForm] UpdatePublicPostDto dto)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Token không hợp lệ." });
 
         dto.PublicPostId = id;
 
@@ -120,7 +120,7 @@ public class PublicPostController : ControllerBase
     public async Task<IActionResult> Delete(Guid id)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Token không hợp lệ." });
 
         try
         {

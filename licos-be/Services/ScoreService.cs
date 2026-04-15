@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using licos_be.DTOs.Score;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
@@ -96,7 +96,7 @@ namespace licos_be.Services
             var submissionDetail = await _scoreRepository.GetScoreSubmissionDetail(submissionId);
 
             if (submissionDetail == null)
-                throw new Exception("Submission not found");
+                throw new Exception("Không tìm thấy bài dự thi");
 
             var scores = await GetScoreSheet(submissionId, judgeId);
 
@@ -250,7 +250,7 @@ namespace licos_be.Services
 
                 await transaction.CommitAsync();
 
-                return "Score submitted successfully";
+                return "Gửi điểm thành công";
             }
             catch
             {
@@ -368,12 +368,12 @@ namespace licos_be.Services
                             participant.UserId,
                             new Dictionary<string, string>
                             {
-                                ["UserName"] = participant.FullName ?? "User",
+                                ["UserName"] = participant.FullName ?? "Người dùng",
                                 ["CompetitionName"] = competition.Title,
                                 ["SubmissionId"] = submission.SubmissionId.ToString(),
                                 ["PreviousScore"] = previousTotalScore.ToString("0.##"),
                                 ["Score"] = rawTotal.ToString("0.##"),
-                                ["UpdatedBy"] = updatedBy?.FullName ?? "Judge",
+                                ["UpdatedBy"] = updatedBy?.FullName ?? "Giám khảo",
                                 ["UpdatedAt"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm UTC"),
                                 ["title"] = "Điểm số đã được cập nhật",
                                 ["message"] = $"Điểm số của bạn cho {competition.Title} đã được cập nhật từ {previousTotalScore:0.##} lên {rawTotal:0.##}."

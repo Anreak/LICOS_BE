@@ -196,7 +196,7 @@ public class CertificateController : ControllerBase
     public async Task<IActionResult> Verify(string code)
     {
         var result = await _certificateService.VerifyCertificateAsync(code);
-        if (result == null) return NotFound(new { message = "Certificate not found or invalid." });
+        if (result == null) return NotFound(new { message = "Không tìm thấy chứng nhận hoặc mã không hợp lệ." });
         return Ok(result);
     }
 
@@ -237,7 +237,7 @@ public class CertificateController : ControllerBase
     public async Task<IActionResult> GetUserCertificates(Guid userId)
     {
         var targetUser = await _userRepository.GetUserByIdAsync(userId);
-        if (targetUser == null) return NotFound(new { message = "User not found." });
+        if (targetUser == null) return NotFound(new { message = "Không tìm thấy người dùng." });
 
         var currentUserId = GetUserId();
         var roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
@@ -273,7 +273,7 @@ public class CertificateController : ControllerBase
         var priorityRole = roles.Contains("ADMIN") ? "ADMIN" : (roles.Contains("ORGANIZER") ? "ORGANIZER" : "USER");
 
         var detail = await _certificateService.GetCertificateDetailAsync(code, userId, priorityRole);
-        if (detail == null) return NotFound(new { message = "Certificate not found." });
+        if (detail == null) return NotFound(new { message = "Không tìm thấy chứng nhận." });
         return Ok(detail);
     }
 

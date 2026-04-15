@@ -35,7 +35,7 @@ public class CompetitionMediaController : ControllerBase
             {
                 return userId;
             }
-            throw new UnauthorizedAccessException("User is not authenticated.");
+            throw new UnauthorizedAccessException("Người dùng chưa xác thực.");
         }
     }
 
@@ -60,7 +60,7 @@ public class CompetitionMediaController : ControllerBase
         catch (Exception ex)
         {
             var msg = ex.InnerException?.Message ?? ex.Message;
-            return StatusCode(500, new { message = "An error occurred while uploading the file.", details = msg });
+            return StatusCode(500, new { message = "Đã xảy ra lỗi khi tải tệp lên.", details = msg });
         }
     }
 
@@ -84,7 +84,7 @@ public class CompetitionMediaController : ControllerBase
         catch (Exception ex)
         {
             var msg = ex.InnerException?.Message ?? ex.Message;
-            return StatusCode(500, new { message = "An error occurred while uploading the files.", details = msg });
+            return StatusCode(500, new { message = "Đã xảy ra lỗi khi tải các tệp lên.", details = msg });
         }
     }
 
@@ -108,7 +108,7 @@ public class CompetitionMediaController : ControllerBase
         catch (Exception ex)
         {
             var msg = ex.InnerException?.Message ?? ex.Message;
-            return StatusCode(500, new { message = "An error occurred while linking the video.", details = msg });
+            return StatusCode(500, new { message = "Đã xảy ra lỗi khi liên kết video.", details = msg });
         }
     }
 
@@ -132,7 +132,7 @@ public class CompetitionMediaController : ControllerBase
         catch (Exception ex)
         {
             var msg = ex.InnerException?.Message ?? ex.Message;
-            return StatusCode(500, new { message = "An error occurred while linking video batch.", details = msg });
+            return StatusCode(500, new { message = "Đã xảy ra lỗi khi liên kết danh sách video.", details = msg });
         }
     }
 
@@ -148,7 +148,7 @@ public class CompetitionMediaController : ControllerBase
         catch (Exception ex)
         {
             var msg = ex.InnerException?.Message ?? ex.Message;
-            return StatusCode(500, new { message = "An error occurred fetching media.", details = msg });
+            return StatusCode(500, new { message = "Đã xảy ra lỗi khi tải dữ liệu media.", details = msg });
         }
     }
 
@@ -168,7 +168,7 @@ public class CompetitionMediaController : ControllerBase
         catch (Exception ex)
         {
             var msg = ex.InnerException?.Message ?? ex.Message;
-            return StatusCode(500, new { message = "An error occurred deleting media.", details = msg });
+            return StatusCode(500, new { message = "Đã xảy ra lỗi khi xóa media.", details = msg });
         }
     }
 
@@ -184,7 +184,7 @@ public class CompetitionMediaController : ControllerBase
         catch (Exception ex)
         {
             var msg = ex.InnerException?.Message ?? ex.Message;
-            return StatusCode(500, new { message = "An error occurred deleting media batch.", details = msg });
+            return StatusCode(500, new { message = "Đã xảy ra lỗi khi xóa danh sách media.", details = msg });
         }
     }
 }

@@ -35,7 +35,7 @@ public class AdminController : ControllerBase
     public async Task<IActionResult> AddWhitelist([FromBody] WhitelistEmailsDto dto)
     {
         if (dto?.Emails == null || dto.Emails.Count == 0)
-            return BadRequest(new { message = "Emails is empty." });
+            return BadRequest(new { message = "Danh sách email trống." });
 
         var emails = dto.Emails
             .Where(x => !string.IsNullOrWhiteSpace(x))
@@ -45,7 +45,7 @@ public class AdminController : ControllerBase
 
         var invalid = emails.Where(e => !IsValidEmail(e)).ToList();
         if (invalid.Count > 0)
-            return BadRequest(new { message = "Invalid email(s).", invalid });
+            return BadRequest(new { message = "Email không hợp lệ.", invalid });
 
         var existing = await _db.Users
             .Where(u => emails.Contains(u.Email.ToLower()))
@@ -246,7 +246,7 @@ public class AdminController : ControllerBase
             _logger.LogError(ex, "Failed to aggregate admin dashboard stats.");
             return StatusCode(StatusCodes.Status500InternalServerError, new
             {
-                message = "Cannot load admin dashboard stats right now."
+                message = "Không thể tải thống kê bảng điều khiển quản trị ngay lúc này."
             });
         }
     }
@@ -256,7 +256,7 @@ public class AdminController : ControllerBase
     public async Task<IActionResult> Approve(Guid id)
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.UserId == id);
-        if (user == null) return NotFound(new { message = "User not found." });
+        if (user == null) return NotFound(new { message = "Không tìm thấy người dùng." });
 
         var adminId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -276,7 +276,7 @@ public class AdminController : ControllerBase
         // UC-46
         await _notificationService.NotifyUserAccessApprovedAsync(user);
 
-        return Ok(new { message = "Approved (ACTIVE)." });
+        return Ok(new { message = "Đã phê duyệt (ACTIVE)." });
     }
 
     // POST /api/admin/users/{id}/reject
@@ -284,7 +284,7 @@ public class AdminController : ControllerBase
     public async Task<IActionResult> Reject(Guid id)
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.UserId == id);
-        if (user == null) return NotFound(new { message = "User not found." });
+        if (user == null) return NotFound(new { message = "Không tìm thấy người dùng." });
 
         var adminId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -301,7 +301,7 @@ public class AdminController : ControllerBase
 
         await _db.SaveChangesAsync();
 
-        return Ok(new { message = "Rejected." });
+        return Ok(new { message = "Đã từ chối." });
     }
 
     // GET /api/admin/approval-history?email=...&dateFrom=...&dateTo=...&action=...&page=1&pageSize=10
@@ -437,10 +437,10 @@ public class AdminController : ControllerBase
     {
         var allowed = new[] { "REJECTED", "PROHIBITED", "ACTIVE", "PENDING" };
         if (dto == null || !allowed.Contains(dto.Status?.ToUpperInvariant()))
-            return BadRequest(new { message = "Status must be 'REJECTED', 'PROHIBITED', 'ACTIVE', or 'PENDING'." });
+            return BadRequest(new { message = "Trạng thái phải là 'REJECTED', 'PROHIBITED', 'ACTIVE', hoặc 'PENDING'." });
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.UserId == id);
-        if (user == null) return NotFound(new { message = "User not found." });
+        if (user == null) return NotFound(new { message = "Không tìm thấy người dùng." });
 
         var newStatus = dto.Status!.ToUpperInvariant();
 
@@ -459,14 +459,14 @@ public class AdminController : ControllerBase
                         && ur.User.Status == "ACTIVE");
 
                 if (activeAdminCount <= 1)
-                    return StatusCode(403, new { message = "Cannot change status. At least one ADMIN must remain ACTIVE in the system." });
+                    return StatusCode(403, new { message = "Không thể thay đổi trạng thái. Phải có ít nhất một ADMIN duy trì trạng thái ACTIVE trong hệ thống." });
             }
         }
 
         user.Status = newStatus;
         await _db.SaveChangesAsync();
 
-        return Ok(new { message = $"Status changed to {user.Status}." });
+        return Ok(new { message = $"Trạng thái đã được thay đổi thành {user.Status}." });
     }
 
     // POST /api/admin/users/{id}/set-roles
@@ -476,7 +476,7 @@ public class AdminController : ControllerBase
         var validRoles = new[] { "ADMIN", "ORGANIZER", "MENTOR", "MEMBER" };
 
         if (dto?.Roles == null || dto.Roles.Count == 0)
-            return BadRequest(new { message = "User must have at least 1 role." });
+            return BadRequest(new { message = "Người dùng phải có ít nhất 1 vai trò." });
 
         var normalized = dto.Roles
             .Select(r => r.Trim().ToUpperInvariant())
@@ -485,10 +485,10 @@ public class AdminController : ControllerBase
             .ToList();
 
         if (normalized.Count == 0)
-            return BadRequest(new { message = "No valid roles provided. Valid roles: ADMIN, ORGANIZER, MENTOR, MEMBER." });
+            return BadRequest(new { message = "Không có vai trò hợp lệ nào được cung cấp. Các vai trò hợp lệ: ADMIN, ORGANIZER, MENTOR, MEMBER." });
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.UserId == id);
-        if (user == null) return NotFound(new { message = "User not found." });
+        if (user == null) return NotFound(new { message = "Không tìm thấy người dùng." });
 
         // Safety: if removing ADMIN role, ensure at least 1 other active admin remains
         var currentRoles = await _db.UserSystemRoles
@@ -507,7 +507,7 @@ public class AdminController : ControllerBase
                     && ur.User.Status == "ACTIVE");
 
             if (activeAdminCount <= 1 && user.Status == "ACTIVE")
-                return StatusCode(403, new { message = "Cannot remove ADMIN role. At least one ADMIN must remain ACTIVE in the system." });
+                return StatusCode(403, new { message = "Không thể xóa vai trò ADMIN. Phải có ít nhất một ADMIN duy trì trạng thái ACTIVE trong hệ thống." });
         }
 
         // Get or create all needed roles
@@ -548,7 +548,7 @@ public class AdminController : ControllerBase
 
         await _db.SaveChangesAsync();
 
-        return Ok(new { message = "Roles updated.", roles = normalized });
+        return Ok(new { message = "Đã cập nhật vai trò.", roles = normalized });
     }
 
     // POST /api/admin/import-users  (multipart/form-data)
@@ -557,7 +557,7 @@ public class AdminController : ControllerBase
     public async Task<IActionResult> ImportUsers([FromForm] ImportUsersFormDto req)
     {
         if (req.File == null || req.File.Length == 0)
-            return BadRequest(new { message = "File is empty." });
+            return BadRequest(new { message = "Tệp trống." });
 
         var defaultRole = NormalizeRole(req.DefaultRole);
 
@@ -576,11 +576,11 @@ public class AdminController : ControllerBase
         }
         else
         {
-            return BadRequest(new { message = "Only .csv or .xlsx is supported." });
+            return BadRequest(new { message = "Chỉ hỗ trợ tệp .csv hoặc .xlsx." });
         }
 
         if (rows.Count == 0)
-            return BadRequest(new { message = "No valid rows found. Required columns: Email, Role (role optional)." });
+            return BadRequest(new { message = "Không tìm thấy hàng hợp lệ. Các cột bắt buộc: Email, Role (vai trò không bắt buộc)." });
 
         var emails = rows.Select(r => r.email).Distinct().ToList();
 

@@ -25,7 +25,7 @@ public class PrizeController : ControllerBase
                                ?? User.FindFirst("id")?.Value;
             if (Guid.TryParse(userIdString, out Guid userId))
                 return userId;
-            throw new UnauthorizedAccessException("User is not authenticated.");
+            throw new UnauthorizedAccessException("Người dùng chưa xác thực.");
         }
     }
 

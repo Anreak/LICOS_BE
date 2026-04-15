@@ -1,4 +1,4 @@
-﻿using licos_be.DTOs.Chat;
+using licos_be.DTOs.Chat;
 using licos_be.Hubs;
 using licos_be.Interfaces.IServices;
 using licos_be.Services;
@@ -176,7 +176,7 @@ namespace licos_be.Controllers
             await _service.RestrictChatAsync(request.ConversationId, userId, request.TargetUserId,request.DurationMinutes);
             return Ok(new
             {
-                message = "User muted successfully"
+                message = "Đã tắt tiếng người dùng thành công."
             });
         }
 
@@ -188,7 +188,7 @@ namespace licos_be.Controllers
 
             await _service.UnrestrictChatAsync(request.ConversationId, userId, request.TargetUserId);
 
-            return Ok(new { message = "User unrestricted successfully" });
+            return Ok(new { message = "Đã bỏ hạn chế người dùng thành công." });
         }
 
         // POST: api/chat/{conversationId}/leave
@@ -199,7 +199,7 @@ namespace licos_be.Controllers
 
             await _service.LeaveConversationAsync(conversationId, userId);
 
-            return Ok(new { message = "Left conversation" });
+            return Ok(new { message = "Đã rời khỏi cuộc hội thoại." });
         }
 
         // POST: api/chat/kick
@@ -210,7 +210,7 @@ namespace licos_be.Controllers
 
             await _service.KickMemberAsync(request.ConversationId, userId, request.TargetUserId);
 
-            return Ok(new { message = "User kicked" });
+            return Ok(new { message = "Đã mời người dùng ra khỏi cuộc hội thoại." });
         }
         private Guid GetCurrentUserId()
         {
@@ -218,7 +218,7 @@ namespace licos_be.Controllers
                 ?? User.FindFirst("sub");
 
             if (claim == null)
-                throw new UnauthorizedAccessException("UserId not found");
+                throw new UnauthorizedAccessException("Không tìm thấy ID người dùng.");
 
             return Guid.Parse(claim.Value);
         }

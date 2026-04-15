@@ -137,7 +137,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Only ongoing competitions can be monitored.");
+                "Chỉ các cuộc thi đang diễn ra mới có thể được giám sát.");
         }
 
         var metrics = await _competitionRepository.GetMentorMonitorMetricsAsync(
@@ -286,7 +286,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "RemovalTypeCode must be WITHDRAWN or DISQUALIFIED.");
+                "Mã loại loại bỏ phải là WITHDRAWN (Rút lui) hoặc DISQUALIFIED (Bị loại).");
         }
 
         var reason = NullIfWhiteSpace(request?.Reason);
@@ -294,14 +294,14 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "Reason is required.");
+                "Lý do là bắt buộc.");
         }
 
         if (reason.Length > 1000)
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "Reason must be 1000 characters or fewer.");
+                "Lý do không được vượt quá 1000 ký tự.");
         }
 
         var competition = await _competitionRepository.GetCompetitionAsync(competitionId, cancellationToken);
@@ -315,7 +315,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Cannot remove participant because competition is CLOSED or CANCELLED.");
+                "Không thể loại bỏ người tham gia vì cuộc thi đã ĐÓNG hoặc bị HỦY.");
         }
 
         var participant = await _competitionRepository.GetParticipantByIdAsync(
@@ -324,7 +324,7 @@ public sealed class CompetitionService(
             cancellationToken);
         if (participant is null)
         {
-            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Participant not found.");
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Không tìm thấy người tham gia.");
         }
 
         var previousStatus = NormalizeParticipantStatusCode(participant.RegistrationStatusCode);
@@ -332,7 +332,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Participant is already withdrawn or disqualified.");
+                "Người tham gia đã rút lui hoặc đã bị loại.");
         }
 
         var now = DateTime.UtcNow;

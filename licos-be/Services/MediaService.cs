@@ -17,7 +17,17 @@ public class MediaService : IMediaService
 {
     private readonly Cloudinary _cloudinary;
     private readonly LicosDbContext _dbContext;
+    private const int MaxBatchUploadFiles = 55;
     private static readonly HttpClient _httpClient = new HttpClient();
+    private static readonly Regex YoutubeRegex = new(
+        @"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly string[] SupportedGalleryTypes = [
+        MediaTypes.GalleryImage,
+        MediaTypes.GalleryVideo,
+        "image",
+        "video"
+    ];
 
     public MediaService(IOptions<CloudinarySettings> cloudinaryConfig, LicosDbContext dbContext)
     {
@@ -42,7 +52,7 @@ public class MediaService : IMediaService
             throw new ArgumentException("Kích thước tập tin vượt quá giới hạn 2MB.");
         }
 
-        if (!file.ContentType.StartsWith("image/"))
+        if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException("Loại tập tin không hợp lệ. Chỉ cho phép hình ảnh.");
         }
@@ -167,19 +177,19 @@ public class MediaService : IMediaService
     {
         if (files == null)
         {
-            return Enumerable.Empty<CompetitionMediaUploadResultDto>();
+            return [];
         }
 
         var fileList = files.ToList();
         
         if (fileList.Count == 0)
         {
-            return Enumerable.Empty<CompetitionMediaUploadResultDto>();
+            return [];
         }
 
-        if (fileList.Count > 55)
+        if (fileList.Count > MaxBatchUploadFiles)
         {
-            throw new ArgumentException("Tối đa 55 tập tin cho mỗi yêu cầu.");
+            throw new ArgumentException($"Tối đa {MaxBatchUploadFiles} tập tin cho mỗi yêu cầu.");
         }
 
         // Verify competition exists once
@@ -242,8 +252,7 @@ public class MediaService : IMediaService
         }
 
         // Validate basic youtube link structure with robust Regex
-        var youtubeRegex = new Regex(@"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})", RegexOptions.IgnoreCase);
-        if (youtubeUrl.Length > 500 || !youtubeRegex.IsMatch(youtubeUrl))
+        if (youtubeUrl.Length > 500 || !YoutubeRegex.IsMatch(youtubeUrl))
         {
             throw new ArgumentException("Đường dẫn YouTube không hợp lệ. Vui lòng cung cấp đường dẫn trực tiếp đến video.");
         }
@@ -274,7 +283,7 @@ public class MediaService : IMediaService
     {
         if (youtubeUrls == null || !youtubeUrls.Any())
         {
-            return Enumerable.Empty<CompetitionMediaUploadResultDto>();
+            return [];
         }
 
         // Verify competition exists
@@ -289,8 +298,7 @@ public class MediaService : IMediaService
         foreach (var url in youtubeUrls)
         {
             // Validate basic youtube link structure
-            var youtubeRegex = new Regex(@"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})", RegexOptions.IgnoreCase);
-            if (url.Length > 500 || !youtubeRegex.IsMatch(url))
+            if (url.Length > 500 || !YoutubeRegex.IsMatch(url))
             {
                 // Skip invalid links silently, or could throw, but for batch skipping is safer
                 continue;
@@ -324,11 +332,8 @@ public class MediaService : IMediaService
     public async Task<IEnumerable<CompetitionMediaUploadResultDto>> GetCompetitionMediaAsync(Guid competitionId)
     {
         var mediaList = await _dbContext.Media
-            .Where(m => m.CompetitionId == competitionId && (
-                m.Type == MediaTypes.GalleryImage || 
-                m.Type == MediaTypes.GalleryVideo || 
-                m.Type == "image" || 
-                m.Type == "video")) // Include old types for backward compatibility
+            .AsNoTracking()
+            .Where(m => m.CompetitionId == competitionId && SupportedGalleryTypes.Contains(m.Type)) // Include old types for backward compatibility
             .OrderByDescending(m => m.UploadedAt)
             .ToListAsync();
 
@@ -376,8 +381,10 @@ public class MediaService : IMediaService
             return;
         }
 
+        var mediaIdList = mediaIds.Distinct().ToList();
+
         var mediaList = await _dbContext.Media
-            .Where(m => mediaIds.Contains(m.MediaId))
+            .Where(m => mediaIdList.Contains(m.MediaId))
             .ToListAsync();
 
         if (!mediaList.Any())
@@ -392,15 +399,7 @@ public class MediaService : IMediaService
             if ((media.Type == MediaTypes.GalleryImage || media.Type == MediaTypes.RewardImage || media.Type == MediaTypes.CertificateImage || media.Type == "image") 
                 && !string.IsNullOrEmpty(media.CloudinaryPublicId))
             {
-                cloudinaryDeletionTasks.Add(Task.Run(async () =>
-                {
-                    var deletionParams = new DeletionParams(media.CloudinaryPublicId);
-                    var deletionResult = await _cloudinary.DestroyAsync(deletionParams);
-                    if (deletionResult.Result != "ok" && deletionResult.Result != "not found")
-                    {
-                        Console.WriteLine($"Warning: Failed to delete image {media.CloudinaryPublicId} from Cloudinary: {deletionResult.Result}");
-                    }
-                }));
+                cloudinaryDeletionTasks.Add(DeleteCloudinaryImageSafeAsync(media.CloudinaryPublicId));
             }
         }
 
@@ -437,7 +436,7 @@ public class MediaService : IMediaService
             string videoId = string.Empty;
             
             // Handle various youtube formats
-            var match = Regex.Match(url, @"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})");
+            var match = YoutubeRegex.Match(url);
             if (match.Success)
             {
                 videoId = match.Groups[1].Value;
@@ -446,6 +445,16 @@ public class MediaService : IMediaService
         }
         
         return url; // fallback
+    }
+
+    private async Task DeleteCloudinaryImageSafeAsync(string publicId)
+    {
+        var deletionParams = new DeletionParams(publicId);
+        var deletionResult = await _cloudinary.DestroyAsync(deletionParams);
+        if (deletionResult.Result != "ok" && deletionResult.Result != "not found")
+        {
+            Console.WriteLine($"Warning: Failed to delete image {publicId} from Cloudinary: {deletionResult.Result}");
+        }
     }
 
     public async Task<Stream> GetMediaStreamAsync(string url)

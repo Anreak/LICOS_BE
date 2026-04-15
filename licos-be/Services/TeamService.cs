@@ -643,21 +643,21 @@ public class TeamService : ITeamService
                 .FirstOrDefault();
             var participantRecord = participantsInCompetition.FirstOrDefault(pc => pc.UserId == user.UserId);
             
-            string status = "Available";
+            string status = "Sẵn sàng";
             if (participantRecord != null && participantRecord.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
             {
-                status = "Disqualified";
+                status = "Đã bị loại";
             }
             else if (memberRecord != null)
             {
-                status = "Joined";
+                status = "Đã tham gia";
             }
             else if (inviteRecord != null)
             {
                 if (inviteRecord.State == (byte)InviteState.Pending)
-                    status = "Invited";
+                    status = "Đã mời";
                 else if (inviteRecord.State == (byte)InviteState.Declined)
-                    status = "Declined";
+                    status = "Đã từ chối";
             }
 
             result.Add(new UserSearchDto
@@ -680,9 +680,9 @@ public class TeamService : ITeamService
         {
             InviteId = ti.InviteId,
             TeamId = ti.TeamId,
-            TeamName = ti.Team?.TeamName ?? "Unknown",
+            TeamName = ti.Team?.TeamName ?? "Không xác định",
             CompetitionId = ti.Team?.CompetitionId ?? Guid.Empty,
-            CompetitionTitle = ti.Team?.Competition?.Title ?? "Unknown",
+            CompetitionTitle = ti.Team?.Competition?.Title ?? "Không xác định",
             State = ti.State,
             InvitedAt = ti.InvitedAt
         });
@@ -765,7 +765,7 @@ public class TeamService : ITeamService
             Members = team.TeamMembers.Select(tm => new TeamMemberDto
             {
                 UserId = tm.UserId,
-                FullName = tm.User?.FullName ?? "Unknown",
+                FullName = tm.User?.FullName ?? "Không xác định",
                 Email = tm.User?.Email,
                 AvatarUrl = tm.User?.AvatarUrl,
                 IsLeader = tm.IsLeader,
@@ -776,7 +776,7 @@ public class TeamService : ITeamService
                 .Select(ti => new TeamPendingInviteDto
                 {
                     UserId = ti.ReceiverId,
-                    FullName = ti.Receiver?.FullName ?? "Invited User",
+                    FullName = ti.Receiver?.FullName ?? "Người dùng được mời",
                     Email = ti.Receiver?.Email,
                     AvatarUrl = ti.Receiver?.AvatarUrl
                 }).ToList() : new List<TeamPendingInviteDto>()

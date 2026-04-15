@@ -25,7 +25,7 @@ public class AppealCaseController : ControllerBase
     public async Task<IActionResult> Create([FromBody] CreateAppealCaseDto dto)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Mã token không hợp lệ." });
 
         try
         {
@@ -49,7 +49,7 @@ public class AppealCaseController : ControllerBase
     public async Task<IActionResult> GetMyAppeals([FromQuery] Guid competitionId)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Mã token không hợp lệ." });
 
         var result = await _appealCaseService.GetMyAppealsAsync(userId.Value, competitionId);
         return Ok(result);
@@ -62,13 +62,13 @@ public class AppealCaseController : ControllerBase
     public async Task<IActionResult> GetById(Guid id)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Mã token không hợp lệ." });
 
         try
         {
             var result = await _appealCaseService.GetAppealByIdAsync(userId.Value, id);
             if (result == null)
-                return NotFound(new { message = "Appeal case not found." });
+                return NotFound(new { message = "Không tìm thấy trường hợp khiếu nại." });
 
             return Ok(result);
         }
@@ -88,7 +88,7 @@ public class AppealCaseController : ControllerBase
     public async Task<IActionResult> GetAllForOrganizer()
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Mã token không hợp lệ." });
 
         try
         {
@@ -109,7 +109,7 @@ public class AppealCaseController : ControllerBase
     public async Task<IActionResult> GetByCompetition(Guid competitionId)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Mã token không hợp lệ." });
 
         try
         {
@@ -134,7 +134,7 @@ public class AppealCaseController : ControllerBase
     public async Task<IActionResult> Resolve(Guid id, [FromBody] ResolveAppealCaseDto dto)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Mã token không hợp lệ." });
 
         try
         {

@@ -52,10 +52,10 @@ public class UserController : ControllerBase
         if (id == null)
         {
             if (userIdClaim == null)
-                return Unauthorized(new { message = "You must be logged in to view your own profile." });
+                return Unauthorized(new { message = "Bạn phải đăng nhập để xem hồ sơ của chính mình." });
                 
             if (!Guid.TryParse(userIdClaim, out var currentUserId))
-                return Unauthorized(new { message = "Invalid token." });
+                return Unauthorized(new { message = "Mã xác thực không hợp lệ." });
             
             id = currentUserId;
         }
@@ -73,7 +73,7 @@ public class UserController : ControllerBase
             if (targetId.ToString() != currentUserIdStr && currentUserRole != "ADMIN" && currentUserRole != "ORGANIZER")
             {
                 if (!profile.IsContactPublic)
-                    return Forbid("This profile is private.");
+                    return Forbid("Hồ sơ này là riêng tư.");
             }
             
             return Ok(profile);
@@ -90,7 +90,7 @@ public class UserController : ControllerBase
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(userIdClaim, out var userId))
-            return Unauthorized(new { message = "Invalid token." });
+            return Unauthorized(new { message = "Mã xác thực không hợp lệ." });
 
         try
         {
@@ -109,10 +109,10 @@ public class UserController : ControllerBase
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(userIdClaim, out var userId))
-            return Unauthorized(new { message = "Invalid token." });
+            return Unauthorized(new { message = "Mã xác thực không hợp lệ." });
 
         if (file == null || file.Length == 0)
-            return BadRequest(new { message = "No file uploaded." });
+            return BadRequest(new { message = "Không có tệp tin nào được tải lên." });
 
         try
         {
@@ -125,7 +125,7 @@ public class UserController : ControllerBase
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new { message = "An error occurred while uploading the file.", details = ex.Message });
+            return StatusCode(500, new { message = "Đã xảy ra lỗi khi tải tệp lên.", details = ex.Message });
         }
     }
 
