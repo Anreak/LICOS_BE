@@ -298,20 +298,108 @@ namespace licos_be.Services
                     .Distinct()
                     .ToListAsync();
 
-                var ungraded = submissions
-                    .Where(s => !gradedSubmissionIds.Contains(s.SubmissionId))
-                    .ToList();
+                //var ungraded = submissions
+                //    .Where(s => !gradedSubmissionIds.Contains(s.SubmissionId))
+                //    .ToList();
 
-                if (ungraded.Count > 0)
-                    throw new Exception($"{ungraded.Count} bài dự thi chưa được chấm điểm");
+                //if (ungraded.Count > 0)
+                //    throw new Exception($"{ungraded.Count} bài dự thi chưa được chấm điểm");
+                // =========================
+                // DEADLINE LOGIC
+                // =========================
+
+                var isPastDeadline = now >= competition.ExpectedResultsPublishedAt;
+
+                var judgeIds = await _context.CompetitionOrganizerJudges
+                    .Where(j => j.CompetitionId == competitionId)
+                    .Select(j => j.OrganizerUserId)
+                    .ToListAsync();
+
+                var totalSubmissions = submissions.Count;
+
+                var judgeStats = await _context.JudgeScoreSheets
+                    .Where(js => js.CompetitionId == competitionId && js.IsFinalized)
+                    .GroupBy(js => js.JudgeUserId)
+                    .Select(g => new
+                    {
+                        JudgeId = g.Key,
+                        Count = g.Select(x => x.SubmissionId).Distinct().Count()
+                    })
+                    .ToDictionaryAsync(x => x.JudgeId, x => x.Count);
+
+                // ===== BEFORE DEADLINE =====
+                if (!isPastDeadline)
+                {
+                    var ungraded = submissions
+                        .Where(s => !gradedSubmissionIds.Contains(s.SubmissionId))
+                        .ToList();
+
+                    if (ungraded.Any())
+                        throw new Exception($"{ungraded.Count} bài chưa được chấm");
+                }
+                else
+                {
+                    // ===== AFTER DEADLINE =====
+                    var invalidJudges = judgeIds
+                        .Where(j =>
+                            !judgeStats.ContainsKey(j) ||
+                            judgeStats[j] < totalSubmissions)
+                        .ToList();
+
+                    if (invalidJudges.Any())
+                    {
+                        // 1. Lấy sheet
+                        var sheetIds = await _context.JudgeScoreSheets
+                            .Where(js =>
+                                js.CompetitionId == competitionId &&
+                                invalidJudges.Contains(js.JudgeUserId))
+                            .Select(js => js.JudgeScoreSheetId)
+                            .ToListAsync();
+
+                        // 2. XÓA ITEMS
+                        var items = await _context.JudgeScoreItems
+                            .Where(i => sheetIds.Contains(i.JudgeScoreSheetId))
+                            .ToListAsync();
+
+                        _context.JudgeScoreItems.RemoveRange(items);
+
+                        // 3. XÓA SHEETS
+                        var sheets = await _context.JudgeScoreSheets
+                            .Where(js => sheetIds.Contains(js.JudgeScoreSheetId))
+                            .ToListAsync();
+
+                        _context.JudgeScoreSheets.RemoveRange(sheets);
+
+                        // 4. XÓA JUDGE
+                        var judgesToRemove = await _context.CompetitionOrganizerJudges
+                            .Where(j =>
+                                j.CompetitionId == competitionId &&
+                                invalidJudges.Contains(j.OrganizerUserId))
+                            .ToListAsync();
+
+                        _context.CompetitionOrganizerJudges.RemoveRange(judgesToRemove);
+
+                        await _context.SaveChangesAsync();
+                    }
+
+                    var validJudgeCount = await _context.CompetitionOrganizerJudges
+                        .CountAsync(j => j.CompetitionId == competitionId);
+
+                    if (validJudgeCount == 0)
+                        throw new Exception("Không còn judge hợp lệ");
+                }
 
                 // 7. LOAD JUDGE SCORES (RAW + NORMALIZED)
+                var expectedJudgeCount = await _context.CompetitionOrganizerJudges
+                    .CountAsync(x => x.CompetitionId == competitionId);
+
                 var judgeScoreLookup = await _context.JudgeScoreSheets
                     .Where(js => js.CompetitionId == competitionId && js.IsFinalized)
                     .GroupBy(js => js.SubmissionId)
                     .Select(g => new
                     {
                         SubmissionId = g.Key,
+                        JudgeCount = g.Count(),
                         AvgRaw = g.Average(x => x.RawTotalScore),
                         AvgScore = g.Average(x => x.NormalizedScore)
                     })

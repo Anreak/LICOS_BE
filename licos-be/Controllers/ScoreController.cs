@@ -34,6 +34,16 @@ namespace licos_be.Controllers
             return Ok(result);
         }
 
+        // GET: api/score/submission/{submissionId}/judges
+        [HttpGet("submission/{submissionId}/judges")]
+        [Authorize(Roles = RoleOrganizer)]
+        public async Task<IActionResult> GetJudgeStatus(Guid submissionId)
+        {
+            var competitionId = await _scoreService.GetCompetitionIdBySubmission(submissionId);
+            var data = await _scoreService.GetJudgeGradingStatus(submissionId);
+            return Ok(data);
+        }
+
         // POST: api/score/{submissionId}
         [HttpPost("{submissionId}")]
         [Authorize(Roles = RoleOrganizer)]

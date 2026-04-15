@@ -112,6 +112,27 @@ namespace licos_be.Services
             };
         }
 
+        public async Task<List<JudgeGradingStatusDto>> GetJudgeGradingStatus(Guid submissionId)
+        {
+            var submission = await _context.Submissions
+                .FirstOrDefaultAsync(x => x.SubmissionId == submissionId);
+
+            if (submission == null)
+                throw new Exception("Submission not found");
+
+            return await _scoreRepository.GetJudgeGradingStatus(
+                submission.SubmissionId,
+                submission.CompetitionId
+            );
+        }
+
+        public async Task<Guid> GetCompetitionIdBySubmission(Guid submissionId)
+        {
+            return await _context.Submissions
+                .Where(x => x.SubmissionId == submissionId)
+                .Select(x => x.CompetitionId)
+                .FirstAsync();
+        }
         // =============================
         //  3. UC-38: GRADE SUBMISSION
         // =============================     
@@ -128,6 +149,9 @@ namespace licos_be.Services
             if (competition == null)
                 throw new Exception("Không tìm thấy cuộc thi");
 
+            if (competition.StatusCode == CompetitionStatusCode.StatusResultsPublished)
+                throw new InvalidOperationException("Kết quả đã được công bố, không thể chấm điểm thêm");
+
             if (competition.SubmissionCloseAt == null)
                 throw new Exception("Thời gian kết thúc nộp bài chưa được đặt");
 
@@ -135,7 +159,7 @@ namespace licos_be.Services
                 throw new InvalidOperationException("Bạn chỉ có thể chấm điểm sau khi kết thúc nộp bài");
 
             if (competition.StatusCode == CompetitionStatusCode.Closed)
-                throw new InvalidOperationException("Cuộc thi đã đóng");
+                throw new InvalidOperationException("Cuộc thi đã đóng");          
 
             var isJudge = await _context.CompetitionOrganizerJudges
                 .AnyAsync(x =>
