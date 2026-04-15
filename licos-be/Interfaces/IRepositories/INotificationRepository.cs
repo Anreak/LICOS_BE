@@ -18,7 +18,8 @@ public interface INotificationRepository
     Task AddNotificationAsync(Notification notification);
     Task MarkAsReadAsync(Guid notificationId);
     Task MarkAllAsReadAsync(Guid userId);
-
+    Task<int> CountByUserAsync(Guid userId, int page, int pageSize);
+   
     // =========================
     // UNIT OF WORK
     // =========================
