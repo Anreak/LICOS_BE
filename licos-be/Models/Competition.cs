@@ -41,6 +41,8 @@ public partial class Competition
 
     public byte? MaxTeamMembers { get; set; }
 
+    public int? MaxTeams { get; set; }
+
     public DateTime RegistrationOpenAt { get; set; }
 
     public DateTime RegistrationCloseAt { get; set; }

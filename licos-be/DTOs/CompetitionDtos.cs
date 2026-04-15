@@ -46,9 +46,9 @@ public sealed class CompetitionUpsertRequest
 
     public DateTime? VotingCloseAt { get; init; }
 
-    public DateTime? ResultsPublishedAt { get; init; }
+    public required DateTime ExpectedResultsPublishedAt { get; init; }
 
-    public DateTime? AppealCloseAt { get; init; }
+    public int? AppealReceptionDays { get; init; }
 }
 
 public sealed class CompetitionConfigurationUpdateRequest
@@ -139,6 +139,10 @@ public sealed class CompetitionResponse
     public DateTime SubmissionOpenAt { get; init; }
 
     public DateTime SubmissionCloseAt { get; init; }
+
+    public DateTime ExpectedResultsPublishedAt { get; init; }
+
+    public int? AppealReceptionDays { get; init; }
 
     public DateTime? VotingOpenAt { get; init; }
 
