@@ -49,6 +49,8 @@ public partial class Competition
 
     public DateTime SubmissionCloseAt { get; set; }
 
+    public DateTime ExpectedResultsPublishedAt { get; set; }
+
     public DateTime? VotingOpenAt { get; set; }
 
     public DateTime? VotingCloseAt { get; set; }
@@ -56,6 +58,8 @@ public partial class Competition
     public DateTime? ResultsPublishedAt { get; set; }
 
     public DateTime? AppealCloseAt { get; set; }
+
+    public int? AppealReceptionDays { get; set; }
 
     public DateTime? AwardedAt { get; set; }
 
