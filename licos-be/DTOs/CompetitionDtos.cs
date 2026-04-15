@@ -34,6 +34,8 @@ public sealed class CompetitionUpsertRequest
 
     public byte? MaxTeamMembers { get; init; }
 
+    public int? MaxTeams { get; init; }
+
     public required DateTime RegistrationOpenAt { get; init; }
 
     public required DateTime RegistrationCloseAt { get; init; }
@@ -131,6 +133,8 @@ public sealed class CompetitionResponse
     public byte? MinTeamMembers { get; init; }
 
     public byte? MaxTeamMembers { get; init; }
+
+    public int? MaxTeams { get; init; }
 
     public DateTime RegistrationOpenAt { get; init; }
 
@@ -491,6 +495,8 @@ public sealed class AuthCompetitionDetailResponse
     public byte? MinTeamMembers { get; init; }
 
     public byte? MaxTeamMembers { get; init; }
+
+    public int? MaxTeams { get; init; }
 
     public DateTime RegistrationOpenAt { get; init; }
 

@@ -36,6 +36,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             LikeWeightPct = competition.LikeWeightPct,
             MinTeamMembers = competition.MinTeamMembers,
             MaxTeamMembers = competition.MaxTeamMembers,
+            MaxTeams = competition.MaxTeams,
             RegistrationOpenAt = competition.RegistrationOpenAt,
             RegistrationCloseAt = competition.RegistrationCloseAt,
             SubmissionOpenAt = competition.SubmissionOpenAt,
@@ -399,6 +400,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 LikeWeightPct = x.LikeWeightPct,
                 MinTeamMembers = x.MinTeamMembers,
                 MaxTeamMembers = x.MaxTeamMembers,
+                MaxTeams = x.MaxTeams,
                 RegistrationOpenAt = x.RegistrationOpenAt,
                 RegistrationCloseAt = x.RegistrationCloseAt,
                 SubmissionOpenAt = x.SubmissionOpenAt,
@@ -588,6 +590,16 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
     {
         return await _dbContext.TeamMembers
             .Where(x => x.TeamId == teamId && x.State)
+            .CountAsync(cancellationToken);
+    }
+
+    public async Task<int> CountActiveTeamsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Teams
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId && x.Status != TeamStatusCode.Deleted)
             .CountAsync(cancellationToken);
     }
 
@@ -887,6 +899,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             LikeWeightPct = competition.LikeWeightPct,
             MinTeamMembers = competition.MinTeamMembers,
             MaxTeamMembers = competition.MaxTeamMembers,
+            MaxTeams = competition.MaxTeams,
             RegistrationOpenAt = competition.RegistrationOpenAt,
             RegistrationCloseAt = competition.RegistrationCloseAt,
             SubmissionOpenAt = competition.SubmissionOpenAt,

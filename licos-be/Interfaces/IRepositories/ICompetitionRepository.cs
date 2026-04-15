@@ -103,6 +103,10 @@ public interface ICompetitionRepository
         Guid teamId,
         CancellationToken cancellationToken);
 
+    Task<int> CountActiveTeamsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
     Task<int> CountParticipatingTeamsViolatingTeamSizeAsync(
         Guid competitionId,
         byte? minTeamMembers,

@@ -896,6 +896,7 @@ public sealed class CompetitionService(
             LikeWeightPct = normalized.LikeWeightPct,
             MinTeamMembers = normalized.MinTeamMembers,
             MaxTeamMembers = normalized.MaxTeamMembers,
+            MaxTeams = normalized.MaxTeams,
             RegistrationOpenAt = normalized.RegistrationOpenAt,
             RegistrationCloseAt = normalized.RegistrationCloseAt,
             SubmissionOpenAt = normalized.SubmissionOpenAt,
@@ -1056,6 +1057,7 @@ public sealed class CompetitionService(
         competition.LikeWeightPct = normalized.LikeWeightPct;
         competition.MinTeamMembers = normalized.MinTeamMembers;
         competition.MaxTeamMembers = normalized.MaxTeamMembers;
+        competition.MaxTeams = normalized.MaxTeams;
         competition.RegistrationOpenAt = normalized.RegistrationOpenAt;
         competition.RegistrationCloseAt = normalized.RegistrationCloseAt;
         competition.SubmissionOpenAt = normalized.SubmissionOpenAt;
@@ -1201,6 +1203,7 @@ public sealed class CompetitionService(
             competition.LikeWeightPct = normalized.LikeWeightPct;
             competition.MinTeamMembers = normalized.MinTeamMembers;
             competition.MaxTeamMembers = normalized.MaxTeamMembers;
+            competition.MaxTeams = normalized.MaxTeams;
             competition.RegistrationOpenAt = normalized.RegistrationOpenAt;
             competition.RegistrationCloseAt = normalized.RegistrationCloseAt;
             competition.SubmissionOpenAt = normalized.SubmissionOpenAt;
@@ -1839,10 +1842,12 @@ public sealed class CompetitionService(
 
         byte? minTeamMembers = request.MinTeamMembers;
         byte? maxTeamMembers = request.MaxTeamMembers;
+        int? maxTeams = request.MaxTeams;
         if (participationModeCode == ParticipationIndividual)
         {
             minTeamMembers = null;
             maxTeamMembers = null;
+            maxTeams = null;
         }
         else
         {
@@ -1855,6 +1860,12 @@ public sealed class CompetitionService(
             if (minTeamMembers < 1 || maxTeamMembers < minTeamMembers)
             {
                 validationError = "Chế độ TEAM yêu cầu số lượng thành viên tối thiểu >= 1 và tối đa >= tối thiểu.";
+                return false;
+            }
+
+            if (maxTeams.HasValue && maxTeams.Value <= 0)
+            {
+                validationError = "Giới hạn số lượng đội tối đa phải là số dương.";
                 return false;
             }
         }
@@ -1958,6 +1969,7 @@ public sealed class CompetitionService(
             LikeWeightPct: likeWeightPct,
             MinTeamMembers: minTeamMembers,
             MaxTeamMembers: maxTeamMembers,
+            MaxTeams: maxTeams,
             RegistrationOpenAt: registrationOpenAt,
             RegistrationCloseAt: registrationCloseAt,
             SubmissionOpenAt: submissionOpenAt,
@@ -2160,7 +2172,8 @@ public sealed class CompetitionService(
     {
         var isMinTeamMembersChanged = competition.MinTeamMembers != normalized.MinTeamMembers;
         var isMaxTeamMembersChanged = competition.MaxTeamMembers != normalized.MaxTeamMembers;
-        if (!isMinTeamMembersChanged && !isMaxTeamMembersChanged)
+        var isMaxTeamsChanged = competition.MaxTeams != normalized.MaxTeams;
+        if (!isMinTeamMembersChanged && !isMaxTeamMembersChanged && !isMaxTeamsChanged)
         {
             return;
         }
@@ -2175,14 +2188,16 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                $"{TeamSizeRuleLockedAfterSubmissionOpenCode}: Số lượng thành viên tối thiểu và tối đa không thể thay đổi khi trạng thái hiệu dụng là {effectiveStatus}.");
+                $"{TeamSizeRuleLockedAfterSubmissionOpenCode}: MinTeamMembers, MaxTeamMembers và MaxTeams không thể thay đổi khi trạng thái hiệu dụng là {effectiveStatus}.");
         }
 
         var isTighteningMin = normalized.MinTeamMembers.HasValue
             && (!competition.MinTeamMembers.HasValue || normalized.MinTeamMembers.Value > competition.MinTeamMembers.Value);
         var isTighteningMax = normalized.MaxTeamMembers.HasValue
             && (!competition.MaxTeamMembers.HasValue || normalized.MaxTeamMembers.Value < competition.MaxTeamMembers.Value);
-        if (!isTighteningMin && !isTighteningMax)
+        var isTighteningMaxTeams = normalized.MaxTeams.HasValue
+            && (!competition.MaxTeams.HasValue || normalized.MaxTeams.Value < competition.MaxTeams.Value);
+        if (!isTighteningMin && !isTighteningMax && !isTighteningMaxTeams)
         {
             return;
         }
@@ -2205,6 +2220,20 @@ public sealed class CompetitionService(
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
                 $"{TeamSizeRuleTighteningConflictCode}: Yêu cầu thắt chặt số lượng thành viên tối thiểu/tối đa vi phạm quy định của {violatingTeamCount} nhóm tham gia. Không có thay đổi nào được áp dụng.");
+        }
+
+        if (isTighteningMaxTeams && normalized.MaxTeams.HasValue)
+        {
+            var activeTeamCount = await _competitionRepository.CountActiveTeamsAsync(
+                competition.CompetitionId,
+                cancellationToken);
+
+            if (activeTeamCount > normalized.MaxTeams.Value)
+            {
+                throw new CompetitionServiceException(
+                    StatusCodes.Status409Conflict,
+                    $"{TeamSizeRuleTighteningConflictCode}: Yêu cầu giảm MaxTeams xuống {normalized.MaxTeams.Value} nhỏ hơn số lượng đội đang hoạt động ({activeTeamCount}). Không có thay đổi nào được áp dụng.");
+            }
         }
     }
 
@@ -2453,6 +2482,7 @@ public sealed class CompetitionService(
             IsLikeWeightChanged: competition.LikeWeightPct != normalized.LikeWeightPct,
             IsMinTeamMembersChanged: competition.MinTeamMembers != normalized.MinTeamMembers,
             IsMaxTeamMembersChanged: competition.MaxTeamMembers != normalized.MaxTeamMembers,
+            IsMaxTeamsChanged: competition.MaxTeams != normalized.MaxTeams,
             IsRegistrationOpenChanged: competition.RegistrationOpenAt != normalized.RegistrationOpenAt,
             IsRegistrationCloseChanged: competition.RegistrationCloseAt != normalized.RegistrationCloseAt,
             IsSubmissionOpenChanged: competition.SubmissionOpenAt != normalized.SubmissionOpenAt,
@@ -2538,6 +2568,7 @@ public sealed class CompetitionService(
         if (changes.IsLikeWeightChanged) codes.Add("LikeWeightPct");
         if (changes.IsMinTeamMembersChanged) codes.Add("MinTeamMembers");
         if (changes.IsMaxTeamMembersChanged) codes.Add("MaxTeamMembers");
+        if (changes.IsMaxTeamsChanged) codes.Add("MaxTeams");
         if (changes.IsRegistrationOpenChanged) codes.Add("RegistrationOpenAt");
         if (changes.IsRegistrationCloseChanged) codes.Add("RegistrationCloseAt");
         if (changes.IsSubmissionOpenChanged) codes.Add("SubmissionOpenAt");
@@ -2849,6 +2880,7 @@ public sealed class CompetitionService(
             LikeWeightPct = competition.LikeWeightPct,
             MinTeamMembers = competition.MinTeamMembers,
             MaxTeamMembers = competition.MaxTeamMembers,
+            MaxTeams = competition.MaxTeams,
             RegistrationOpenAt = competition.RegistrationOpenAt,
             RegistrationCloseAt = competition.RegistrationCloseAt,
             SubmissionOpenAt = competition.SubmissionOpenAt,
@@ -3446,6 +3478,7 @@ public sealed class CompetitionService(
         bool IsLikeWeightChanged,
         bool IsMinTeamMembersChanged,
         bool IsMaxTeamMembersChanged,
+        bool IsMaxTeamsChanged,
         bool IsRegistrationOpenChanged,
         bool IsRegistrationCloseChanged,
         bool IsSubmissionOpenChanged,
@@ -3473,6 +3506,7 @@ public sealed class CompetitionService(
             && !IsLikeWeightChanged
             && !IsMinTeamMembersChanged
             && !IsMaxTeamMembersChanged
+            && !IsMaxTeamsChanged
             && !HasAnyTimelineChanged
             && !IsCriteriaChanged;
 
@@ -3512,6 +3546,7 @@ public sealed class CompetitionService(
             || IsLikeWeightChanged
             || IsMinTeamMembersChanged
             || IsMaxTeamMembersChanged
+            || IsMaxTeamsChanged
             || HasAnyTimelineChanged
             || IsCriteriaChanged;
     }
@@ -3533,6 +3568,7 @@ public sealed class CompetitionService(
         decimal LikeWeightPct,
         byte? MinTeamMembers,
         byte? MaxTeamMembers,
+        int? MaxTeams,
         DateTime RegistrationOpenAt,
         DateTime RegistrationCloseAt,
         DateTime SubmissionOpenAt,
