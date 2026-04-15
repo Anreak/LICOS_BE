@@ -57,6 +57,11 @@ namespace licos_be.Services
                     .SetProperty(x => x.PreviousStatusCode, x => x.StatusCode)
                     .SetProperty(x => x.StatusCode, _ => CompetitionStatusCode.StatusResultsPublished)
                     .SetProperty(x => x.ResultsPublishedAt, _ => now)
+                    .SetProperty(
+                        x => x.AppealCloseAt,
+                        x => x.AppealReceptionDays.HasValue
+                            ? now.AddDays(x.AppealReceptionDays.Value)
+                            : (DateTime?)null)
                     .SetProperty(x => x.UpdatedAt, _ => now)
                     .SetProperty(x => x.UpdatedByUserId, _ => userId)
                 );
@@ -87,7 +92,7 @@ namespace licos_be.Services
             if (competition == null)
                 throw new Exception("Không tìm thấy cuộc thi");
 
-            if (competition.ResultsPublishedAt == null)
+            if (!IsResultsVisibleForPublic(competition.StatusCode))
                 return new PublicLeaderboardResponseDto
                 {
                     CompetitionName = competition.Title,
@@ -139,6 +144,14 @@ namespace licos_be.Services
                 TotalParticipants = leaderboard.Count, 
                 Leaderboard = leaderboard
             };
+        }
+
+        private static bool IsResultsVisibleForPublic(string? statusCode)
+        {
+            return string.Equals(statusCode, CompetitionStatusCode.StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(statusCode, "APPEAL_OPEN", StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(statusCode, CompetitionStatusCode.Awarding, StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(statusCode, CompetitionStatusCode.Closed, StringComparison.OrdinalIgnoreCase);
         }
     }
 }
