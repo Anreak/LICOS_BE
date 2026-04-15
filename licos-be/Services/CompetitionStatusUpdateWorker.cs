@@ -60,6 +60,8 @@ public sealed class CompetitionStatusUpdateWorker(
                     summary.WarningCount,
                     summary.EvaluatedAtUtc);
             }
+
+            
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

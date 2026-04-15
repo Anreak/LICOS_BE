@@ -35,7 +35,7 @@ namespace licos_be.Services
                 .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
 
             if (competition == null)
-                throw new Exception("Competition not found");
+                throw new Exception("Không tìm thấy cuộc thi");
 
             // 2. GET SUBMISSIONS
             var submissions = await _context.Submissions
@@ -260,15 +260,14 @@ namespace licos_be.Services
                 var competition = await _scoreFinalizationRepository.GetByIdAsync(competitionId);
 
                 if (competition == null)
-                    throw new Exception("Competition not found");
+                    throw new Exception("Không tìm thấy cuộc thi");
 
                 if (competition.StatusCode == CompetitionStatusCode.StatusSubmissionOpen)
-                    throw new InvalidOperationException("Cannot finalize score while submission is still open");
+                    throw new InvalidOperationException("Không thể chốt điểm khi cuộc thi vẫn đang mở");
 
                 // 2. AUTHORIZATION
                 if (competition.CreatedByUserId != userId)
-                    throw new UnauthorizedAccessException("Access denied");
-
+                    throw new UnauthorizedAccessException("Không có quyền truy cập");
                 // 3. VALIDATE MODE
                 ValidateEvaluationMode(competition);
 
@@ -278,10 +277,10 @@ namespace licos_be.Services
                 if (IsLikeBasedMode(competition.EvaluationModeCode))
                 {
                     if (!competition.VotingCloseAt.HasValue)
-                        throw new Exception("Voting close time is not configured");
+                        throw new Exception("Thời gian kết thúc bình chọn chưa được cấu hình");
 
                     if (now < competition.VotingCloseAt.Value)
-                        throw new Exception("Voting has not ended");
+                        throw new Exception("Bình chọn chưa kết thúc");
                 }
 
                 // 5. GET SUBMISSIONS
@@ -290,7 +289,7 @@ namespace licos_be.Services
                     .ToListAsync();
 
                 if (submissions.Count == 0)
-                    throw new Exception("No submissions found");
+                    throw new Exception("Không tìm thấy bài dự thi");
 
                 // 6. CHECK ALL GRADED 
                 var gradedSubmissionIds = await _context.JudgeScoreSheets
@@ -304,7 +303,7 @@ namespace licos_be.Services
                     .ToList();
 
                 if (ungraded.Count > 0)
-                    throw new Exception($"{ungraded.Count} submissions are not graded");
+                    throw new Exception($"{ungraded.Count} bài dự thi chưa được chấm điểm");
 
                 // 7. LOAD JUDGE SCORES (RAW + NORMALIZED)
                 var judgeScoreLookup = await _context.JudgeScoreSheets
@@ -353,7 +352,7 @@ namespace licos_be.Services
                     .ToListAsync();
 
                 if (scores.Any(x => x.IsPublished))
-                    throw new Exception("Competition has been published. Cannot finalize again.");
+                    throw new Exception("Cuộc thi đã được công bố. Không thể chốt điểm lại.");
 
                 if (scores.Count == 0)
                 {
@@ -453,7 +452,7 @@ namespace licos_be.Services
                 // 15. COMMIT
                 await transaction.CommitAsync();
 
-                return "Competition score and ranking finalized successfully.";
+                return "Chốt điểm và xếp hạng cuộc thi thành công.";
             }
             catch
             {
@@ -476,21 +475,21 @@ namespace licos_be.Services
             {
                 case EvaluationMode.WEIGHTED:
                     if (competition.OrganizerWeightPct + competition.LikeWeightPct != 100)
-                        throw new Exception("Total weight must be 100%");
+                        throw new Exception("Tổng trọng số phải là 100%");
                     break;
 
                 case EvaluationMode.ORGANIZER_ONLY:
                     if (competition.OrganizerWeightPct != 100 || competition.LikeWeightPct != 0)
-                        throw new Exception("Invalid config for ORGANIZER_ONLY");
+                        throw new Exception("Cấu hình không hợp lệ cho ORGANIZER_ONLY");
                     break;
 
                 case EvaluationMode.LIKE_ONLY:
                     if (competition.OrganizerWeightPct != 0 || competition.LikeWeightPct != 100)
-                        throw new Exception("Invalid config for LIKE_ONLY");
+                        throw new Exception("Cấu hình không hợp lệ cho LIKE_ONLY");
                     break;
 
                 default:
-                    throw new Exception("Invalid EvaluationModeCode");
+                    throw new Exception("Mã chế độ đánh giá không hợp lệ");
             }
         }
 
@@ -513,7 +512,7 @@ namespace licos_be.Services
                 EvaluationMode.LIKE_ONLY =>
                     likeScore,
 
-                _ => throw new Exception("Invalid evaluation mode")
+                _ => throw new Exception("Chế độ đánh giá không hợp lệ")
             };
         }
     }

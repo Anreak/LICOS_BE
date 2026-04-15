@@ -68,6 +68,12 @@ public class NotificationRepository : INotificationRepository
             n.IsRead = true;
     }
 
+    public async Task<int> CountByUserAsync(Guid userId, int page, int pageSize)
+    {
+        return await _context.Notifications
+            .Where(n => n.ReceiverId == userId)
+            .CountAsync();
+    }
     // =========================
     // UNIT OF WORK
     // =========================

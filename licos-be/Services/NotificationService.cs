@@ -53,7 +53,7 @@ public class NotificationService : INotificationService
                 return new NotificationListResponse
                 {
                     Notifications = new List<NotificationResponseDTO>(),
-                    Message = "No notification."
+                    Message = "Không có thông báo."
                 };
             }
 
@@ -62,19 +62,21 @@ public class NotificationService : INotificationService
                 NotificationId = x.NotificationId,
                 Content = x.Message,
                 Type = x.Type,
-                CreatedAt = x.CreatedAt,
+                CreatedAt = x.CreatedAt, 
                 IsRead = x.IsRead
             }).ToList();
+            var totalCount = await _notificationRepository.CountByUserAsync(userId, page, pageSize);
 
             return new NotificationListResponse
             {
                 Notifications = result,
+                TotalCount = totalCount,
                 Message = "Success"
             };
         }
         catch
         {
-            throw new Exception("Unable to load notification. Please try again later.");
+            throw new Exception("Không thể tải thông báo. Vui lòng thử lại sau.");
         }
     }
     public async Task<int> GetUnreadCountAsync(Guid userId)
@@ -430,7 +432,7 @@ public class NotificationService : INotificationService
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Reminder ERROR for user {userId}: {ex.Message}");
+            Console.WriteLine($"Lỗi nhắc nhở cho người dùng {userId}: {ex.Message}");
         }
     }
 
