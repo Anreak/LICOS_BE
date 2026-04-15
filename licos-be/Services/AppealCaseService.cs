@@ -20,7 +20,7 @@ public class AppealCaseService : IAppealCaseService
         // 1) Verify competition exists
         var competition = await _db.Competitions
             .FirstOrDefaultAsync(c => c.CompetitionId == dto.CompetitionId)
-            ?? throw new InvalidOperationException("Competition not found.");
+            ?? throw new InvalidOperationException("Không tìm thấy Competition.");
 
         // 2) Verify appeal window is still open
         var now = DateTime.UtcNow;
@@ -32,7 +32,7 @@ public class AppealCaseService : IAppealCaseService
             .FirstOrDefaultAsync(s =>
                 s.CompetitionId == dto.CompetitionId
                 && s.CreatedByUserId == userId)
-            ?? throw new InvalidOperationException("You do not have a submission in this competition.");
+            ?? throw new InvalidOperationException("Bạn chưa gửi bài dự thi nào cho cuộc thi này.");
 
         // 4) Find the official score for this submission (nullable)
         var officialScore = await _db.OfficialScores
@@ -126,6 +126,8 @@ public class AppealCaseService : IAppealCaseService
             TotalJudgesResponded = 0,
             CreatedAt = now,
             UpdatedAt = now,
+            OldFinalScore = officialScore?.FinalScore ?? 0m,
+            OldRankNumber = officialScore?.RankNumber,
         };
         _db.AppealCases.Add(appealCase);
 
@@ -139,7 +141,7 @@ public class AppealCaseService : IAppealCaseService
             EventAt = now,
             EventNote = dto.TargetScoreComponent != null
                 ? $"Appeal submitted targeting: {dto.TargetScoreComponent}"
-                : "Appeal submitted",
+                : "Đã gửi khiếu nại",
             OldValue = officialScore?.FinalScore.ToString(),
         });
 
@@ -196,7 +198,7 @@ public class AppealCaseService : IAppealCaseService
 
         // Only the requester can view their own appeal
         if (appeal.RequesterUserId != userId)
-            throw new UnauthorizedAccessException("You do not have permission to view this appeal.");
+            throw new UnauthorizedAccessException("Bạn không có quyền xem đơn kháng cáo này.");
 
         return MapToResponse(appeal, appeal.OfficialScore?.FinalScore, appeal.OfficialScore?.RankNumber, appeal.AppealEvents.ToList());
     }
@@ -257,7 +259,7 @@ public class AppealCaseService : IAppealCaseService
             .AnyAsync(j => j.CompetitionId == competitionId && j.OrganizerUserId == organizerUserId);
 
         if (!isOwner && !isJudge)
-            throw new UnauthorizedAccessException("Only the competition organizer or assigned judges can view appeals.");
+            throw new UnauthorizedAccessException("Chỉ người tổ chức cuộc thi hoặc các giám khảo được chỉ định mới có thể xem xét đơn khiếu nại.");
 
         var appeals = await _db.AppealCases
             .Include(a => a.AppealEvents)
@@ -306,16 +308,13 @@ public class AppealCaseService : IAppealCaseService
 
         var now = DateTime.UtcNow;
 
-        // Read the ORIGINAL score from the SUBMITTED event (immutable baseline)
-        // This is critical because OfficialScore.FinalScore may have already been
-        // mutated by the Grade page's RecalculateOfficialScores before this method runs.
-        var submittedEvent = appeal.AppealEvents
-            .FirstOrDefault(e => e.EventTypeCode == "SUBMITTED");
-        var originalScoreStr = submittedEvent?.OldValue;
-
         // The current OfficialScore.FinalScore is the LATEST value
         // (may have been updated by Grade page for APPROVED flow)
         var currentFinalScore = appeal.OfficialScore?.FinalScore;
+
+        // Read the SUBMITTED event as a fallback baseline
+        var submittedEvent = appeal.AppealEvents
+            .FirstOrDefault(e => e.EventTypeCode == "SUBMITTED");
 
         // Determine event type
         var eventTypeCode = dto.ActionTaken?.ToUpperInvariant() switch
@@ -324,18 +323,33 @@ public class AppealCaseService : IAppealCaseService
             _ => "APPROVED"
         };
 
-        // For APPROVED: the Grade page has already re-graded and updated OfficialScore.
-        //   OldValue = original score (before any changes), NewValue = current score (after re-grade)
-        // For REJECTED: score doesn't change from the judge's perspective.
-        //   OldValue = original score, NewValue = original score
+        // Determine OldValue and NewValue based on action:
+        string? oldValue;
         string? newValue;
+
         if (eventTypeCode == "APPROVED")
         {
+            // APPROVED: Grade page already re-graded and updated OfficialScore.FinalScore.
+            // OldValue = the FinalScore BEFORE the Grade page changed it (passed from frontend).
+            // Fallback to SUBMITTED event's OldValue if not provided.
+            oldValue = dto.OriginalFinalScore?.ToString()
+                       ?? submittedEvent?.OldValue;
+
+            // NewValue = current FinalScore (after re-grade by Grade page)
             newValue = currentFinalScore?.ToString();
+
+            // Update SUBMITTED event's OldValue to keep the baseline in sync
+            // (captures the true pre-change score for subsequent organizers)
+            if (dto.OriginalFinalScore.HasValue && submittedEvent != null)
+            {
+                submittedEvent.OldValue = dto.OriginalFinalScore.Value.ToString();
+            }
         }
         else
         {
-            newValue = originalScoreStr;
+            // REJECTED: score doesn't change, use current FinalScore as both
+            oldValue = currentFinalScore?.ToString();
+            newValue = currentFinalScore?.ToString();
         }
 
         // Create resolution event for this judge
@@ -347,7 +361,7 @@ public class AppealCaseService : IAppealCaseService
             EventByUserId = organizerUserId,
             EventAt = now,
             EventNote = dto.ResolutionSummary,
-            OldValue = originalScoreStr,
+            OldValue = oldValue,
             NewValue = newValue,
         });
 
@@ -367,7 +381,7 @@ public class AppealCaseService : IAppealCaseService
             allResolutionEvents.Add(new AppealEvent
             {
                 EventTypeCode = eventTypeCode,
-                OldValue = originalScoreStr,
+                OldValue = oldValue,
                 NewValue = newValue,
             });
 
@@ -402,6 +416,10 @@ public class AppealCaseService : IAppealCaseService
                     appeal.OfficialScore.FinalScore = appeal.FinalResolvedScore.Value;
                     appeal.OfficialScore.UpdatedAt = now;
                     appeal.OfficialScore.UpdatedByUserId = organizerUserId;
+                    
+                    // As requested: assign the latest OfficialScore to AppealCase
+                    appeal.OldFinalScore = appeal.OfficialScore.FinalScore;
+                    appeal.OldRankNumber = appeal.OfficialScore.RankNumber;
                 }
             }
 
@@ -454,6 +472,8 @@ public class AppealCaseService : IAppealCaseService
             ResolutionSummary = appealCase.ResolutionSummary,
             OfficialScoreValue = officialScoreValue,
             RankNumber = rankNumber,
+            OldFinalScore = appealCase.OldFinalScore,
+            OldRankNumber = appealCase.OldRankNumber,
             RowVersion = appealCase.RowVersion,
             ConversationId = appealCase.DirectConversationId,
             RequesterUserName = appealCase.RequesterUser?.FullName,

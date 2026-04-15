@@ -36,6 +36,9 @@ public partial class AppealCase
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }
+    public decimal OldFinalScore { get; set; }
+
+    public int? OldRankNumber { get; set; }
 
     public decimal? FinalResolvedScore { get; set; }
 
