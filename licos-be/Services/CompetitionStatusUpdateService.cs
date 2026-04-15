@@ -22,6 +22,7 @@ public sealed class CompetitionStatusUpdateService(
     private const string StatusResultsPublished = "RESULTS_PUBLISHED";
     private const string StatusAppealOpen = "APPEAL_OPEN";
     private const string StatusAwarding = "AWARDING";
+    private const string StatusClosed = "CLOSED";
 
     private readonly LicosDbContext _dbContext = dbContext;
     private readonly IHubContext<NotificationHub> _hubContext = hubContext;
@@ -52,7 +53,8 @@ public sealed class CompetitionStatusUpdateService(
                 x.SubmissionOpenAt,
                 x.SubmissionCloseAt,
                 x.ResultsPublishedAt,
-                x.AppealCloseAt))
+                x.AppealCloseAt,
+                x.Prizes.Any(p => p.Rewards.Any())))
             .ToListAsync(cancellationToken);
 
         var warningCount = 0;
@@ -85,9 +87,21 @@ public sealed class CompetitionStatusUpdateService(
 
                 var currentStatus = candidate.StatusCode;
                 var nextStatus = decision.NextStatusCode;
-                var affectedRows = await _dbContext.Competitions
-                    .Where(x => x.CompetitionId == candidate.CompetitionId && x.StatusCode == currentStatus)
-                    .ExecuteUpdateAsync(
+                var competitions = _dbContext.Competitions
+                    .Where(x => x.CompetitionId == candidate.CompetitionId && x.StatusCode == currentStatus);
+                var affectedRows = nextStatus == StatusClosed
+                    ? await competitions.ExecuteUpdateAsync(
+                        setters => setters
+                            .SetProperty(x => x.StatusCode, _ => nextStatus)
+                            .SetProperty(x => x.PreviousStatusCode, _ => (string?)null)
+                            .SetProperty(x => x.PausedAt, _ => (DateTime?)null)
+                            .SetProperty(x => x.PausedByUserId, _ => (Guid?)null)
+                            .SetProperty(x => x.PauseReason, _ => (string?)null)
+                            .SetProperty(x => x.ClosedAt, _ => nowUtc)
+                            .SetProperty(x => x.UpdatedAt, _ => nowUtc)
+                            .SetProperty(x => x.UpdatedByUserId, _ => (Guid?)null),
+                        cancellationToken)
+                    : await competitions.ExecuteUpdateAsync(
                         setters => setters
                             .SetProperty(x => x.StatusCode, _ => nextStatus)
                             .SetProperty(x => x.PreviousStatusCode, _ => (string?)null)
@@ -206,7 +220,7 @@ public sealed class CompetitionStatusUpdateService(
 
             StatusJudging => EvaluateJudgingTransition(candidate, nowUtc),
 
-            StatusResultsPublished => EvaluateResultsPublishedTransition(candidate, nowUtc),
+            StatusResultsPublished => EvaluateResultsPublishedTransition(candidate),
 
             StatusAppealOpen => EvaluateAppealOpenTransition(candidate, nowUtc),
 
@@ -237,7 +251,7 @@ public sealed class CompetitionStatusUpdateService(
             : StatusTransitionDecision.NoTransition();
     }
 
-    private static StatusTransitionDecision EvaluateResultsPublishedTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
+    private static StatusTransitionDecision EvaluateResultsPublishedTransition(CompetitionStatusCandidate candidate)
     {
         if (!candidate.ResultsPublishedAt.HasValue)
         {
@@ -255,12 +269,12 @@ public sealed class CompetitionStatusUpdateService(
 
         if (!candidate.AppealCloseAt.HasValue)
         {
-            return StatusTransitionDecision.Transition(StatusAwarding, "R5A_RESULTS_PUBLISHED_TO_AWARDING_NO_APPEAL_WINDOW");
+            return candidate.HasPrizeRewards
+                ? StatusTransitionDecision.Transition(StatusAwarding, "R5A_RESULTS_PUBLISHED_TO_AWARDING_NO_APPEAL_WINDOW")
+                : StatusTransitionDecision.Transition(StatusClosed, "R5B_RESULTS_PUBLISHED_TO_CLOSED_NO_REWARDS_NO_APPEAL_WINDOW");
         }
 
-        return nowUtc < candidate.AppealCloseAt.Value
-            ? StatusTransitionDecision.Transition(StatusAppealOpen, "R4_RESULTS_PUBLISHED_TO_APPEAL_OPEN")
-            : StatusTransitionDecision.Transition(StatusAwarding, "R5_RESULTS_PUBLISHED_TO_AWARDING");
+        return StatusTransitionDecision.Transition(StatusAppealOpen, "R4_RESULTS_PUBLISHED_TO_APPEAL_OPEN");
     }
 
     private static StatusTransitionDecision EvaluateAppealOpenTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
@@ -272,9 +286,14 @@ public sealed class CompetitionStatusUpdateService(
                 warningMessage: "APPEAL_OPEN requires AppealCloseAt to be set and greater than ResultsPublishedAt.");
         }
 
-        return nowUtc >= candidate.AppealCloseAt!.Value
+        if (nowUtc < candidate.AppealCloseAt!.Value)
+        {
+            return StatusTransitionDecision.NoTransition();
+        }
+
+        return candidate.HasPrizeRewards
             ? StatusTransitionDecision.Transition(StatusAwarding, "R6_APPEAL_OPEN_TO_AWARDING")
-            : StatusTransitionDecision.NoTransition();
+            : StatusTransitionDecision.Transition(StatusClosed, "R6B_APPEAL_OPEN_TO_CLOSED_NO_REWARDS");
     }
 
     private static bool HasInvalidAppealTimeline(DateTime resultsPublishedAt, DateTime? appealCloseAt)
@@ -323,7 +342,8 @@ public sealed class CompetitionStatusUpdateService(
         DateTime SubmissionOpenAt,
         DateTime SubmissionCloseAt,
         DateTime? ResultsPublishedAt,
-        DateTime? AppealCloseAt);
+        DateTime? AppealCloseAt,
+        bool HasPrizeRewards);
 
     private sealed record CompetitionStatusChangedEvent(
         Guid CompetitionId,

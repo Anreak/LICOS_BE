@@ -290,7 +290,9 @@ public partial class LicosDbContext : DbContext
         .IsUnicode(false);
     entity.Property(e => e.RegistrationCloseAt).HasPrecision(0);
     entity.Property(e => e.RegistrationOpenAt).HasPrecision(0);
+    entity.Property(e => e.ExpectedResultsPublishedAt).HasPrecision(0);
     entity.Property(e => e.ResultsPublishedAt).HasPrecision(0);
+    entity.Property(e => e.AppealReceptionDays);
     entity.Property(e => e.RowVersion)
         .IsRowVersion()
         .IsConcurrencyToken();
