@@ -45,5 +45,6 @@ namespace licos_be.Interfaces.IServices
 
         // Invite Team
         Task NotifyTeamInviteAsync(Guid userId, string userName, string teamName, string competitionName);
+        Task SendJudgeGradingDeadlineReminderAsync(TimeSpan reminderWindow);
     }
 }

@@ -13,6 +13,8 @@ namespace licos_be.Interfaces.IServices
         //UC-53: View My Competition Score Detail
         Task<List<MyCompetitionDto>> GetMyCompetitions(Guid userId);
         Task<MyCompetitionScoreDto?> GetMyCompetitionScore(Guid competitionId, Guid userId);
+        Task<List<JudgeGradingStatusDto>> GetJudgeGradingStatus(Guid submissionId);
+        Task<Guid> GetCompetitionIdBySubmission(Guid submissionId);
 
         // =====================================================
         // COMMAND

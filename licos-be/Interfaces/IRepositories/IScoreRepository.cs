@@ -36,6 +36,7 @@ namespace licos_be.Interfaces.IRepositories
         // SUBMISSION DETAIL
         // =========================
         Task<ScoreSubmissionDetailDto?> GetScoreSubmissionDetail(Guid submissionId);
+        Task<List<JudgeGradingStatusDto>> GetJudgeGradingStatus(Guid submissionId, Guid competitionId);
 
         // =========================
         // USER / COMPETITION SCORE
