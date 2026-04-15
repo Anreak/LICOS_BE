@@ -36,7 +36,7 @@ public class AuthController : ControllerBase
         catch (Exception)
         {
             // Do NOT expose inner exceptions to the client
-            return BadRequest(new { message = "Login failed. Please try again later." });
+            return BadRequest(new { message = "Đăng nhập thất bại. Vui lòng thử lại sau." });
         }
     }
 
@@ -58,7 +58,7 @@ public class AuthController : ControllerBase
         }
         catch (Exception)
         {
-            return BadRequest(new { message = "Token refresh failed." });
+            return BadRequest(new { message = "Làm mới mã xác thực thất bại." });
         }
     }
 
@@ -69,10 +69,10 @@ public class AuthController : ControllerBase
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(userIdClaim, out var userId))
-            return Unauthorized(new { message = "Invalid token." });
+            return Unauthorized(new { message = "Mã xác thực không hợp lệ." });
 
         await _authService.LogoutAsync(userId, dto.RefreshToken);
-        return Ok(new { message = "Logged out successfully." });
+        return Ok(new { message = "Đăng xuất thành công." });
     }
 
     // GET /api/auth/me  (requires Bearer token)
@@ -111,7 +111,7 @@ public class AuthController : ControllerBase
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(userIdClaim, out var userId))
         {
-            return Unauthorized(new { message = "Invalid token." });
+            return Unauthorized(new { message = "Mã xác thực không hợp lệ." });
         }
 
         try
@@ -132,7 +132,7 @@ public class AuthController : ControllerBase
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(userIdClaim, out var userId))
         {
-            return Unauthorized(new { message = "Invalid token." });
+            return Unauthorized(new { message = "Mã xác thực không hợp lệ." });
         }
 
         try

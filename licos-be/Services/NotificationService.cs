@@ -71,7 +71,7 @@ public class NotificationService : INotificationService
             {
                 Notifications = result,
                 TotalCount = totalCount,
-                Message = "Success"
+                Message = "Thành công"
             };
         }
         catch
@@ -113,7 +113,7 @@ public class NotificationService : INotificationService
         {
             NotificationId = Guid.NewGuid(),
             ReceiverId = receiverId,
-            Title = data.ContainsKey("title") ? data["title"] : "Notification",
+            Title = data.ContainsKey("title") ? data["title"] : "Thông báo",
             Message = data.ContainsKey("message") ? data["message"] : "",
             Type = type,
             IsRead = false,
@@ -194,7 +194,7 @@ public class NotificationService : INotificationService
             {
                 NotificationId = Guid.NewGuid(),
                 ReceiverId = payload.userId,
-                Title = data.ContainsKey("title") ? data["title"] : "Notification",
+                Title = data.ContainsKey("title") ? data["title"] : "Thông báo",
                 Message = data.ContainsKey("message") ? data["message"] : "",
                 Type = type,
                 IsRead = false,
@@ -306,7 +306,7 @@ public class NotificationService : INotificationService
                     user.UserId,
                     new Dictionary<string, string>
                     {
-                        ["UserName"] = user.FullName ?? "User",
+                        ["UserName"] = user.FullName ?? "Người dùng",
                         ["CompetitionName"] = competition.Title,
                         ["StartTime"] = competition.RegistrationOpenAt.ToString("yyyy-MM-dd HH:mm UTC"),
                         ["title"] = "Nhắc nhở cuộc thi",

@@ -1,4 +1,4 @@
-﻿using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -33,7 +33,7 @@ namespace licos_be.Controllers
             }
             catch (UnauthorizedAccessException)
             {
-                return Unauthorized("Please log in to continue.");
+                return Unauthorized("Vui lòng đăng nhập để tiếp tục.");
             }
             catch (Exception ex)
             {
@@ -58,7 +58,7 @@ namespace licos_be.Controllers
         {
             var userId = GetUserId();
             await _notificationService.MarkAsReadAsync(id);
-            return Ok(new { message = "Marked as read" });
+            return Ok(new { message = "Đã đánh dấu là đã đọc" });
         }
 
         // PUT: api/notification/read-all

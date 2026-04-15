@@ -20,19 +20,19 @@ public class AppealCaseService : IAppealCaseService
         // 1) Verify competition exists
         var competition = await _db.Competitions
             .FirstOrDefaultAsync(c => c.CompetitionId == dto.CompetitionId)
-            ?? throw new InvalidOperationException("Competition not found.");
+            ?? throw new InvalidOperationException("Không tìm thấy cuộc thi.");
 
         // 2) Verify appeal window is still open
         var now = DateTime.UtcNow;
         if (competition.AppealCloseAt.HasValue && now > competition.AppealCloseAt.Value)
-            throw new InvalidOperationException("The appeal window for this competition has closed.");
+            throw new InvalidOperationException("Thời hạn khiếu nại cho cuộc thi này đã kết thúc.");
 
         // 3) Verify user has a submission in this competition
         var submission = await _db.Submissions
             .FirstOrDefaultAsync(s =>
                 s.CompetitionId == dto.CompetitionId
                 && s.CreatedByUserId == userId)
-            ?? throw new InvalidOperationException("You do not have a submission in this competition.");
+            ?? throw new InvalidOperationException("Bạn không có bài nộp trong cuộc thi này.");
 
         // 4) Find the official score for this submission (nullable)
         var officialScore = await _db.OfficialScores
@@ -47,7 +47,7 @@ public class AppealCaseService : IAppealCaseService
 
         // 6) Create a Conversation for direct communication between member and organizer
         var conversationId = Guid.NewGuid();
-        string rawTitle = $"Appeal: {dto.TargetScoreComponent ?? "Score Issue"} - {competition.Title}";
+        string rawTitle = $"Khiếu nại: {dto.TargetScoreComponent ?? "Vấn đề về điểm"} - {competition.Title}";
         string safeTitle = rawTitle.Length > 200 ? rawTitle.Substring(0, 197) + "..." : rawTitle;
 
         var conversation = new Conversation
@@ -138,8 +138,8 @@ public class AppealCaseService : IAppealCaseService
             EventByUserId = userId,
             EventAt = now,
             EventNote = dto.TargetScoreComponent != null
-                ? $"Appeal submitted targeting: {dto.TargetScoreComponent}"
-                : "Appeal submitted",
+                ? $"Đã gửi khiếu nại cho mục: {dto.TargetScoreComponent}"
+                : "Đã gửi khiếu nại",
             OldValue = officialScore?.FinalScore.ToString(),
         });
 
@@ -160,8 +160,8 @@ public class AppealCaseService : IAppealCaseService
                 EventTypeCode = "SUBMITTED",
                 EventAt = now,
                 EventNote = dto.TargetScoreComponent != null
-                    ? $"Appeal submitted targeting: {dto.TargetScoreComponent}"
-                    : "Appeal submitted",
+                    ? $"Đã gửi khiếu nại cho mục: {dto.TargetScoreComponent}"
+                    : "Đã gửi khiếu nại",
                 OldValue = officialScore?.FinalScore.ToString(),
             }
         });
@@ -196,7 +196,7 @@ public class AppealCaseService : IAppealCaseService
 
         // Only the requester can view their own appeal
         if (appeal.RequesterUserId != userId)
-            throw new UnauthorizedAccessException("You do not have permission to view this appeal.");
+            throw new UnauthorizedAccessException("Bạn không có quyền xem khiếu nại này.");
 
         return MapToResponse(appeal, appeal.OfficialScore?.FinalScore, appeal.OfficialScore?.RankNumber, appeal.AppealEvents.ToList());
     }
@@ -249,7 +249,7 @@ public class AppealCaseService : IAppealCaseService
         var competition = await _db.Competitions
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.CompetitionId == competitionId)
-            ?? throw new InvalidOperationException("Competition not found.");
+            ?? throw new InvalidOperationException("Không tìm thấy cuộc thi.");
 
         // Allow competition owner OR assigned judges
         var isOwner = competition.CreatedByUserId == organizerUserId;
@@ -257,7 +257,7 @@ public class AppealCaseService : IAppealCaseService
             .AnyAsync(j => j.CompetitionId == competitionId && j.OrganizerUserId == organizerUserId);
 
         if (!isOwner && !isJudge)
-            throw new UnauthorizedAccessException("Only the competition organizer or assigned judges can view appeals.");
+            throw new UnauthorizedAccessException("Chỉ ban tổ chức cuộc thi hoặc giám khảo được chỉ định mới có thể xem khiếu nại.");
 
         var appeals = await _db.AppealCases
             .Include(a => a.AppealEvents)
@@ -283,18 +283,18 @@ public class AppealCaseService : IAppealCaseService
             .Include(a => a.OfficialScore)
             .Include(a => a.RequesterUser)
             .FirstOrDefaultAsync(a => a.AppealCaseId == appealCaseId)
-            ?? throw new InvalidOperationException("Appeal case not found.");
+            ?? throw new InvalidOperationException("Không tìm thấy trường hợp khiếu nại.");
 
         // Verify appeal is still PROCESSING
         if (appeal.StatusCode is "PROCESSED" or "REJECTED" or "CLOSED")
-            throw new InvalidOperationException($"Appeal case is already {appeal.StatusCode}.");
+            throw new InvalidOperationException($"Trường hợp khiếu nại đã ở trạng thái {appeal.StatusCode}.");
 
         // Verify user is a judge for this competition
         var isJudge = await _db.CompetitionOrganizerJudges
             .AnyAsync(j => j.CompetitionId == appeal.CompetitionId && j.OrganizerUserId == organizerUserId);
 
         if (!isJudge)
-            throw new UnauthorizedAccessException("Only assigned judges can resolve this appeal.");
+            throw new UnauthorizedAccessException("Chỉ những giám khảo được chỉ định mới có thể giải quyết khiếu nại này.");
 
         // Verify this judge has not already processed this appeal
         var alreadyProcessed = appeal.AppealEvents

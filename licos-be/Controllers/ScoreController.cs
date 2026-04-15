@@ -109,7 +109,7 @@ namespace licos_be.Controllers
             var result = await _scoreService.GetMyCompetitionScore(competitionId, targetUserId);
 
             if (result == null)
-                return NotFound("You have no submission in this competition");
+                return NotFound("Bạn không có bài nộp nào trong cuộc thi này");
 
             return Ok(result);
         }

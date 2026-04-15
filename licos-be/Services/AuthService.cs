@@ -40,7 +40,7 @@ public class AuthService : IAuthService
         var g = await _googleVerifier.VerifyAsync(idToken);
 
         if (!g.EmailVerified)
-            throw new UnauthorizedAccessException("Google email is not verified.");
+            throw new UnauthorizedAccessException("Email Google chưa được xác minh.");
 
         var emailNorm = g.Email.Trim().ToLowerInvariant();
 
@@ -75,7 +75,7 @@ public class AuthService : IAuthService
             // UC-46
             await _notificationService.NotifyAdminsNewAccessRequestAsync(user);
 
-            throw new UnauthorizedAccessException("Access request submitted. Waiting for admin approval.");
+            throw new UnauthorizedAccessException("Yêu cầu truy cập đã được gửi. Vui lòng đợi quản trị viên phê duyệt.");
         }
 
         // 3) Exists but not ACTIVE => block
@@ -83,10 +83,10 @@ public class AuthService : IAuthService
         {
             var msg = user.Status switch
             {
-                "PROHIBITED" => "Your account has been prohibited. Please contact the administrator.",
-                "REJECTED"   => "Your access request has been rejected.",
-                "PENDING"    => "Your access request is pending. Waiting for admin approval.",
-                _            => $"Your access status is '{user.Status}'. You are not allowed to login."
+                "PROHIBITED" => "Tài khoản của bạn đã bị cấm. Vui lòng liên hệ quản trị viên.",
+                "REJECTED"   => "Yêu cầu truy cập của bạn đã bị từ chối.",
+                "PENDING"    => "Yêu cầu dự tuyển của bạn đang chờ xử lý. Vui lòng đợi quản trị viên phê duyệt.",
+                _            => $"Trạng thái truy cập của bạn là '{user.Status}'. Bạn không có quyền đăng nhập."
             };
             throw new UnauthorizedAccessException(msg);
         }
@@ -98,7 +98,7 @@ public class AuthService : IAuthService
         }
         else if (!string.Equals(user.GoogleSub, g.Sub, StringComparison.Ordinal))
         {
-            throw new UnauthorizedAccessException("Google account does not match the approved identity.");
+            throw new UnauthorizedAccessException("Tài khoản Google không khớp với danh tính đã được phê duyệt.");
         }
 
         // 5) Sync profile
@@ -148,7 +148,7 @@ public class AuthService : IAuthService
                 && s.ExpiresAt > DateTime.UtcNow);
 
         if (session == null)
-            throw new UnauthorizedAccessException("Invalid or expired refresh token.");
+            throw new UnauthorizedAccessException("Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
 
         // If the previous hash was used, it means the token was already rotated
         // This could indicate token theft => revoke everything for this user
@@ -157,7 +157,7 @@ public class AuthService : IAuthService
             session.RevokedAt = DateTime.UtcNow;
             session.RevokeReason = "REUSE_DETECTED";
             await _db.SaveChangesAsync();
-            throw new UnauthorizedAccessException("Refresh token reuse detected. Session revoked for security.");
+            throw new UnauthorizedAccessException("Phát hiện mã xác thực đã được sử dụng. Phiên đăng nhập đã bị hủy vì lý do bảo mật.");
         }
 
         // Rotate: generate new refresh token
@@ -208,7 +208,7 @@ public class AuthService : IAuthService
         var user = await _db.Users.FirstOrDefaultAsync(x => x.UserId == userId);
         if (user is null)
         {
-            throw new UnauthorizedAccessException("User not found.");
+            throw new UnauthorizedAccessException("Không tìm thấy người dùng.");
         }
 
         return ResolveTimeZoneId(user.TimeZoneId, null);
@@ -219,13 +219,13 @@ public class AuthService : IAuthService
         var user = await _db.Users.FirstOrDefaultAsync(x => x.UserId == userId);
         if (user is null)
         {
-            throw new UnauthorizedAccessException("User not found.");
+            throw new UnauthorizedAccessException("Không tìm thấy người dùng.");
         }
 
         var resolvedTimeZoneId = NormalizeTimeZoneId(timeZoneId);
         if (string.IsNullOrWhiteSpace(resolvedTimeZoneId))
         {
-            throw new ArgumentException("Invalid timezone id.", nameof(timeZoneId));
+            throw new ArgumentException("Múi giờ không hợp lệ.", nameof(timeZoneId));
         }
 
         if (!string.Equals(user.TimeZoneId, resolvedTimeZoneId, StringComparison.Ordinal))

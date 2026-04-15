@@ -33,16 +33,16 @@ public class SubmissionService : ISubmissionService
         // 1) Verify competition exists and submission is open
         var competition = await _db.Competitions
             .FirstOrDefaultAsync(c => c.CompetitionId == dto.CompetitionId)
-            ?? throw new InvalidOperationException("Competition not found.");
+            ?? throw new InvalidOperationException("Không tìm thấy cuộc thi.");
 
         if (competition.StatusCode == CompetitionStatusCode.Closed)
-            throw new InvalidOperationException("Competition is closed");
+            throw new InvalidOperationException("Cuộc thi đã đóng.");
 
         var now = DateTime.UtcNow;
         if (now < competition.SubmissionOpenAt)
-            throw new InvalidOperationException("Submission period has not started yet.");
+            throw new InvalidOperationException("Thời gian nộp bài chưa bắt đầu.");
         if (now > competition.SubmissionCloseAt)
-            throw new InvalidOperationException("Submission deadline has passed.");
+            throw new InvalidOperationException("Đã hết hạn nộp bài.");
 
         // 2) Verify user is an approved participant
         var participant = await _db.CompetitionParticipants
@@ -50,7 +50,7 @@ public class SubmissionService : ISubmissionService
                 p.CompetitionId == dto.CompetitionId
                 && p.UserId == userId
                 && p.RegistrationStatusCode == "APPROVED")
-            ?? throw new InvalidOperationException("You are not an active participant in this competition.");
+            ?? throw new InvalidOperationException("Bạn không phải là người tham gia được duyệt trong cuộc thi này.");
 
         var isTeamCompetition = string.Equals(competition.ParticipationModeCode, "TEAM", StringComparison.OrdinalIgnoreCase);
         Guid? teamId = null;
@@ -67,10 +67,10 @@ public class SubmissionService : ISubmissionService
                     && tm.State);
 
             if (teamMember == null)
-                throw new InvalidOperationException("You are not a member of any team in this competition.");
+                throw new InvalidOperationException("Bạn chưa tham gia đội nào trong cuộc thi này.");
 
             if (!teamMember.IsLeader)
-                throw new UnauthorizedAccessException("Only the team leader can submit for the team.");
+                throw new UnauthorizedAccessException("Chỉ trưởng đội mới có thể nộp bài thay đội.");
 
             teamId = teamMember.TeamId;
             ownerTypeCode = "TEAM";
@@ -82,7 +82,7 @@ public class SubmissionService : ISubmissionService
                     && s.TeamId == teamId);
 
             if (existingTeamSubmission != null)
-                throw new InvalidOperationException("Your team already has a submission for this competition. Use the update endpoint to submit a new version.");
+                throw new InvalidOperationException("Đội của bạn đã có bài nộp trong cuộc thi này. Hãy dùng chức năng cập nhật để nộp phiên bản mới.");
         }
         else
         {
@@ -93,7 +93,7 @@ public class SubmissionService : ISubmissionService
                     && s.CreatedByUserId == userId);
 
             if (existingSubmission != null)
-                throw new InvalidOperationException("You already have a submission for this competition. Use the update endpoint to submit a new version.");
+                throw new InvalidOperationException("Bạn đã có bài nộp trong cuộc thi này. Hãy dùng chức năng cập nhật để nộp phiên bản mới.");
         }
 
         // 4) Create submission
@@ -146,17 +146,17 @@ public class SubmissionService : ISubmissionService
         var submission = await _db.Submissions
             .Include(s => s.Competition)
             .FirstOrDefaultAsync(s => s.SubmissionId == submissionId)
-            ?? throw new InvalidOperationException("Submission not found.");
+            ?? throw new InvalidOperationException("Không tìm thấy bài nộp.");
 
         if (submission.Competition.StatusCode == CompetitionStatusCode.Closed)
-            throw new InvalidOperationException("Competition is closed");
+            throw new InvalidOperationException("Cuộc thi đã đóng.");
 
         // 2) Verify ownership
         if (string.Equals(submission.OwnerTypeCode, "TEAM", StringComparison.OrdinalIgnoreCase))
         {
             // For team submissions, only the team leader can update
             if (!submission.TeamId.HasValue)
-                throw new InvalidOperationException("Team submission is missing team reference.");
+                throw new InvalidOperationException("Bài nộp của đội thiếu thông tin đội.");
 
             var isLeader = await _db.TeamMembers
                 .AnyAsync(tm => tm.TeamId == submission.TeamId.Value
@@ -165,18 +165,18 @@ public class SubmissionService : ISubmissionService
                     && tm.State);
 
             if (!isLeader)
-                throw new UnauthorizedAccessException("Only the team leader can update the team submission.");
+                throw new UnauthorizedAccessException("Chỉ trưởng đội mới có thể cập nhật bài nộp của đội.");
         }
         else
         {
             if (submission.CreatedByUserId != userId)
-                throw new UnauthorizedAccessException("You do not own this submission.");
+                throw new UnauthorizedAccessException("Bạn không sở hữu bài nộp này.");
         }
 
         // 3) Check deadline
         var now = DateTime.UtcNow;
         if (now > submission.Competition.SubmissionCloseAt)
-            throw new InvalidOperationException("Submission deadline has passed.");
+            throw new InvalidOperationException("Đã hết hạn nộp bài.");
 
         // 4) Create new version
         var newVersionNumber = submission.LastVersionNumber + 1;
@@ -269,10 +269,10 @@ public class SubmissionService : ISubmissionService
     {
         var submission = await _db.Submissions
             .FirstOrDefaultAsync(s => s.SubmissionId == submissionId)
-            ?? throw new InvalidOperationException("Submission not found.");
+            ?? throw new InvalidOperationException("Không tìm thấy bài nộp.");
 
         if (submission.CreatedByUserId != userId)
-            throw new UnauthorizedAccessException("You do not own this submission.");
+            throw new UnauthorizedAccessException("Bạn không sở hữu bài nộp này.");
 
         var versions = await _db.SubmissionVersions
             .Where(v => v.SubmissionId == submissionId)
@@ -298,7 +298,7 @@ public class SubmissionService : ISubmissionService
                 x.VotingCloseAt
             })
             .SingleOrDefaultAsync()
-            ?? throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Competition not found.");
+            ?? throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Không tìm thấy cuộc thi.");
 
         var nowUtc = DateTime.UtcNow;
         var votingConfigured = competition.VotingOpenAt.HasValue && competition.VotingCloseAt.HasValue;
@@ -440,25 +440,25 @@ public class SubmissionService : ISubmissionService
 
         var submission = await _db.Submissions
             .FirstOrDefaultAsync(x => x.SubmissionId == submissionId)
-            ?? throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Submission not found.");
+            ?? throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Không tìm thấy bài nộp.");
 
         if (string.Equals(submission.StatusCode, SubmissionStatusDisqualified, StringComparison.OrdinalIgnoreCase)
             || string.Equals(submission.StatusCode, SubmissionStatusWithdrawn, StringComparison.OrdinalIgnoreCase))
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "This submission is not eligible for voting.");
+                "Bài nộp này không đủ điều kiện bình chọn.");
         }
 
         var competition = await _db.Competitions
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.CompetitionId == submission.CompetitionId)
-            ?? throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Competition not found.");
+            ?? throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Không tìm thấy cuộc thi.");
 
         if (competition.StatusCode == CompetitionStatusCode.Closed)
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Competition is closed.");
+                "Cuộc thi đã đóng.");
 
         var nowUtc = DateTime.UtcNow;
         ValidateVotingWindow(nowUtc, competition.VotingOpenAt, competition.VotingCloseAt);
@@ -467,7 +467,7 @@ public class SubmissionService : ISubmissionService
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "You cannot like your own submission.");
+                "Bạn không thể thích bài nộp của chính mình.");
         }
 
         var normalizedAction = NormalizeVoteAction(dto?.Action);
@@ -592,7 +592,7 @@ public class SubmissionService : ISubmissionService
         var competition = await _db.Competitions
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.CompetitionId == competitionId)
-            ?? throw new InvalidOperationException("Competition not found.");
+            ?? throw new InvalidOperationException("Không tìm thấy cuộc thi.");
 
         if (!string.Equals(competition.ParticipationModeCode, "TEAM", StringComparison.OrdinalIgnoreCase))
         {
@@ -668,14 +668,14 @@ public class SubmissionService : ISubmissionService
 
         if (userStatus is null)
         {
-            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "User does not exist.");
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Người dùng không tồn tại.");
         }
 
         if (!string.Equals(userStatus, UserStatusActive, StringComparison.OrdinalIgnoreCase))
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Only ACTIVE users can like/vote submissions.");
+                "Chỉ người dùng đang hoạt động mới có thể bình chọn bài nộp.");
         }
     }
 
@@ -685,21 +685,21 @@ public class SubmissionService : ISubmissionService
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Voting window is not configured for this competition.");
+                "Cuộc thi này chưa cấu hình thời gian bình chọn.");
         }
 
         if (nowUtc < votingOpenAt.Value)
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Voting period has not started yet.");
+                "Thời gian bình chọn chưa bắt đầu.");
         }
 
         if (nowUtc > votingCloseAt.Value)
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Voting deadline has passed.");
+                "Đã hết hạn bình chọn.");
         }
     }
 
@@ -742,7 +742,7 @@ public class SubmissionService : ISubmissionService
             VoteActionUnlike => VoteActionUnlike,
             _ => throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "Action must be TOGGLE, LIKE, or UNLIKE.")
+                "Hành động phải là TOGGLE, LIKE hoặc UNLIKE.")
         };
     }
 
@@ -781,10 +781,10 @@ public class SubmissionService : ISubmissionService
         {
             message = sqlEx.Number switch
             {
-                50014 => "Only ACTIVE users can like/vote submissions.",
-                50015 => "Like actions are only allowed before the voting deadline.",
-                50016 => "You cannot like your own submission.",
-                2601 or 2627 => "You already have an active like for this submission.",
+                50014 => "Chỉ người dùng đang hoạt động mới có thể bình chọn bài nộp.",
+                50015 => "Chỉ được thích bài nộp trước khi hết hạn bình chọn.",
+                50016 => "Bạn không thể thích bài nộp của chính mình.",
+                2601 or 2627 => "Bạn đã thích bài nộp này rồi.",
                 _ => string.Empty
             };
 

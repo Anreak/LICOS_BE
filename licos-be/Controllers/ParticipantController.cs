@@ -28,7 +28,7 @@ public class ParticipantController : ControllerBase
             {
                 return userId;
             }
-            throw new UnauthorizedAccessException("User is not authenticated.");
+            throw new UnauthorizedAccessException("Người dùng chưa được xác thực.");
         }
     }
 
@@ -38,7 +38,7 @@ public class ParticipantController : ControllerBase
         try
         {
             await _participantService.RegisterIndividualAsync(competitionId, CurrentUserId);
-            return Ok(new { message = "Registered successfully." });
+            return Ok(new { message = "Đăng ký tham gia thành công." });
         }
         catch (InvalidOperationException ex)
         {
@@ -56,7 +56,7 @@ public class ParticipantController : ControllerBase
         try
         {
             await _participantService.UnregisterIndividualAsync(competitionId, CurrentUserId);
-            return Ok(new { message = "Unregistered successfully." });
+            return Ok(new { message = "Hủy đăng ký tham gia thành công." });
         }
         catch (InvalidOperationException ex)
         {
@@ -75,7 +75,7 @@ public class ParticipantController : ControllerBase
         try
         {
             await _participantService.KickParticipantAsync(competitionId, userId);
-            return Ok(new { message = "Participant kicked successfully." });
+            return Ok(new { message = "Đã xóa người tham gia khỏi cuộc thi." });
         }
         catch (KeyNotFoundException ex)
         {

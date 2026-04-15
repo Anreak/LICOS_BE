@@ -133,7 +133,7 @@ public sealed class CompetitionsController(
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to remove participant.");
+            return HandleDbUpdateException(ex, "Không thể xóa người tham gia.");
         }
     }
 
@@ -167,7 +167,7 @@ public sealed class CompetitionsController(
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to suspend team.");
+            return HandleDbUpdateException(ex, "Không thể tạm hoãn đội thi.");
         }
     }
 
@@ -201,7 +201,7 @@ public sealed class CompetitionsController(
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to remove team.");
+            return HandleDbUpdateException(ex, "Không thể xóa đội thi.");
         }
     }
 
@@ -314,12 +314,12 @@ public sealed class CompetitionsController(
         {
             return await HandleDbConcurrencyExceptionAsync(
                 competitionId,
-                "Competition was modified by another user while replacing scoring criteria.",
+                "Cuộc thi đã được người khác sửa đổi trong khi đang cập nhật tiêu chí chấm điểm.",
                 cancellationToken);
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to replace scoring criteria.");
+            return HandleDbUpdateException(ex, "Không thể cập nhật tiêu chí chấm điểm.");
         }
     }
 
@@ -348,7 +348,7 @@ public sealed class CompetitionsController(
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to create competition draft.");
+            return HandleDbUpdateException(ex, "Không thể tạo bản thảo cuộc thi.");
         }
     }
 
@@ -383,12 +383,12 @@ public sealed class CompetitionsController(
         {
             return await HandleDbConcurrencyExceptionAsync(
                 competitionId,
-                "Competition was modified by another user while updating settings.",
+                "Cuộc thi đã được người khác sửa đổi trong khi đang cập nhật cài đặt.",
                 cancellationToken);
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to update competition settings.");
+            return HandleDbUpdateException(ex, "Không thể cập nhật cài đặt cuộc thi.");
         }
     }
 
@@ -432,12 +432,12 @@ public sealed class CompetitionsController(
         {
             return await HandleDbConcurrencyExceptionAsync(
                 competitionId,
-                "Competition was modified by another user while saving the configuration.",
+                "Cuộc thi đã được người khác sửa đổi trong khi đang lưu cấu hình.",
                 cancellationToken);
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to update competition configuration.");
+            return HandleDbUpdateException(ex, "Không thể cập nhật cấu hình cuộc thi.");
         }
     }
 
@@ -468,7 +468,7 @@ public sealed class CompetitionsController(
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to cancel competition.");
+            return HandleDbUpdateException(ex, "Không thể hủy cuộc thi.");
         }
     }
 
@@ -500,7 +500,7 @@ public sealed class CompetitionsController(
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to submit competition for mentor review.");
+            return HandleDbUpdateException(ex, "Không thể gửi cuộc thi để xét duyệt.");
         }
     }
 
@@ -532,7 +532,7 @@ public sealed class CompetitionsController(
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to approve competition.");
+            return HandleDbUpdateException(ex, "Không thể phê duyệt cuộc thi.");
         }
     }
 
@@ -564,7 +564,7 @@ public sealed class CompetitionsController(
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to reject competition.");
+            return HandleDbUpdateException(ex, "Không thể từ chối cuộc thi.");
         }
     }
 
@@ -603,7 +603,7 @@ public sealed class CompetitionsController(
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to suspend competition.");
+            return HandleDbUpdateException(ex, "Không thể tạm hoãn cuộc thi.");
         }
     }
 
@@ -642,7 +642,7 @@ public sealed class CompetitionsController(
         }
         catch (DbUpdateException ex)
         {
-            return HandleDbUpdateException(ex, "Unable to continue competition.");
+            return HandleDbUpdateException(ex, "Không thể tiếp tục cuộc thi.");
         }
     }
 
@@ -673,7 +673,7 @@ public sealed class CompetitionsController(
         {
             _logger.LogError(ex, "Manual competition status update cycle failed. TriggeredBy={UserId}", currentUserId);
             return Problem(
-                title: "Manual status update cycle failed.",
+                title: "Chu kỳ cập nhật trạng thái thủ công thất bại.",
                 detail: ex.GetBaseException().Message,
                 statusCode: StatusCodes.Status500InternalServerError);
         }
@@ -700,10 +700,10 @@ public sealed class CompetitionsController(
             {
                 if (sqlException.Message.Contains("UQ_ScoringCriteria_CompetitionCode", StringComparison.OrdinalIgnoreCase))
                 {
-                    return Conflict("CriterionCode must be unique within the competition.");
+                    return Conflict("Mã tiêu chí (CriterionCode) phải là duy nhất trong cuộc thi.");
                 }
 
-                return Conflict("CompetitionCode already exists.");
+                return Conflict("Mã cuộc thi (CompetitionCode) đã tồn tại.");
             }
 
             if (sqlException.Number is >= 50010 and <= 50099)
