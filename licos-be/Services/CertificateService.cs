@@ -49,7 +49,7 @@ public class CertificateService : ICertificateService
         
         if (backgroundFile == null || backgroundFile.Length == 0)
         {
-            throw new ArgumentException("A background image is required to create a certificate template.");
+            throw new ArgumentException("Cần có ảnh nền để tạo mẫu chứng chỉ.");
         }
 
         var uploadResult = await _mediaService.UploadMediaAsync(backgroundFile);
@@ -57,25 +57,25 @@ public class CertificateService : ICertificateService
 
         if (template.TemplateName.Length > 200)
         {
-            throw new ArgumentException("Template name cannot exceed 200 characters.");
+            throw new ArgumentException("Tên mẫu không được vượt quá 200 ký tự.");
         }
 
         if (template.Description?.Length > 1000)
         {
-            throw new ArgumentException("Description cannot exceed 1000 characters.");
+            throw new ArgumentException("Mô tả không được vượt quá 1000 ký tự.");
         }
 
         foreach (var field in fieldList)
         {
             if (field.FieldName?.Length > 50)
-                throw new ArgumentException($"Field name '{field.FieldName}' exceeds 50 characters.");
+                throw new ArgumentException($"Tên trường '{field.FieldName}' vượt quá 50 ký tự.");
             if (field.Style?.Length > 500)
-                throw new ArgumentException($"Style for field '{field.FieldName}' exceeds 500 characters.");
+                throw new ArgumentException($"Kiểu hiển thị của trường '{field.FieldName}' vượt quá 500 ký tự.");
         }
 
         if (await _repo.TemplateNameExistsAsync(template.CreatedByUserId, template.TemplateName))
         {
-            throw new Exception($"A template with the name '{template.TemplateName}' already exists.");
+            throw new Exception($"Mẫu có tên '{template.TemplateName}' đã tồn tại.");
         }
 
         await _repo.AddTemplateAsync(template);
@@ -94,31 +94,31 @@ public class CertificateService : ICertificateService
     public async Task UpdateTemplateAsync(Guid templateId, CertificateTemplate templateDto, IEnumerable<CertTemplateField> fields, IFormFile? backgroundFile)
     {
         var fieldList = fields.ToList();
-        var existing = await _repo.GetTemplateByIdAsync(templateId) ?? throw new Exception("Template not found");
+        var existing = await _repo.GetTemplateByIdAsync(templateId) ?? throw new Exception("Không tìm thấy mẫu");
         
         ValidateNotLockedByRegistration(existing);
 
         if (templateDto.TemplateName.Length > 200)
         {
-            throw new ArgumentException("Template name cannot exceed 200 characters.");
+            throw new ArgumentException("Tên mẫu không được vượt quá 200 ký tự.");
         }
 
         if (templateDto.Description?.Length > 1000)
         {
-            throw new ArgumentException("Description cannot exceed 1000 characters.");
+            throw new ArgumentException("Mô tả không được vượt quá 1000 ký tự.");
         }
 
         foreach (var field in fieldList)
         {
             if (field.FieldName?.Length > 50)
-                throw new ArgumentException($"Field name '{field.FieldName}' exceeds 50 characters.");
+                throw new ArgumentException($"Tên trường '{field.FieldName}' vượt quá 50 ký tự.");
             if (field.Style?.Length > 500)
-                throw new ArgumentException($"Style for field '{field.FieldName}' exceeds 500 characters.");
+                throw new ArgumentException($"Kiểu hiển thị của trường '{field.FieldName}' vượt quá 500 ký tự.");
         }
 
         if (await _repo.TemplateNameExistsAsync(existing.CreatedByUserId, templateDto.TemplateName, templateId))
         {
-            throw new Exception($"A template with the name '{templateDto.TemplateName}' already exists.");
+            throw new Exception($"Mẫu có tên '{templateDto.TemplateName}' đã tồn tại.");
         }
 
         existing.TemplateName = templateDto.TemplateName;
@@ -152,7 +152,7 @@ public class CertificateService : ICertificateService
 
     public async Task DeleteTemplateAsync(Guid templateId)
     {
-        var template = await _repo.GetTemplateByIdAsync(templateId) ?? throw new Exception("Template not found");
+        var template = await _repo.GetTemplateByIdAsync(templateId) ?? throw new Exception("Không tìm thấy mẫu");
         
         ValidateNotLockedByRegistration(template);
 
@@ -194,7 +194,7 @@ public class CertificateService : ICertificateService
                 }
                 catch (Exception ex)
                 {
-                    throw new Exception($"Failed to load background from URL: {ex.Message}");
+                    throw new Exception($"Không thể tải ảnh nền từ URL: {ex.Message}");
                 }
             }
             else
@@ -206,21 +206,21 @@ public class CertificateService : ICertificateService
                 }
                 catch (FormatException)
                 {
-                    throw new Exception("Invalid background image format. Expected Base64 or URL.");
+                    throw new Exception("Định dạng ảnh nền không hợp lệ. Vui lòng cung cấp Base64 hoặc URL.");
                 }
             }
         }
         else if (templateId.HasValue)
         {
             var template = await _repo.GetTemplateByIdAsync(templateId.Value);
-            if (template?.BackgroundMedia?.Url == null) throw new Exception("Background not found");
+            if (template?.BackgroundMedia?.Url == null) throw new Exception("Không tìm thấy ảnh nền");
             
             var stream = await _mediaService.GetMediaStreamAsync(template.BackgroundMedia.Url);
             bgImage = await SixLabors.ImageSharp.Image.LoadAsync(stream);
         }
         else
         {
-            throw new Exception("No background provided for preview");
+            throw new Exception("Chưa cung cấp ảnh nền để xem trước");
         }
 
         using (bgImage)
@@ -327,7 +327,7 @@ public class CertificateService : ICertificateService
     public async Task<byte[]> GenerateCertificatePdfAsync(string certificateCode)
     {
         var issued = await _repo.GetIssuedCertificateByUuidAsync(certificateCode);
-        if (issued == null) throw new KeyNotFoundException("Certificate not found.");
+        if (issued == null) throw new KeyNotFoundException("Không tìm thấy chứng chỉ.");
 
         // 1. Get Image Bytes
         byte[] imageBytes;
@@ -407,7 +407,7 @@ public class CertificateService : ICertificateService
         return certificates.Select(c => new CertificateCardDto
         {
             CompetitionName = c.Competition.Title,
-            CertificateType = c.PrizeAward?.Prize?.PrizeName ?? "Participant",
+            CertificateType = c.PrizeAward?.Prize?.PrizeName ?? "Người tham gia",
             IssuedAt = c.IssuedAt,
             ThumbnailUrl = c.FileUrl,
             CertificateCode = c.CertificateCode
@@ -440,7 +440,7 @@ public class CertificateService : ICertificateService
             dto.TeamMembers = teamMembers.Select(tm => new CertificateTeamMemberDto
             {
                 FullName = tm.User.FullName,
-                Role = tm.IsLeader ? "Leader" : "Member"
+                Role = tm.IsLeader ? "Trưởng nhóm" : "Thành viên"
             }).ToList();
         }
 
@@ -649,7 +649,7 @@ public class CertificateService : ICertificateService
     {
         if (template.IssuedCertificates.Any() || (template.Prizes != null && template.Prizes.Any(p => p.Competition != null && p.Competition.RegistrationOpenAt <= DateTime.UtcNow)))
         {
-            throw new InvalidOperationException("Cannot modify or delete certificate template after competition registration has opened or certificates have been issued.");
+            throw new InvalidOperationException("Không thể chỉnh sửa hoặc xóa mẫu chứng chỉ sau khi cuộc thi đã mở đăng ký hoặc đã cấp chứng chỉ.");
         }
     }
 }

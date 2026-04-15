@@ -355,7 +355,7 @@ public sealed class CompetitionService(
             {
                 throw new CompetitionServiceException(
                     StatusCodes.Status409Conflict,
-                    "Participant has multiple active team memberships. Resolve data consistency before removal.");
+                    "Người tham gia có nhiều tư cách thành viên nhóm đang hoạt động. Hãy giải quyết sự nhất quán dữ liệu trước khi loại bỏ.");
             }
 
             var activeMembership = activeMemberships.FirstOrDefault();
@@ -370,14 +370,14 @@ public sealed class CompetitionService(
                     {
                         throw new CompetitionServiceException(
                             StatusCodes.Status409Conflict,
-                            "ReplacementCaptainUserId is required when removing an active team captain.");
+                            "ReplacementCaptainUserId là bắt buộc khi loại bỏ đội trưởng nhóm đang hoạt động.");
                     }
 
                     if (request.ReplacementCaptainUserId.Value == participant.UserId)
                     {
                         throw new CompetitionServiceException(
                             StatusCodes.Status400BadRequest,
-                            "Replacement captain must be a different user.");
+                            "Đội trưởng thay thế phải là người dùng khác.");
                     }
 
                     var replacementMember = await _competitionRepository.GetTeamMemberAsync(
@@ -392,7 +392,7 @@ public sealed class CompetitionService(
                     {
                         throw new CompetitionServiceException(
                             StatusCodes.Status409Conflict,
-                            "Replacement captain must be an active member of the same team.");
+                            "Đội trưởng thay thế phải là thành viên đang hoạt động của cùng một nhóm.");
                     }
 
                     var replacementParticipant = await _competitionRepository.GetParticipantAsync(
@@ -405,7 +405,7 @@ public sealed class CompetitionService(
                     {
                         throw new CompetitionServiceException(
                             StatusCodes.Status409Conflict,
-                            "Replacement captain must have active participant status.");
+                            "Đội trưởng thay thế phải có trạng thái người tham gia đang hoạt động.");
                     }
 
                     activeMembership.IsLeader = false;
@@ -455,7 +455,7 @@ public sealed class CompetitionService(
                         && !string.Equals(teamSubmission.StatusCode, SubmissionStatusDisqualified, StringComparison.OrdinalIgnoreCase))
                     {
                         teamSubmission.StatusCode = SubmissionStatusDisqualified;
-                        teamSubmission.DisqualifiedReason = $"Team member removal caused active size below MinTeamMembers ({competition.MinTeamMembers.Value}).";
+                        teamSubmission.DisqualifiedReason = $"Việc loại bỏ thành viên nhóm khiến số lượng thành viên thấp hơn mức tối thiểu ({competition.MinTeamMembers.Value}).";
                         teamSubmission.UpdatedByUserId = currentUserId;
                         teamSubmission.UpdatedAt = now;
                         teamSubmissionDisqualified = true;
@@ -493,7 +493,7 @@ public sealed class CompetitionService(
 
         try
         {
-            var notificationMessage = $"Your participation in {competition.CompetitionCode} - {competition.Title} was marked as {removalType}.";
+            var notificationMessage = $"Tư cách tham gia của bạn trong cuộc thi {competition.CompetitionCode} - {competition.Title} đã được đánh dấu là {removalType}.";
             await _notificationService.NotifyAsync(
                 participant.UserId,
                 NotificationTypes.ParticipantRemoved,
@@ -503,7 +503,7 @@ public sealed class CompetitionService(
                     ["CompetitionCode"] = competition.CompetitionCode,
                     ["RemovalType"] = removalType,
                     ["Reason"] = reason,
-                    ["title"] = "Participation Removed",
+                    ["title"] = "Tư cách tham gia đã bị loại bỏ",
                     ["message"] = notificationMessage
                 },
                 sendEmail: true);
@@ -739,7 +739,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "Competition configuration is locked when status is CLOSED or CANCELLED.");
+                "Cấu hình cuộc thi bị khóa khi trạng thái là ĐÓNG hoặc HỦY.");
         }
 
         var effectiveStatus = GetEffectiveStatusCode(competition.StatusCode, competition.PreviousStatusCode);
@@ -747,14 +747,14 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                $"Competition configuration is locked when effective status is {effectiveStatus}.");
+                $"Cấu hình cuộc thi bị khóa khi trạng thái hiệu dụng là {effectiveStatus}.");
         }
 
         if (IsSubmissionOpenOrLater(effectiveStatus))
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "Scoring criteria can only be edited before effective status reaches SUBMISSION_OPEN.");
+                "Tiêu chí chấm điểm chỉ có thể được chỉnh sửa trước khi trạng thái hiệu dụng đạt SUBMISSION_OPEN.");
         }
 
         if (!TryNormalizeScoringCriteria(
@@ -853,7 +853,7 @@ public sealed class CompetitionService(
             {
                 throw new CompetitionServiceException(
                     StatusCodes.Status400BadRequest,
-                    "CREATOR_MUST_BE_ACTIVE_ORGANIZER: Competition creator must be an ACTIVE user with active ORGANIZER role.");
+                    "Người tạo cuộc thi phải là người dùng đang hoạt động với vai trò TỔ CHỨC.");
             }
         }
 
@@ -987,7 +987,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "Competition configuration is locked when status is CLOSED or CANCELLED.");
+                "Cấu hình cuộc thi bị khóa khi trạng thái là ĐÓNG hoặc HỦY.");
         }
 
         await ValidateBannerPolicyForCreateOrUpdateAsync(
@@ -1094,7 +1094,7 @@ public sealed class CompetitionService(
     {
         if (request.Settings is null)
         {
-            throw new CompetitionServiceException(StatusCodes.Status400BadRequest, "Settings are required.");
+            throw new CompetitionServiceException(StatusCodes.Status400BadRequest, "Cài đặt là bắt buộc.");
         }
 
         if (!TryNormalizeRequest(request.Settings, out var normalized, out var validationError))
@@ -1112,7 +1112,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "ExpectedVersionToken is required and must be a valid base64 token.");
+                "ExpectedVersionToken là bắt buộc và phải là mã base64 hợp lệ.");
         }
 
         if (!IsExpectedVersion(competition.RowVersion, expectedRowVersion))
@@ -1313,7 +1313,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Closed or cancelled competitions cannot be cancelled.");
+                "Các cuộc thi đã đóng hoặc bị hủy không thể hủy bỏ.");
         }
 
         var previousStatus = competition.StatusCode;
@@ -1362,14 +1362,14 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Only DRAFT competitions can be submitted for mentor review.");
+                "Chỉ các cuộc thi ở trạng thái DRAFT mới có thể được gửi để cố vấn xem xét.");
         }
 
         if (!competition.BannerId.HasValue)
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "BannerId is required before requesting mentor review.");
+                "BannerId là bắt buộc trước khi yêu cầu cố vấn xem xét.");
         }
 
         await ValidateBannerPolicyForCreateOrUpdateAsync(
@@ -1385,7 +1385,7 @@ public sealed class CompetitionService(
             {
                 throw new CompetitionServiceException(
                     StatusCodes.Status400BadRequest,
-                    "At least one active scoring criterion is required before requesting mentor review.");
+                    "Cần ít nhất một tiêu chí chấm điểm đang hoạt động trước khi yêu cầu cố vấn xem xét.");
             }
 
             var activeWeightTotal = activeCriteria.Sum();
@@ -1393,7 +1393,7 @@ public sealed class CompetitionService(
             {
                 throw new CompetitionServiceException(
                     StatusCodes.Status400BadRequest,
-                    "Active scoring criteria weights must sum to exactly 100 before requesting mentor review.");
+                    "Tổng trọng số của các tiêu chí chấm điểm đang hoạt động phải bằng đúng 100 trước khi yêu cầu cố vấn xem xét.");
             }
 
             var organizerJudgeUserIds = competition.CompetitionOrganizerJudges
@@ -1460,14 +1460,14 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Only competitions with pending mentor review can be approved.");
+                "Chỉ các cuộc thi đang chờ cố vấn xem xét mới có thể được phê duyệt.");
         }
 
         if (!IsMentorReviewableStatus(competition.StatusCode))
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Mentor review action is no longer valid for the current competition status.");
+                "Hành động xem xét của cố vấn không còn hợp lệ cho trạng thái cuộc thi hiện tại.");
         }
 
         var now = DateTime.UtcNow;
@@ -1517,7 +1517,7 @@ public sealed class CompetitionService(
         var rejectionReason = NullIfWhiteSpace(reason);
         if (rejectionReason is null)
         {
-            throw new CompetitionServiceException(StatusCodes.Status400BadRequest, "Rejection reason is required.");
+            throw new CompetitionServiceException(StatusCodes.Status400BadRequest, "Lý do từ chối là bắt buộc.");
         }
 
         var competition = await _competitionRepository.GetCompetitionAsync(competitionId, cancellationToken);
@@ -1530,14 +1530,14 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Only competitions with pending mentor review can be rejected.");
+                "Chỉ các cuộc thi đang chờ cố vấn xem xét mới có thể bị từ chối.");
         }
 
         if (!IsMentorReviewableStatus(competition.StatusCode))
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Mentor review action is no longer valid for the current competition status.");
+                "Hành động xem xét của cố vấn không còn hợp lệ cho trạng thái cuộc thi hiện tại.");
         }
 
         var now = DateTime.UtcNow;
@@ -1606,14 +1606,14 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Competition is already paused.");
+                "Cuộc thi đã bị tạm dừng.");
         }
 
         if (!MentorMonitorStatuses.Contains(currentStatus, StringComparer.OrdinalIgnoreCase))
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Only ongoing competitions can be suspended.");
+                "Chỉ các cuộc thi đang diễn ra mới có thể bị tạm dừng.");
         }
 
         var normalizedNote = NullIfWhiteSpace(note);
@@ -1667,7 +1667,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Only paused competitions can be continued.");
+                "Chỉ các cuộc thi đang tạm dừng mới có thể được tiếp tục.");
         }
 
         var previousStatus = NullIfWhiteSpace(competition.PreviousStatusCode)?.ToUpperInvariant();
@@ -1680,7 +1680,7 @@ public sealed class CompetitionService(
 
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Paused competition cannot be continued because previous status is missing or invalid.");
+                "Cuộc thi đang tạm dừng không thể tiếp tục vì trạng thái trước đó bị thiếu hoặc không hợp lệ.");
         }
 
         var resumedStatus = previousStatus!;
@@ -1735,50 +1735,50 @@ public sealed class CompetitionService(
 
         if (competitionCode is null)
         {
-            validationError = "CompetitionCode is required.";
+            validationError = "Mã cuộc thi là bắt buộc.";
             return false;
         }
         if (competitionCode.Length > 40)
         {
-            validationError = "CompetitionCode must be 40 characters or fewer.";
+            validationError = "Mã cuộc thi phải có tối đa 40 ký tự.";
             return false;
         }
 
         if (title is null)
         {
-            validationError = "Title is required.";
+            validationError = "Tiêu đề là bắt buộc.";
             return false;
         }
         if (title.Length > 200)
         {
-            validationError = "Title must be 200 characters or fewer.";
+            validationError = "Tiêu đề phải có tối đa 200 ký tự.";
             return false;
         }
 
         var summary = NullIfWhiteSpace(request.Summary);
         if (summary is not null && summary.Length > 1000)
         {
-            validationError = "Summary must be 1000 characters or fewer.";
+            validationError = "Tóm tắt phải có tối đa 1000 ký tự.";
             return false;
         }
 
         var submissionDriveUrl = NullIfWhiteSpace(request.SubmissionDriveUrl);
         if (submissionDriveUrl is null)
         {
-            validationError = "SubmissionDriveUrl is required.";
+            validationError = "URL Drive nộp bài là bắt buộc.";
             return false;
         }
 
         if (submissionDriveUrl.Length > 1000)
         {
-            validationError = "SubmissionDriveUrl must be 1000 characters or fewer.";
+            validationError = "URL Drive nộp bài phải có tối đa 1000 ký tự.";
             return false;
         }
 
         if (!Uri.TryCreate(submissionDriveUrl, UriKind.Absolute, out var driveUri)
             || !string.Equals(driveUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
         {
-            validationError = "SubmissionDriveUrl must be a valid HTTPS URL.";
+            validationError = "URL Drive nộp bài phải là một URL HTTPS hợp lệ.";
             return false;
         }
 
@@ -1788,31 +1788,31 @@ public sealed class CompetitionService(
 
         if (organizerJudgeUserIds.Any(x => x == Guid.Empty))
         {
-            validationError = "OrganizerJudgeUserIds contains invalid user id.";
+            validationError = "Danh sách ID giám khảo tổ chức chứa ID người dùng không hợp lệ.";
             return false;
         }
 
         if (participationModeCode is not ParticipationIndividual and not ParticipationTeam)
         {
-            validationError = "ParticipationModeCode must be INDIVIDUAL or TEAM.";
+            validationError = "Chế độ tham gia phải là INDIVIDUAL hoặc TEAM.";
             return false;
         }
 
         if (evaluationModeCode is not EvaluationOrganizerOnly and not EvaluationLikeOnly and not EvaluationWeighted)
         {
-            validationError = "EvaluationModeCode must be ORGANIZER_ONLY, LIKE_ONLY, or WEIGHTED.";
+            validationError = "Chế độ đánh giá phải là ORGANIZER_ONLY, LIKE_ONLY, hoặc WEIGHTED.";
             return false;
         }
 
         if (fundingSourceCode is not FundingLab and not FundingSelfRaised)
         {
-            validationError = "FundingSourceCode must be LAB or SELF_RAISED.";
+            validationError = "Nguồn tài trợ phải là LAB hoặc SELF_RAISED.";
             return false;
         }
 
         if (request.TotalBudgetVnd < 0m)
         {
-            validationError = "TotalBudgetVnd must be greater than or equal to 0.";
+            validationError = "Tổng ngân sách phải lớn hơn hoặc bằng 0.";
             return false;
         }
 
@@ -1831,7 +1831,7 @@ public sealed class CompetitionService(
             default:
                 if (organizerWeightPct <= 0m || likeWeightPct <= 0m || organizerWeightPct + likeWeightPct != 100m)
                 {
-                    validationError = "For WEIGHTED mode, OrganizerWeightPct and LikeWeightPct must be > 0 and sum to 100.";
+                    validationError = "Đối với chế độ WEIGHTED, trọng số của tổ chức và lượt thích phải > 0 và có tổng bằng 100.";
                     return false;
                 }
 
@@ -1849,13 +1849,13 @@ public sealed class CompetitionService(
         {
             if (!minTeamMembers.HasValue || !maxTeamMembers.HasValue)
             {
-                validationError = "TEAM mode requires MinTeamMembers and MaxTeamMembers.";
+                validationError = "Chế độ TEAM yêu cầu số lượng thành viên tối thiểu và tối đa.";
                 return false;
             }
 
             if (minTeamMembers < 1 || maxTeamMembers < minTeamMembers)
             {
-                validationError = "TEAM mode requires MinTeamMembers >= 1 and MaxTeamMembers >= MinTeamMembers.";
+                validationError = "Chế độ TEAM yêu cầu số lượng thành viên tối thiểu >= 1 và tối đa >= tối thiểu.";
                 return false;
             }
         }
@@ -1871,74 +1871,74 @@ public sealed class CompetitionService(
 
         if (registrationOpenAt >= registrationCloseAt)
         {
-            validationError = "RegistrationOpenAt must be earlier than RegistrationCloseAt.";
+            validationError = "Thời gian mở đăng ký phải sớm hơn thời gian đóng đăng ký.";
             return false;
         }
 
         if (submissionOpenAt >= submissionCloseAt)
         {
-            validationError = "SubmissionOpenAt must be earlier than SubmissionCloseAt.";
+            validationError = "Thời gian mở nộp bài phải sớm hơn thời gian đóng nộp bài.";
             return false;
         }
 
         if (submissionOpenAt < registrationOpenAt)
         {
-            validationError = "SubmissionOpenAt must be on or after RegistrationOpenAt.";
+            validationError = "Thời gian mở nộp bài phải vào hoặc sau thời gian mở đăng ký.";
             return false;
         }
 
         if (votingOpenAt.HasValue != votingCloseAt.HasValue)
         {
-            validationError = "VotingOpenAt and VotingCloseAt must both be provided or both be null.";
+            validationError = "Thời gian mở và đóng bình chọn phải được cung cấp cùng nhau hoặc cùng để trống.";
             return false;
         }
 
         if (votingOpenAt.HasValue && votingCloseAt.HasValue && votingOpenAt.Value > votingCloseAt.Value)
         {
-            validationError = "VotingOpenAt must be earlier than or equal to VotingCloseAt.";
+            validationError = "Thời gian mở bình chọn phải sớm hơn hoặc bằng thời gian đóng bình chọn.";
             return false;
         }
 
         if (votingOpenAt.HasValue && votingOpenAt.Value < submissionCloseAt)
         {
-            validationError = "VotingOpenAt must be on or after SubmissionCloseAt.";
+            validationError = "Thời gian mở bình chọn phải vào hoặc sau thời gian đóng nộp bài.";
             return false;
         }
 
         if (!resultsPublishedAt.HasValue)
         {
-            validationError = "ResultsPublishedAt is required.";
+            validationError = "Thời gian công bố kết quả là bắt buộc.";
             return false;
         }
 
         if (appealCloseAt.HasValue && appealCloseAt.Value <= resultsPublishedAt.Value)
         {
-            validationError = "AppealCloseAt must be later than ResultsPublishedAt.";
+            validationError = "Thời gian đóng khiếu nại phải muộn hơn thời gian công bố kết quả.";
             return false;
         }
 
         if (resultsPublishedAt.Value < submissionCloseAt)
         {
-            validationError = "ResultsPublishedAt must be on or after SubmissionCloseAt.";
+            validationError = "Thời gian công bố kết quả phải vào hoặc sau thời gian đóng nộp bài.";
             return false;
         }
 
         if (votingCloseAt.HasValue && votingCloseAt.Value > resultsPublishedAt.Value)
         {
-            validationError = "VotingCloseAt must be on or before ResultsPublishedAt.";
+            validationError = "Thời gian đóng bình chọn phải vào hoặc trước thời gian công bố kết quả.";
             return false;
         }
 
         if (evaluationModeCode == EvaluationOrganizerOnly && (votingOpenAt.HasValue || votingCloseAt.HasValue))
         {
-            validationError = "VotingOpenAt and VotingCloseAt must be null when EvaluationModeCode is ORGANIZER_ONLY.";
+            validationError = "Thời gian bình chọn phải để trống khi chế độ đánh giá là ORGANIZER_ONLY.";
             return false;
         }
 
         if ((evaluationModeCode == EvaluationLikeOnly || evaluationModeCode == EvaluationWeighted)
             && (!votingOpenAt.HasValue || !votingCloseAt.HasValue))
         {
-            validationError = "VotingOpenAt and VotingCloseAt are required when EvaluationModeCode is LIKE_ONLY or WEIGHTED.";
+            validationError = "Thời gian bình chọn là bắt buộc khi chế độ đánh giá là LIKE_ONLY hoặc WEIGHTED.";
             return false;
         }
 
@@ -1979,7 +1979,7 @@ public sealed class CompetitionService(
         validationError = null;
         if (resultsPublishedAt.HasValue && votingCloseAt.HasValue && votingCloseAt.Value > resultsPublishedAt.Value)
         {
-            validationError = "VotingCloseAt must be on or before ResultsPublishedAt.";
+            validationError = "Thời gian đóng bình chọn phải vào hoặc trước thời gian công bố kết quả.";
             return false;
         }
 
@@ -2002,14 +2002,14 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 statusCodeForViolation,
-                $"{BannerPolicyViolationCode}: BannerId does not exist.");
+                $"{BannerPolicyViolationCode}: BannerId không tồn tại.");
         }
 
         if (competitionId.HasValue && media.CompetitionId != competitionId.Value)
         {
             throw new CompetitionServiceException(
                 statusCodeForViolation,
-                $"{BannerPolicyViolationCode}: BannerId must reference media uploaded for the same competition.");
+                $"{BannerPolicyViolationCode}: BannerId phải tham chiếu đến phương tiện được tải lên cho cùng một cuộc thi.");
         }
 
         var mediaType = NullIfWhiteSpace(media.Type)?.ToUpperInvariant();
@@ -2017,7 +2017,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 statusCodeForViolation,
-                $"{BannerPolicyViolationCode}: BannerId must reference an uploaded PNG/JPEG image from the competition media pipeline.");
+                $"{BannerPolicyViolationCode}: BannerId phải tham chiếu đến hình ảnh PNG/JPEG được tải lên từ quy trình phương tiện của cuộc thi.");
         }
     }
 
@@ -2058,7 +2058,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                $"{OrganizerJudgesRequiredForScoringCode}: At least one organizer judge assignment is required for organizer scoring mode.");
+                $"{OrganizerJudgesRequiredForScoringCode}: Cần ít nhất một giám khảo tổ chức cho chế độ chấm điểm của tổ chức.");
         }
 
         var activeOrganizerIds = await _competitionRepository.GetActiveOrganizerUserIdsAsync(cancellationToken);
@@ -2072,7 +2072,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                $"{OrganizerJudgeInvalidUserCode}: One or more assigned organizer judges are invalid or inactive.");
+                $"{OrganizerJudgeInvalidUserCode}: Một hoặc nhiều giám khảo tổ chức được chỉ định không hợp lệ hoặc không hoạt động.");
         }
     }
 
@@ -2176,7 +2176,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                $"{TeamSizeRuleLockedAfterSubmissionOpenCode}: MinTeamMembers and MaxTeamMembers are immutable when effective status is {effectiveStatus}.");
+                $"{TeamSizeRuleLockedAfterSubmissionOpenCode}: Số lượng thành viên tối thiểu và tối đa không thể thay đổi khi trạng thái hiệu dụng là {effectiveStatus}.");
         }
 
         var isTighteningMin = normalized.MinTeamMembers.HasValue
@@ -2205,7 +2205,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                $"{TeamSizeRuleTighteningConflictCode}: Requested MinTeamMembers/MaxTeamMembers tightening violates {violatingTeamCount} participating team(s). No changes were applied.");
+                $"{TeamSizeRuleTighteningConflictCode}: Yêu cầu thắt chặt số lượng thành viên tối thiểu/tối đa vi phạm quy định của {violatingTeamCount} nhóm tham gia. Không có thay đổi nào được áp dụng.");
         }
     }
 
@@ -2231,7 +2231,7 @@ public sealed class CompetitionService(
         {
             return new ConfigurationPolicyViolation(
                 StatusCodes.Status409Conflict,
-                $"Competition configuration is locked when effective status is {effectiveStatus}.");
+                $"Cấu hình cuộc thi bị khóa khi trạng thái hiệu dụng là {effectiveStatus}.");
         }
 
         if (IsTerminalStatus(competition.StatusCode))
@@ -2240,12 +2240,12 @@ public sealed class CompetitionService(
             {
                 return new ConfigurationPolicyViolation(
                     StatusCodes.Status400BadRequest,
-                    "Title, Summary, Description, and RulesText can only be edited while competition is non-terminal.");
+                    "Tiêu đề, Tóm tắt, Mô tả và Quy tắc chỉ có thể được chỉnh sửa khi cuộc thi ở trạng thái không kết thúc.");
             }
 
             return new ConfigurationPolicyViolation(
                 StatusCodes.Status409Conflict,
-                "Competition configuration is locked when status is CLOSED or CANCELLED.");
+                "Cấu hình cuộc thi bị khóa khi trạng thái là ĐÓNG hoặc HỦY.");
         }
 
         if (changes.HasAnyTimelineChanged)
@@ -2254,7 +2254,7 @@ public sealed class CompetitionService(
             {
                 return new ConfigurationPolicyViolation(
                     StatusCodes.Status409Conflict,
-                    "Timeline fields are locked for the current effective status.");
+                    "Các trường thời gian bị khóa đối với trạng thái hiệu dụng hiện tại.");
             }
 
             if (string.Equals(effectiveStatus, StatusRegistrationOpen, StringComparison.OrdinalIgnoreCase))
@@ -2263,56 +2263,56 @@ public sealed class CompetitionService(
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "Only RegistrationCloseAt, SubmissionOpenAt, SubmissionCloseAt, VotingOpenAt, VotingCloseAt, ResultsPublishedAt, and AppealCloseAt can be updated when effective status is REGISTRATION_OPEN.");
+                        "Chỉ có thể cập nhật thời gian đóng đăng ký, mở nộp bài, đóng nộp bài, mở bình chọn, đóng bình chọn, công bố kết quả và đóng khiếu nại khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
                 }
 
                 if (changes.IsRegistrationCloseChanged && normalized.RegistrationCloseAt < competition.RegistrationCloseAt)
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "RegistrationCloseAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
+                        "Thời gian đóng đăng ký chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
                 }
 
                 if (changes.IsSubmissionOpenChanged && normalized.SubmissionOpenAt < competition.SubmissionOpenAt)
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "SubmissionOpenAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
+                        "Thời gian mở nộp bài chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
                 }
 
                 if (changes.IsSubmissionCloseChanged && normalized.SubmissionCloseAt < competition.SubmissionCloseAt)
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "SubmissionCloseAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
+                        "Thời gian đóng nộp bài chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
                 }
 
                 if (changes.IsVotingOpenChanged && !IsNullableDateMovedLaterOrEqual(competition.VotingOpenAt, normalized.VotingOpenAt))
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "VotingOpenAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
+                        "Thời gian mở bình chọn chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
                 }
 
                 if (changes.IsVotingCloseChanged && !IsNullableDateMovedLaterOrEqual(competition.VotingCloseAt, normalized.VotingCloseAt))
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "VotingCloseAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
+                        "Thời gian đóng bình chọn chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
                 }
 
                 if (changes.IsResultsPublishedChanged && !IsNullableDateMovedLaterOrEqual(competition.ResultsPublishedAt, normalized.ResultsPublishedAt))
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "ResultsPublishedAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
+                        "Thời gian công bố kết quả chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
                 }
 
                 if (changes.IsAppealCloseChanged && !IsNullableDateMovedLaterOrEqual(competition.AppealCloseAt, normalized.AppealCloseAt))
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "AppealCloseAt can only be moved later or kept the same when effective status is REGISTRATION_OPEN.");
+                        "Thời gian đóng khiếu nại chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
                 }
             }
 
@@ -2322,42 +2322,42 @@ public sealed class CompetitionService(
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "Only SubmissionCloseAt, VotingOpenAt, VotingCloseAt, ResultsPublishedAt, and AppealCloseAt can be updated when effective status is SUBMISSION_OPEN.");
+                        "Chỉ có thể cập nhật thời gian đóng nộp bài, mở bình chọn, đóng bình chọn, công bố kết quả và đóng khiếu nại khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
                 }
 
                 if (changes.IsSubmissionCloseChanged && normalized.SubmissionCloseAt < competition.SubmissionCloseAt)
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "SubmissionCloseAt can only be moved later or kept the same when effective status is SUBMISSION_OPEN.");
+                        "Thời gian đóng nộp bài chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
                 }
 
                 if (changes.IsVotingOpenChanged && !IsNullableDateMovedLaterOrEqual(competition.VotingOpenAt, normalized.VotingOpenAt))
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "VotingOpenAt can only be moved later or kept the same when effective status is SUBMISSION_OPEN.");
+                        "Thời gian mở bình chọn chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
                 }
 
                 if (changes.IsVotingCloseChanged && !IsNullableDateMovedLaterOrEqual(competition.VotingCloseAt, normalized.VotingCloseAt))
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "VotingCloseAt can only be moved later or kept the same when effective status is SUBMISSION_OPEN.");
+                        "Thời gian đóng bình chọn chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
                 }
 
                 if (changes.IsResultsPublishedChanged && !IsNullableDateMovedLaterOrEqual(competition.ResultsPublishedAt, normalized.ResultsPublishedAt))
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "ResultsPublishedAt can only be moved later or kept the same when effective status is SUBMISSION_OPEN.");
+                        "Thời gian công bố kết quả chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
                 }
 
                 if (changes.IsAppealCloseChanged && !IsNullableDateMovedLaterOrEqual(competition.AppealCloseAt, normalized.AppealCloseAt))
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "AppealCloseAt can only be moved later or kept the same when effective status is SUBMISSION_OPEN.");
+                        "Thời gian đóng khiếu nại chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
                 }
             }
         }
@@ -2367,7 +2367,7 @@ public sealed class CompetitionService(
         {
             return new ConfigurationPolicyViolation(
                 StatusCodes.Status409Conflict,
-                "CompetitionCode and ParticipationModeCode can only be edited while effective status is DRAFT.");
+                "Mã cuộc thi và chế độ tham gia chỉ có thể được chỉnh sửa khi trạng thái hiệu dụng là DRAFT.");
         }
 
         if (changes.IsSubmissionDriveUrlChanged
@@ -2375,7 +2375,7 @@ public sealed class CompetitionService(
         {
             return new ConfigurationPolicyViolation(
                 StatusCodes.Status409Conflict,
-                $"{SubmissionDriveUrlLockedAfterDraftCode}: SubmissionDriveUrl can only be edited while effective status is DRAFT.");
+                $"{SubmissionDriveUrlLockedAfterDraftCode}: URL Drive nộp bài chỉ có thể được chỉnh sửa khi trạng thái hiệu dụng là DRAFT.");
         }
 
         if (changes.IsOrganizerJudgeAssignmentsChanged
@@ -2383,7 +2383,7 @@ public sealed class CompetitionService(
         {
             return new ConfigurationPolicyViolation(
                 StatusCodes.Status409Conflict,
-                $"{OrganizerJudgeAssignmentLockedAfterDraftCode}: Organizer judge assignments can only be edited while effective status is DRAFT.");
+                $"{OrganizerJudgeAssignmentLockedAfterDraftCode}: Chỉ định giám khảo tổ chức chỉ có thể được chỉnh sửa khi trạng thái hiệu dụng là DRAFT.");
         }
 
         if (changes.IsBannerIdChanged
@@ -2391,28 +2391,28 @@ public sealed class CompetitionService(
         {
             return new ConfigurationPolicyViolation(
                 StatusCodes.Status409Conflict,
-                $"{BannerLockedAfterDraftCode}: BannerId can only be edited while effective status is DRAFT.");
+                $"{BannerLockedAfterDraftCode}: BannerId chỉ có thể được chỉnh sửa khi trạng thái hiệu dụng là DRAFT.");
         }
 
         if (changes.IsEvaluationOrWeightChanged && IsSubmissionOpenOrLater(effectiveStatus))
         {
             return new ConfigurationPolicyViolation(
                 StatusCodes.Status409Conflict,
-                "EvaluationModeCode, OrganizerWeightPct, and LikeWeightPct are locked from SUBMISSION_OPEN onward.");
+                "Chế độ đánh giá và trọng số bị khóa từ trạng thái SUBMISSION_OPEN trở đi.");
         }
 
         if (changes.IsCriteriaChanged && IsSubmissionOpenOrLater(effectiveStatus))
         {
             return new ConfigurationPolicyViolation(
                 StatusCodes.Status409Conflict,
-                "Scoring criteria can only be edited before effective status reaches SUBMISSION_OPEN.");
+                "Tiêu chí chấm điểm chỉ có thể được chỉnh sửa trước khi trạng thái hiệu dụng đạt SUBMISSION_OPEN.");
         }
 
         if (changes.IsFundingSourceChanged && HasFirstMentorReviewRequestRecorded(competition))
         {
             return new ConfigurationPolicyViolation(
                 StatusCodes.Status409Conflict,
-                "FundingSourceCode cannot be changed after the first mentor review request has been recorded.");
+                "Nguồn tài trợ không thể thay đổi sau khi yêu cầu xem xét của cố vấn đầu tiên đã được ghi nhận.");
         }
 
         if (changes.IsTotalBudgetChanged
@@ -2421,7 +2421,7 @@ public sealed class CompetitionService(
         {
             return new ConfigurationPolicyViolation(
                 StatusCodes.Status400BadRequest,
-                "TotalBudgetVnd cannot be decreased below total committed prize monetary value.");
+                "Tổng ngân sách không thể giảm xuống dưới tổng giá trị giải thưởng đã cam kết.");
         }
 
         return null;
@@ -2726,52 +2726,52 @@ public sealed class CompetitionService(
 
             if (criterionCode is null)
             {
-                validationError = $"CriterionCode is required at item {index}.";
+                validationError = $"Mã tiêu chí là bắt buộc tại mục {index}.";
                 return false;
             }
             if (criterionCode.Length > 40)
             {
-                validationError = $"CriterionCode must be 40 characters or fewer at item {index}.";
+                validationError = $"Mã tiêu chí phải có tối đa 40 ký tự tại mục {index}.";
                 return false;
             }
             if (!duplicateCodeGuard.Add(criterionCode))
             {
-                validationError = $"Duplicate CriterionCode '{criterionCode}' is not allowed.";
+                validationError = $"Mã tiêu chí '{criterionCode}' bị trùng lặp.";
                 return false;
             }
 
             if (criterionName is null)
             {
-                validationError = $"CriterionName is required at item {index}.";
+                validationError = $"Tên tiêu chí là bắt buộc tại mục {index}.";
                 return false;
             }
             if (criterionName.Length > 200)
             {
-                validationError = $"CriterionName must be 200 characters or fewer at item {index}.";
+                validationError = $"Tên tiêu chí phải có tối đa 200 ký tự tại mục {index}.";
                 return false;
             }
 
             if (description is not null && description.Length > 1000)
             {
-                validationError = $"Description must be 1000 characters or fewer at item {index}.";
+                validationError = $"Mô tả phải có tối đa 1000 ký tự tại mục {index}.";
                 return false;
             }
 
             if (item.MaxScore <= 0)
             {
-                validationError = $"MaxScore must be greater than 0 at item {index}.";
+                validationError = $"Điểm tối đa phải lớn hơn 0 tại mục {index}.";
                 return false;
             }
 
             if (item.WeightPct <= 0 || item.WeightPct > 100)
             {
-                validationError = $"WeightPct must be > 0 and <= 100 at item {index}.";
+                validationError = $"Trọng số phải > 0 và <= 100 tại mục {index}.";
                 return false;
             }
 
             if (sortOrder < 1)
             {
-                validationError = $"SortOrder must be greater than or equal to 1 at item {index}.";
+                validationError = $"Thứ tự sắp xếp phải lớn hơn hoặc bằng 1 tại mục {index}.";
                 return false;
             }
 
@@ -2790,14 +2790,14 @@ public sealed class CompetitionService(
             var activeCriteria = normalizedCriteria.Where(x => x.IsActive).ToList();
             if (activeCriteria.Count == 0)
             {
-                validationError = "At least one active scoring criterion is required for this evaluation mode.";
+                validationError = "Cần ít nhất một tiêu chí chấm điểm đang hoạt động cho chế độ đánh giá này.";
                 return false;
             }
 
             var activeWeightTotal = activeCriteria.Sum(x => x.WeightPct);
             if (Math.Abs(activeWeightTotal - 100m) > 0.001m)
             {
-                validationError = "The total WeightPct of active scoring criteria must be exactly 100.";
+                validationError = "Tổng trọng số của các tiêu chí chấm điểm đang hoạt động phải bằng đúng 100.";
                 return false;
             }
         }
@@ -2973,7 +2973,7 @@ public sealed class CompetitionService(
     private static CompetitionConcurrencyException BuildConcurrencyException(Competition competition)
     {
         return new CompetitionConcurrencyException(
-            message: "Competition was updated by another user. Refresh to load the latest data.",
+            message: "Cuộc thi đã được cập nhật bởi người dùng khác. Hãy làm mới để tải dữ liệu mới nhất.",
             currentUpdatedAt: competition.UpdatedAt,
             currentVersionToken: Convert.ToBase64String(competition.RowVersion));
     }
@@ -3118,14 +3118,14 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "Reason is required.");
+                "Lý do là bắt buộc.");
         }
 
         if (reason.Length > 1000)
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "Reason must be 1000 characters or fewer.");
+                "Lý do phải có tối đa 1000 ký tự.");
         }
 
         var competition = await _competitionRepository.GetCompetitionAsync(competitionId, cancellationToken);
@@ -3138,14 +3138,14 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Cannot perform team action because competition is CLOSED or CANCELLED.");
+                "Không thể thực hiện hành động nhóm vì cuộc thi đã ĐÓNG hoặc bị HỦY.");
         }
 
         if (!string.Equals(competition.ParticipationModeCode, ParticipationTeam, StringComparison.OrdinalIgnoreCase))
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Team actions are only supported when ParticipationModeCode is TEAM.");
+                "Hành động nhóm chỉ được hỗ trợ khi chế độ tham gia là TEAM.");
         }
 
         var team = await _competitionRepository.GetTeamByIdAsync(
@@ -3154,14 +3154,14 @@ public sealed class CompetitionService(
             cancellationToken);
         if (team is null)
         {
-            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Team not found.");
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Không tìm thấy thông tin đăng ký.");
         }
 
         if (team.Status == TeamStatusCode.Deleted)
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Team is already deleted.");
+                "Nhóm đã bị xóa.");
         }
 
         var activeTeamMembers = await _competitionRepository.GetActiveTeamMembersAsync(teamId, cancellationToken);
@@ -3169,7 +3169,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Team has no active members.");
+                "Nhóm không có thành viên nào đang hoạt động.");
         }
 
         var activeMemberUserIds = activeTeamMembers
@@ -3190,7 +3190,7 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Team has no active participants to process.");
+                "Nhóm không có người tham gia nào đang hoạt động để xử lý.");
         }
 
         var now = DateTime.UtcNow;
@@ -3279,9 +3279,9 @@ public sealed class CompetitionService(
 
         try
         {
-            var notificationMessage = string.Equals(actionCode, TeamActionSuspend, StringComparison.OrdinalIgnoreCase)
-                ? $"Your team in {competition.CompetitionCode} - {competition.Title} was suspended."
-                : $"Your team in {competition.CompetitionCode} - {competition.Title} was removed.";
+            var notificationMessage = string.Equals(actionCode, "SUSPEND", StringComparison.OrdinalIgnoreCase)
+                ? $"Tài khoản tham gia của bạn trong cuộc thi {competition.CompetitionCode} - {competition.Title} đã bị tạm đình chỉ."
+                : $"Tài khoản tham gia của bạn trong cuộc thi {competition.CompetitionCode} - {competition.Title} đã bị loại.";
             var notificationPayload = participantsToUpdate
                 .Select(x => (
                     userId: x.UserId,
@@ -3291,7 +3291,7 @@ public sealed class CompetitionService(
                         ["CompetitionCode"] = competition.CompetitionCode,
                         ["RemovalType"] = participantStatusApplied,
                         ["Reason"] = reason,
-                        ["title"] = "Team participation updated",
+                        ["title"] = "Cập nhật tình trạng tham gia cuộc thi",
                         ["message"] = notificationMessage
                     }))
                 .ToList();
@@ -3360,11 +3360,11 @@ public sealed class CompetitionService(
                 ? NotificationTypes.CompetitionSuspended
                 : NotificationTypes.CompetitionResumed;
 
-            var actionLabel = isSuspended ? "suspended" : "resumed";
-            var message = $"Competition {competition.CompetitionCode} - {competition.Title} was {actionLabel}. Status {previousStatus} -> {newStatus}.";
+            var actionLabel = isSuspended ? "tạm đình chỉ" : "tiếp tục";
+            var message = $"Cuộc thi {competition.CompetitionCode} - {competition.Title} đã bị {actionLabel}. Trạng thái {previousStatus} -> {newStatus}.";
             if (!string.IsNullOrWhiteSpace(note))
             {
-                message += $" Note: {note}";
+                message += $" Ghi chú: {note}";
             }
 
             var notificationData = new Dictionary<string, string>

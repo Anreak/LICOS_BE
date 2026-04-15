@@ -28,7 +28,7 @@ public sealed class CompetitionCommentService(
 
         if (!competitionExists)
         {
-            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Competition not found.");
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Không tìm thấy cuộc thi.");
         }
 
         var comments = await _dbContext.CompetitionComments
@@ -63,14 +63,14 @@ public sealed class CompetitionCommentService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "Comment body is required.");
+                "Nội dung bình luận là bắt buộc.");
         }
 
         if (normalizedBody.Length > CommentMaxLength)
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status400BadRequest,
-                "Comment body must be 2000 characters or fewer.");
+                "Nội dung bình luận không được vượt quá 2000 ký tự.");
         }
 
         var competition = await _dbContext.Competitions
@@ -79,7 +79,7 @@ public sealed class CompetitionCommentService(
 
         if (competition is null)
         {
-            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Competition not found.");
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Không tìm thấy cuộc thi.");
         }
 
         if (string.Equals(competition.StatusCode, StatusClosed, StringComparison.OrdinalIgnoreCase)
@@ -87,7 +87,7 @@ public sealed class CompetitionCommentService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Comments are not allowed when competition is CLOSED or CANCELLED.");
+                "Không thể bình luận khi cuộc thi ở trạng thái CLOSED hoặc CANCELLED.");
         }
 
         var participantStatus = await _dbContext.CompetitionParticipants
@@ -102,7 +102,7 @@ public sealed class CompetitionCommentService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status403Forbidden,
-                "Only joined participants can post comments.");
+                "Chỉ người tham gia đã tham gia cuộc thi mới có thể bình luận.");
         }
 
         var comment = new CompetitionComment
@@ -134,7 +134,7 @@ public sealed class CompetitionCommentService(
             CompetitionId = comment.CompetitionId,
             UserId = comment.UserId,
             UserDisplayName = userSnapshot is null
-                ? "Unknown user"
+                ? "Người dùng không xác định"
                 : (string.IsNullOrWhiteSpace(userSnapshot.FullName) ? userSnapshot.Email : userSnapshot.FullName!),
             UserAvatarUrl = userSnapshot?.AvatarUrl,
             Body = comment.Body,
