@@ -193,7 +193,7 @@ namespace licos_be.Services
                     CreatedAt = DateTime.UtcNow,
                     UpdatedAt = DateTime.UtcNow,
                     IsFinalized = true,
-                    FinalizedAt = DateTime.UtcNow,
+                    FinalizedAt = DateTime.UtcNow
                 };             
 
                 var items = new List<JudgeScoreItem>();
@@ -227,12 +227,12 @@ namespace licos_be.Services
                 }
 
                 await _context.JudgeScoreSheets.AddAsync(sheet);
-                await _context.JudgeScoreItems.AddRangeAsync(items);
-
-                await _context.SaveChangesAsync();
+                await _context.JudgeScoreItems.AddRangeAsync(items);               
 
                 sheet.RawTotalScore = rawTotal;
                 sheet.NormalizedScore = normalizedTotal;
+
+                await _context.SaveChangesAsync();
 
                 var totalJudges = await _context.CompetitionOrganizerJudges
                     .CountAsync(x => x.CompetitionId == competition.CompetitionId);
