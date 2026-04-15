@@ -14,6 +14,9 @@ public class AppealCaseResponseDto
     public decimal? OfficialScoreValue { get; set; }
     public int? RankNumber { get; set; }
 
+    public decimal OldFinalScore { get; set; }
+    public int? OldRankNumber { get; set; }
+
     public Guid ConversationId { get; set; }
 
     public string? RequesterUserName { get; set; }
