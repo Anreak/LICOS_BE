@@ -122,7 +122,7 @@ namespace licos_be.Services
                 .Select(p => new ParticipantDto
                 {
                     UserId = p.UserId,
-                    FullName = p.User?.FullName ?? "Unknown",
+                    FullName = p.User?.FullName ?? "Không xác định",
                     AvatarUrl = p.User?.AvatarUrl,
                     Role = p.ParticipantRoleCode switch
                     {
@@ -210,7 +210,7 @@ namespace licos_be.Services
             {
                 MessageId = message.MessageId,
                 SenderUserId = senderId,
-                SenderName = sender?.FullName ?? "Unknown",
+                SenderName = sender?.FullName ?? "Không xác định",
                 SenderAvatar = sender?.AvatarUrl,
                 Body = message.Body,
                 CreatedAt = message.SentAt,
@@ -234,7 +234,7 @@ namespace licos_be.Services
                     new Dictionary<string, string>
                     {
                         ["title"] = "Tin nhắn mới",
-                        ["message"] = $"Bạn có tin nhắn mới từ {sender?.FullName ?? "Someone"}",
+                        ["message"] = $"Bạn có tin nhắn mới từ {sender?.FullName ?? "một người dùng"}",
                         ["ConversationId"] = conversationId.ToString()
                     }
                 )).ToList();
@@ -273,7 +273,7 @@ namespace licos_be.Services
                 ConversationId = Guid.NewGuid(),
                 CompetitionId = competitionId,
                 ConversationTypeCode = ConversationTypeCode.PRIVATE,
-                Title = "Chat with Organizer",
+                Title = "Trò chuyện với ban tổ chức",
                 CreatedByUserId = memberId,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
@@ -311,7 +311,7 @@ namespace licos_be.Services
 
             var competition = await _competitionRepository.GetByIdAsync(competitionId);
             if (competition == null)
-                throw new Exception("Competition not found");
+                throw new Exception("Không tìm thấy cuộc thi");
 
             var organizerId = competition.CreatedByUserId;
 
@@ -429,7 +429,7 @@ namespace licos_be.Services
             var participant = await _chatRepository.GetParticipantAsync(conversationId, userId);
 
             if (participant == null || !participant.IsActive)
-                throw new Exception("No permission");
+                throw new Exception("Không có quyền");
 
             var conversation = await _chatRepository.GetByIdAsync(conversationId);
             if (conversation == null)
@@ -549,7 +549,7 @@ namespace licos_be.Services
                 throw new Exception("Không tìm thấy thành viên");
 
             if (target.ParticipantRoleCode == "ORGANIZER")
-                throw new Exception("Không thể hạn chế Organizer");
+                throw new Exception("Không thể hạn chế ban tổ chức");
 
             var restrictedUntil = DateTime.UtcNow.AddMinutes(durationMinutes);
             target.ChatRestrictedUntil = restrictedUntil;
@@ -649,7 +649,7 @@ namespace licos_be.Services
                 throw new Exception("Không tìm thấy thành viên");
 
             if (target.ParticipantRoleCode == "ORGANIZER")
-                throw new Exception("Không thể kick Organizer");
+                throw new Exception("Không thể xóa ban tổ chức khỏi cuộc trò chuyện");
 
             target.IsActive = false;
             target.LeftAt = DateTime.UtcNow;
@@ -691,7 +691,7 @@ namespace licos_be.Services
             {
                 MessageId = m.MessageId,
                 SenderUserId = m.SenderUserId,
-                SenderName = sender?.FullName ?? "Unknown",
+                SenderName = sender?.FullName ?? "Không xác định",
                 SenderAvatar = sender?.AvatarUrl,
                 Body = m.DeletedAt != null ? "Tin nhắn đã bị xoá" : m.Body,
                 CreatedAt = m.SentAt,

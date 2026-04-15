@@ -70,10 +70,10 @@ public class PublicPostService : IPublicPostService
             .FirstOrDefaultAsync(p => p.PublicPostId == dto.PublicPostId);
 
         if (post == null)
-            throw new KeyNotFoundException("Post not found.");
+            throw new KeyNotFoundException("Không tìm thấy bài viết.");
 
         if (post.CreatedByUserId != userId)
-            throw new UnauthorizedAccessException("You can only edit your own posts.");
+            throw new UnauthorizedAccessException("Bạn chỉ có thể chỉnh sửa bài viết của chính mình.");
 
         // Handle cover image replacement
         if (dto.CoverImage != null)
@@ -136,10 +136,10 @@ public class PublicPostService : IPublicPostService
             .FirstOrDefaultAsync(p => p.PublicPostId == postId);
 
         if (post == null)
-            throw new KeyNotFoundException("Post not found.");
+            throw new KeyNotFoundException("Không tìm thấy bài viết.");
 
         if (post.CreatedByUserId != userId)
-            throw new UnauthorizedAccessException("You can only delete your own posts.");
+            throw new UnauthorizedAccessException("Bạn chỉ có thể xóa bài viết của chính mình.");
 
         // Delete cover image from Cloudinary
         if (post.CoverMediaId.HasValue)

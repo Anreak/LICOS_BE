@@ -24,7 +24,7 @@ public class ProfileService : IProfileService
     public async Task<UserProfileDto> GetProfileAsync(Guid userId)
     {
         var user = await _userRepository.GetUserWithRolesAsync(userId)
-            ?? throw new KeyNotFoundException("User not found.");
+            ?? throw new KeyNotFoundException("Không tìm thấy người dùng.");
 
         var onlineThreshold = DateTime.UtcNow.AddMinutes(-15);
         var isOnline = await _context.Sessions
@@ -37,7 +37,7 @@ public class ProfileService : IProfileService
     public async Task<UserProfileDto> UpdateProfileAsync(Guid userId, UpdateProfileDto dto)
     {
         var user = await _userRepository.GetUserWithRolesAsync(userId)
-            ?? throw new KeyNotFoundException("User not found.");
+            ?? throw new KeyNotFoundException("Không tìm thấy người dùng.");
 
         if (!string.IsNullOrWhiteSpace(dto.FullName))
             user.FullName = dto.FullName.Trim();
@@ -64,7 +64,7 @@ public class ProfileService : IProfileService
     public async Task<string> UploadBackgroundAsync(Guid userId, IFormFile file)
     {
         var user = await _userRepository.GetUserWithRolesAsync(userId)
-            ?? throw new KeyNotFoundException("User not found.");
+            ?? throw new KeyNotFoundException("Không tìm thấy người dùng.");
 
         var uploadResult = await _mediaService.UploadImageAsync(file);
 

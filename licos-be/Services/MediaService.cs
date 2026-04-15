@@ -290,7 +290,7 @@ public class MediaService : IMediaService
         var competition = await _dbContext.Competitions.FindAsync(competitionId);
         if (competition == null)
         {
-            throw new KeyNotFoundException("Competition not found.");
+            throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
         }
 
         var newMediaItems = new List<Media>();
