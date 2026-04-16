@@ -33,6 +33,7 @@ namespace licos_be.Constants
         public const string ParticipantRemoved = "PARTICIPANT_REMOVED";
 
         public const string CompetitionClosed = "COMPETITION_CLOSED";
+        public const string JudgeGradingReminder = "JUDGE_GRADING_REMINDER";
     }
 }
 
