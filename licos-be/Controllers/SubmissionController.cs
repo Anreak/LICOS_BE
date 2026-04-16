@@ -38,7 +38,7 @@ namespace licos_be.Controllers;
     public async Task<IActionResult> GetTeamRole([FromQuery] Guid competitionId)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Mã xác thực không hợp lệ." });
+        if (userId == null) return Unauthorized(new { message = "Token không hợp lệ." });
 
         try
         {
@@ -178,7 +178,7 @@ namespace licos_be.Controllers;
     public async Task<IActionResult> VoteSubmission(Guid id, [FromBody] VoteSubmissionRequestDto? dto)
     {
         var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { message = "Invalid token." });
+        if (userId == null) return Unauthorized(new { message = "Token không hợp lệ." });
 
         try
         {

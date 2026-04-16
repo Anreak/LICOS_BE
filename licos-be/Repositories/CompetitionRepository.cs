@@ -36,10 +36,13 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             LikeWeightPct = competition.LikeWeightPct,
             MinTeamMembers = competition.MinTeamMembers,
             MaxTeamMembers = competition.MaxTeamMembers,
+            MaxTeams = competition.MaxTeams,
             RegistrationOpenAt = competition.RegistrationOpenAt,
             RegistrationCloseAt = competition.RegistrationCloseAt,
             SubmissionOpenAt = competition.SubmissionOpenAt,
             SubmissionCloseAt = competition.SubmissionCloseAt,
+            ExpectedResultsPublishedAt = competition.ExpectedResultsPublishedAt,
+            AppealReceptionDays = competition.AppealReceptionDays,
             VotingOpenAt = competition.VotingOpenAt,
             VotingCloseAt = competition.VotingCloseAt,
             ResultsPublishedAt = competition.ResultsPublishedAt,
@@ -397,6 +400,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 LikeWeightPct = x.LikeWeightPct,
                 MinTeamMembers = x.MinTeamMembers,
                 MaxTeamMembers = x.MaxTeamMembers,
+                MaxTeams = x.MaxTeams,
                 RegistrationOpenAt = x.RegistrationOpenAt,
                 RegistrationCloseAt = x.RegistrationCloseAt,
                 SubmissionOpenAt = x.SubmissionOpenAt,
@@ -472,7 +476,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             .AsNoTracking()
             .Where(x => x.CompetitionId == competitionId)
             .OrderBy(x => x.CalculatedRank ?? long.MaxValue)
-            .ThenByDescending(x => x.CalculatedFinalScore ?? x.StoredFinalScore)
+            .ThenByDescending(x => x.StoredFinalScore ?? x.CalculatedFinalScore)
             .ThenBy(x => x.SubmissionId)
             .Select(x => new CompetitionResultItemResponse
             {
@@ -480,7 +484,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 Rank = x.CalculatedRank,
                 OwnerDisplayName = x.OwnerDisplayName,
                 OwnerTypeCode = x.OwnerTypeCode,
-                FinalScore = x.CalculatedFinalScore ?? x.StoredFinalScore,
+                FinalScore = x.StoredFinalScore ?? x.CalculatedFinalScore,
                 OrganizerNormalizedScore = x.StoredOrganizerNormalizedScore,
                 LikeCount = x.ActiveLikeCount ?? x.StoredLikeCount,
                 LatestSubmittedAt = x.LatestSubmittedAt
@@ -586,6 +590,16 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
     {
         return await _dbContext.TeamMembers
             .Where(x => x.TeamId == teamId && x.State)
+            .CountAsync(cancellationToken);
+    }
+
+    public async Task<int> CountActiveTeamsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Teams
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId && x.Status != TeamStatusCode.Deleted)
             .CountAsync(cancellationToken);
     }
 
@@ -885,10 +899,13 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             LikeWeightPct = competition.LikeWeightPct,
             MinTeamMembers = competition.MinTeamMembers,
             MaxTeamMembers = competition.MaxTeamMembers,
+            MaxTeams = competition.MaxTeams,
             RegistrationOpenAt = competition.RegistrationOpenAt,
             RegistrationCloseAt = competition.RegistrationCloseAt,
             SubmissionOpenAt = competition.SubmissionOpenAt,
             SubmissionCloseAt = competition.SubmissionCloseAt,
+            ExpectedResultsPublishedAt = competition.ExpectedResultsPublishedAt,
+            AppealReceptionDays = competition.AppealReceptionDays,
             VotingOpenAt = competition.VotingOpenAt,
             VotingCloseAt = competition.VotingCloseAt,
             ResultsPublishedAt = competition.ResultsPublishedAt,

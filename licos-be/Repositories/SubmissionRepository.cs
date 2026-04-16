@@ -49,9 +49,14 @@ namespace licos_be.Repositories
                         .Where(js => js.JudgeUserId == organizerUserId && js.IsFinalized)
                         .OrderByDescending(js => js.UpdatedAt)
                         .Select(js => (decimal?)js.NormalizedScore)
-                        .FirstOrDefault()
-                        })
-                        .ToListAsync();
+                        .FirstOrDefault(),
+
+                    TotalJudgesRequired = _context.CompetitionOrganizerJudges
+                        .Count(j => j.CompetitionId == competitionId),
+
+                    TotalJudgesGraded = _context.JudgeScoreSheets
+                        .Count(j => j.SubmissionId == s.SubmissionId && j.IsFinalized)
+                        }).ToListAsync();
 
             return submissions;
         }

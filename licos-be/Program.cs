@@ -157,6 +157,7 @@ builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddHostedService<SubmissionReminderJob>();
 builder.Services.AddHostedService<CompetitionReminderJob>();
 builder.Services.AddHostedService<AppealReminderJob>();
+builder.Services.AddHostedService<JudgeGradingReminderJob>();
 
 // Score Finalize
 builder.Services.AddScoped<IScoreFinalizationRepository, ScoreFinalizationRepository>();

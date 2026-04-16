@@ -667,8 +667,7 @@ public sealed class CompetitionService(
             throw new CompetitionServiceException(StatusCodes.Status403Forbidden);
         }
 
-        var nowUtc = DateTime.UtcNow;
-        var isResultsPublished = IsResultsVisibleForAuthUser(competition.StatusCode, competition.ResultsPublishedAt, nowUtc);
+        var isResultsPublished = IsResultsVisibleForAuthUser(competition.StatusCode);
         var prizes = await _competitionRepository.GetPrizesAsync(competitionId, cancellationToken);
         var mediaItems = await _competitionRepository.GetMediaAsync(competitionId, cancellationToken);
         var filteredGallery = mediaItems
@@ -897,14 +896,15 @@ public sealed class CompetitionService(
             LikeWeightPct = normalized.LikeWeightPct,
             MinTeamMembers = normalized.MinTeamMembers,
             MaxTeamMembers = normalized.MaxTeamMembers,
+            MaxTeams = normalized.MaxTeams,
             RegistrationOpenAt = normalized.RegistrationOpenAt,
             RegistrationCloseAt = normalized.RegistrationCloseAt,
             SubmissionOpenAt = normalized.SubmissionOpenAt,
             SubmissionCloseAt = normalized.SubmissionCloseAt,
+            ExpectedResultsPublishedAt = normalized.ExpectedResultsPublishedAt,
+            AppealReceptionDays = normalized.AppealReceptionDays,
             VotingOpenAt = normalized.VotingOpenAt,
             VotingCloseAt = normalized.VotingCloseAt,
-            ResultsPublishedAt = normalized.ResultsPublishedAt,
-            AppealCloseAt = normalized.AppealCloseAt,
             AwardedAt = null,
             ClosedAt = null,
             ApprovedAt = null,
@@ -1025,7 +1025,7 @@ public sealed class CompetitionService(
         }
 
         if (!TryValidateVotingTimelineAgainstExistingResults(
-                normalized.ResultsPublishedAt,
+                normalized.ExpectedResultsPublishedAt,
                 normalized.VotingCloseAt,
                 out var votingTimelineError))
         {
@@ -1057,14 +1057,15 @@ public sealed class CompetitionService(
         competition.LikeWeightPct = normalized.LikeWeightPct;
         competition.MinTeamMembers = normalized.MinTeamMembers;
         competition.MaxTeamMembers = normalized.MaxTeamMembers;
+        competition.MaxTeams = normalized.MaxTeams;
         competition.RegistrationOpenAt = normalized.RegistrationOpenAt;
         competition.RegistrationCloseAt = normalized.RegistrationCloseAt;
         competition.SubmissionOpenAt = normalized.SubmissionOpenAt;
         competition.SubmissionCloseAt = normalized.SubmissionCloseAt;
+        competition.ExpectedResultsPublishedAt = normalized.ExpectedResultsPublishedAt;
+        competition.AppealReceptionDays = normalized.AppealReceptionDays;
         competition.VotingOpenAt = normalized.VotingOpenAt;
         competition.VotingCloseAt = normalized.VotingCloseAt;
-        competition.ResultsPublishedAt = normalized.ResultsPublishedAt;
-        competition.AppealCloseAt = normalized.AppealCloseAt;
         competition.UpdatedByUserId = currentUserId;
         competition.UpdatedAt = DateTime.UtcNow;
 
@@ -1167,7 +1168,7 @@ public sealed class CompetitionService(
         }
 
         if (!TryValidateVotingTimelineAgainstExistingResults(
-                normalized.ResultsPublishedAt,
+                normalized.ExpectedResultsPublishedAt,
                 normalized.VotingCloseAt,
                 out var votingTimelineError))
         {
@@ -1202,14 +1203,15 @@ public sealed class CompetitionService(
             competition.LikeWeightPct = normalized.LikeWeightPct;
             competition.MinTeamMembers = normalized.MinTeamMembers;
             competition.MaxTeamMembers = normalized.MaxTeamMembers;
+            competition.MaxTeams = normalized.MaxTeams;
             competition.RegistrationOpenAt = normalized.RegistrationOpenAt;
             competition.RegistrationCloseAt = normalized.RegistrationCloseAt;
             competition.SubmissionOpenAt = normalized.SubmissionOpenAt;
             competition.SubmissionCloseAt = normalized.SubmissionCloseAt;
+            competition.ExpectedResultsPublishedAt = normalized.ExpectedResultsPublishedAt;
+            competition.AppealReceptionDays = normalized.AppealReceptionDays;
             competition.VotingOpenAt = normalized.VotingOpenAt;
             competition.VotingCloseAt = normalized.VotingCloseAt;
-            competition.ResultsPublishedAt = normalized.ResultsPublishedAt;
-            competition.AppealCloseAt = normalized.AppealCloseAt;
             competition.UpdatedByUserId = currentUserId;
             competition.UpdatedAt = now;
 
@@ -1840,10 +1842,12 @@ public sealed class CompetitionService(
 
         byte? minTeamMembers = request.MinTeamMembers;
         byte? maxTeamMembers = request.MaxTeamMembers;
+        int? maxTeams = request.MaxTeams;
         if (participationModeCode == ParticipationIndividual)
         {
             minTeamMembers = null;
             maxTeamMembers = null;
+            maxTeams = null;
         }
         else
         {
@@ -1858,6 +1862,12 @@ public sealed class CompetitionService(
                 validationError = "Chế độ TEAM yêu cầu số lượng thành viên tối thiểu >= 1 và tối đa >= tối thiểu.";
                 return false;
             }
+
+            if (maxTeams.HasValue && maxTeams.Value <= 0)
+            {
+                validationError = "Giới hạn số lượng đội tối đa phải là số dương.";
+                return false;
+            }
         }
 
         var registrationOpenAt = EnsureUtc(request.RegistrationOpenAt);
@@ -1866,8 +1876,14 @@ public sealed class CompetitionService(
         var submissionCloseAt = EnsureUtc(request.SubmissionCloseAt);
         var votingOpenAt = request.VotingOpenAt.HasValue ? EnsureUtc(request.VotingOpenAt.Value) : (DateTime?)null;
         var votingCloseAt = request.VotingCloseAt.HasValue ? EnsureUtc(request.VotingCloseAt.Value) : (DateTime?)null;
-        var resultsPublishedAt = request.ResultsPublishedAt.HasValue ? EnsureUtc(request.ResultsPublishedAt.Value) : (DateTime?)null;
-        var appealCloseAt = request.AppealCloseAt.HasValue ? EnsureUtc(request.AppealCloseAt.Value) : (DateTime?)null;
+        var expectedResultsPublishedAt = EnsureUtc(request.ExpectedResultsPublishedAt);
+        var appealReceptionDays = request.AppealReceptionDays;
+
+        if (request.ExpectedResultsPublishedAt == default)
+        {
+            validationError = "Thời gian dự kiến công bố kết quả là bắt buộc.";
+            return false;
+        }
 
         if (registrationOpenAt >= registrationCloseAt)
         {
@@ -1905,27 +1921,21 @@ public sealed class CompetitionService(
             return false;
         }
 
-        if (!resultsPublishedAt.HasValue)
+        if (appealReceptionDays.HasValue && appealReceptionDays.Value <= 0)
         {
-            validationError = "Thời gian công bố kết quả là bắt buộc.";
+            validationError = "Số ngày tiếp nhận khiếu nại phải là số dương.";
             return false;
         }
 
-        if (appealCloseAt.HasValue && appealCloseAt.Value <= resultsPublishedAt.Value)
+        if (expectedResultsPublishedAt < submissionCloseAt)
         {
-            validationError = "Thời gian đóng khiếu nại phải muộn hơn thời gian công bố kết quả.";
+            validationError = "Thời gian dự kiến công bố kết quả phải vào hoặc sau thời gian đóng nộp bài.";
             return false;
         }
 
-        if (resultsPublishedAt.Value < submissionCloseAt)
+        if (votingCloseAt.HasValue && votingCloseAt.Value > expectedResultsPublishedAt)
         {
-            validationError = "Thời gian công bố kết quả phải vào hoặc sau thời gian đóng nộp bài.";
-            return false;
-        }
-
-        if (votingCloseAt.HasValue && votingCloseAt.Value > resultsPublishedAt.Value)
-        {
-            validationError = "Thời gian đóng bình chọn phải vào hoặc trước thời gian công bố kết quả.";
+            validationError = "Thời gian đóng bình chọn phải vào hoặc trước thời gian dự kiến công bố kết quả.";
             return false;
         }
 
@@ -1959,27 +1969,28 @@ public sealed class CompetitionService(
             LikeWeightPct: likeWeightPct,
             MinTeamMembers: minTeamMembers,
             MaxTeamMembers: maxTeamMembers,
+            MaxTeams: maxTeams,
             RegistrationOpenAt: registrationOpenAt,
             RegistrationCloseAt: registrationCloseAt,
             SubmissionOpenAt: submissionOpenAt,
             SubmissionCloseAt: submissionCloseAt,
             VotingOpenAt: votingOpenAt,
             VotingCloseAt: votingCloseAt,
-            ResultsPublishedAt: resultsPublishedAt,
-            AppealCloseAt: appealCloseAt);
+            ExpectedResultsPublishedAt: expectedResultsPublishedAt,
+            AppealReceptionDays: appealReceptionDays);
 
         return true;
     }
 
     private static bool TryValidateVotingTimelineAgainstExistingResults(
-        DateTime? resultsPublishedAt,
+        DateTime expectedResultsPublishedAt,
         DateTime? votingCloseAt,
         out string? validationError)
     {
         validationError = null;
-        if (resultsPublishedAt.HasValue && votingCloseAt.HasValue && votingCloseAt.Value > resultsPublishedAt.Value)
+        if (votingCloseAt.HasValue && votingCloseAt.Value > expectedResultsPublishedAt)
         {
-            validationError = "Thời gian đóng bình chọn phải vào hoặc trước thời gian công bố kết quả.";
+            validationError = "Thời gian đóng bình chọn phải vào hoặc trước thời gian dự kiến công bố kết quả.";
             return false;
         }
 
@@ -2161,7 +2172,8 @@ public sealed class CompetitionService(
     {
         var isMinTeamMembersChanged = competition.MinTeamMembers != normalized.MinTeamMembers;
         var isMaxTeamMembersChanged = competition.MaxTeamMembers != normalized.MaxTeamMembers;
-        if (!isMinTeamMembersChanged && !isMaxTeamMembersChanged)
+        var isMaxTeamsChanged = competition.MaxTeams != normalized.MaxTeams;
+        if (!isMinTeamMembersChanged && !isMaxTeamMembersChanged && !isMaxTeamsChanged)
         {
             return;
         }
@@ -2176,14 +2188,16 @@ public sealed class CompetitionService(
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                $"{TeamSizeRuleLockedAfterSubmissionOpenCode}: Số lượng thành viên tối thiểu và tối đa không thể thay đổi khi trạng thái hiệu dụng là {effectiveStatus}.");
+                $"{TeamSizeRuleLockedAfterSubmissionOpenCode}: MinTeamMembers, MaxTeamMembers và MaxTeams không thể thay đổi khi trạng thái hiệu dụng là {effectiveStatus}.");
         }
 
         var isTighteningMin = normalized.MinTeamMembers.HasValue
             && (!competition.MinTeamMembers.HasValue || normalized.MinTeamMembers.Value > competition.MinTeamMembers.Value);
         var isTighteningMax = normalized.MaxTeamMembers.HasValue
             && (!competition.MaxTeamMembers.HasValue || normalized.MaxTeamMembers.Value < competition.MaxTeamMembers.Value);
-        if (!isTighteningMin && !isTighteningMax)
+        var isTighteningMaxTeams = normalized.MaxTeams.HasValue
+            && (!competition.MaxTeams.HasValue || normalized.MaxTeams.Value < competition.MaxTeams.Value);
+        if (!isTighteningMin && !isTighteningMax && !isTighteningMaxTeams)
         {
             return;
         }
@@ -2206,6 +2220,20 @@ public sealed class CompetitionService(
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
                 $"{TeamSizeRuleTighteningConflictCode}: Yêu cầu thắt chặt số lượng thành viên tối thiểu/tối đa vi phạm quy định của {violatingTeamCount} nhóm tham gia. Không có thay đổi nào được áp dụng.");
+        }
+
+        if (isTighteningMaxTeams && normalized.MaxTeams.HasValue)
+        {
+            var activeTeamCount = await _competitionRepository.CountActiveTeamsAsync(
+                competition.CompetitionId,
+                cancellationToken);
+
+            if (activeTeamCount > normalized.MaxTeams.Value)
+            {
+                throw new CompetitionServiceException(
+                    StatusCodes.Status409Conflict,
+                    $"{TeamSizeRuleTighteningConflictCode}: Yêu cầu giảm MaxTeams xuống {normalized.MaxTeams.Value} nhỏ hơn số lượng đội đang hoạt động ({activeTeamCount}). Không có thay đổi nào được áp dụng.");
+            }
         }
     }
 
@@ -2263,7 +2291,7 @@ public sealed class CompetitionService(
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "Chỉ có thể cập nhật thời gian đóng đăng ký, mở nộp bài, đóng nộp bài, mở bình chọn, đóng bình chọn, công bố kết quả và đóng khiếu nại khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
+                        "Chỉ có thể cập nhật thời gian đóng đăng ký, mở nộp bài, đóng nộp bài, mở bình chọn, đóng bình chọn, dự kiến công bố kết quả và số ngày tiếp nhận khiếu nại khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
                 }
 
                 if (changes.IsRegistrationCloseChanged && normalized.RegistrationCloseAt < competition.RegistrationCloseAt)
@@ -2301,18 +2329,20 @@ public sealed class CompetitionService(
                         "Thời gian đóng bình chọn chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
                 }
 
-                if (changes.IsResultsPublishedChanged && !IsNullableDateMovedLaterOrEqual(competition.ResultsPublishedAt, normalized.ResultsPublishedAt))
+                if (changes.IsExpectedResultsPublishedChanged
+                    && normalized.ExpectedResultsPublishedAt < competition.ExpectedResultsPublishedAt)
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "Thời gian công bố kết quả chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
+                        "Thời gian dự kiến công bố kết quả chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
                 }
 
-                if (changes.IsAppealCloseChanged && !IsNullableDateMovedLaterOrEqual(competition.AppealCloseAt, normalized.AppealCloseAt))
+                if (changes.IsAppealReceptionDaysChanged
+                    && !IsNullableIntMovedLaterOrEqual(competition.AppealReceptionDays, normalized.AppealReceptionDays))
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "Thời gian đóng khiếu nại chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
+                        "Số ngày tiếp nhận khiếu nại chỉ có thể tăng hoặc giữ nguyên khi trạng thái hiệu dụng là REGISTRATION_OPEN.");
                 }
             }
 
@@ -2322,7 +2352,7 @@ public sealed class CompetitionService(
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "Chỉ có thể cập nhật thời gian đóng nộp bài, mở bình chọn, đóng bình chọn, công bố kết quả và đóng khiếu nại khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
+                        "Chỉ có thể cập nhật thời gian đóng nộp bài, mở bình chọn, đóng bình chọn, dự kiến công bố kết quả và số ngày tiếp nhận khiếu nại khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
                 }
 
                 if (changes.IsSubmissionCloseChanged && normalized.SubmissionCloseAt < competition.SubmissionCloseAt)
@@ -2346,18 +2376,20 @@ public sealed class CompetitionService(
                         "Thời gian đóng bình chọn chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
                 }
 
-                if (changes.IsResultsPublishedChanged && !IsNullableDateMovedLaterOrEqual(competition.ResultsPublishedAt, normalized.ResultsPublishedAt))
+                if (changes.IsExpectedResultsPublishedChanged
+                    && normalized.ExpectedResultsPublishedAt < competition.ExpectedResultsPublishedAt)
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "Thời gian công bố kết quả chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
+                        "Thời gian dự kiến công bố kết quả chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
                 }
 
-                if (changes.IsAppealCloseChanged && !IsNullableDateMovedLaterOrEqual(competition.AppealCloseAt, normalized.AppealCloseAt))
+                if (changes.IsAppealReceptionDaysChanged
+                    && !IsNullableIntMovedLaterOrEqual(competition.AppealReceptionDays, normalized.AppealReceptionDays))
                 {
                     return new ConfigurationPolicyViolation(
                         StatusCodes.Status409Conflict,
-                        "Thời gian đóng khiếu nại chỉ có thể được dời lại muộn hơn hoặc giữ nguyên khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
+                        "Số ngày tiếp nhận khiếu nại chỉ có thể tăng hoặc giữ nguyên khi trạng thái hiệu dụng là SUBMISSION_OPEN.");
                 }
             }
         }
@@ -2450,14 +2482,15 @@ public sealed class CompetitionService(
             IsLikeWeightChanged: competition.LikeWeightPct != normalized.LikeWeightPct,
             IsMinTeamMembersChanged: competition.MinTeamMembers != normalized.MinTeamMembers,
             IsMaxTeamMembersChanged: competition.MaxTeamMembers != normalized.MaxTeamMembers,
+            IsMaxTeamsChanged: competition.MaxTeams != normalized.MaxTeams,
             IsRegistrationOpenChanged: competition.RegistrationOpenAt != normalized.RegistrationOpenAt,
             IsRegistrationCloseChanged: competition.RegistrationCloseAt != normalized.RegistrationCloseAt,
             IsSubmissionOpenChanged: competition.SubmissionOpenAt != normalized.SubmissionOpenAt,
             IsSubmissionCloseChanged: competition.SubmissionCloseAt != normalized.SubmissionCloseAt,
             IsVotingOpenChanged: competition.VotingOpenAt != normalized.VotingOpenAt,
             IsVotingCloseChanged: competition.VotingCloseAt != normalized.VotingCloseAt,
-            IsResultsPublishedChanged: competition.ResultsPublishedAt != normalized.ResultsPublishedAt,
-            IsAppealCloseChanged: competition.AppealCloseAt != normalized.AppealCloseAt,
+            IsExpectedResultsPublishedChanged: competition.ExpectedResultsPublishedAt != normalized.ExpectedResultsPublishedAt,
+            IsAppealReceptionDaysChanged: competition.AppealReceptionDays != normalized.AppealReceptionDays,
             IsCriteriaChanged: isCriteriaChanged);
     }
 
@@ -2535,14 +2568,15 @@ public sealed class CompetitionService(
         if (changes.IsLikeWeightChanged) codes.Add("LikeWeightPct");
         if (changes.IsMinTeamMembersChanged) codes.Add("MinTeamMembers");
         if (changes.IsMaxTeamMembersChanged) codes.Add("MaxTeamMembers");
+        if (changes.IsMaxTeamsChanged) codes.Add("MaxTeams");
         if (changes.IsRegistrationOpenChanged) codes.Add("RegistrationOpenAt");
         if (changes.IsRegistrationCloseChanged) codes.Add("RegistrationCloseAt");
         if (changes.IsSubmissionOpenChanged) codes.Add("SubmissionOpenAt");
         if (changes.IsSubmissionCloseChanged) codes.Add("SubmissionCloseAt");
         if (changes.IsVotingOpenChanged) codes.Add("VotingOpenAt");
         if (changes.IsVotingCloseChanged) codes.Add("VotingCloseAt");
-        if (changes.IsResultsPublishedChanged) codes.Add("ResultsPublishedAt");
-        if (changes.IsAppealCloseChanged) codes.Add("AppealCloseAt");
+        if (changes.IsExpectedResultsPublishedChanged) codes.Add("ExpectedResultsPublishedAt");
+        if (changes.IsAppealReceptionDaysChanged) codes.Add("AppealReceptionDays");
         if (changes.IsCriteriaChanged) codes.Add("ScoringCriteria");
 
         return codes;
@@ -2694,6 +2728,11 @@ public sealed class CompetitionService(
         return !current.HasValue || (requested.HasValue && requested.Value >= current.Value);
     }
 
+    private static bool IsNullableIntMovedLaterOrEqual(int? current, int? requested)
+    {
+        return !current.HasValue || (requested.HasValue && requested.Value >= current.Value);
+    }
+
     private static bool TryNormalizeScoringCriteria(
         IReadOnlyCollection<ScoringCriterionUpsertRequest>? criteria,
         string evaluationModeCode,
@@ -2841,10 +2880,13 @@ public sealed class CompetitionService(
             LikeWeightPct = competition.LikeWeightPct,
             MinTeamMembers = competition.MinTeamMembers,
             MaxTeamMembers = competition.MaxTeamMembers,
+            MaxTeams = competition.MaxTeams,
             RegistrationOpenAt = competition.RegistrationOpenAt,
             RegistrationCloseAt = competition.RegistrationCloseAt,
             SubmissionOpenAt = competition.SubmissionOpenAt,
             SubmissionCloseAt = competition.SubmissionCloseAt,
+            ExpectedResultsPublishedAt = competition.ExpectedResultsPublishedAt,
+            AppealReceptionDays = competition.AppealReceptionDays,
             VotingOpenAt = competition.VotingOpenAt,
             VotingCloseAt = competition.VotingCloseAt,
             ResultsPublishedAt = competition.ResultsPublishedAt,
@@ -3009,13 +3051,8 @@ public sealed class CompetitionService(
             && !string.Equals(statusCode, StatusPendingMentorReview, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool IsResultsVisibleForAuthUser(string? statusCode, DateTime? resultsPublishedAt, DateTime nowUtc)
+    private static bool IsResultsVisibleForAuthUser(string? statusCode)
     {
-        if (resultsPublishedAt.HasValue && resultsPublishedAt.Value <= nowUtc)
-        {
-            return true;
-        }
-
         return string.Equals(statusCode, StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
             || string.Equals(statusCode, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)
             || string.Equals(statusCode, StatusAwarding, StringComparison.OrdinalIgnoreCase)
@@ -3441,14 +3478,15 @@ public sealed class CompetitionService(
         bool IsLikeWeightChanged,
         bool IsMinTeamMembersChanged,
         bool IsMaxTeamMembersChanged,
+        bool IsMaxTeamsChanged,
         bool IsRegistrationOpenChanged,
         bool IsRegistrationCloseChanged,
         bool IsSubmissionOpenChanged,
         bool IsSubmissionCloseChanged,
         bool IsVotingOpenChanged,
         bool IsVotingCloseChanged,
-        bool IsResultsPublishedChanged,
-        bool IsAppealCloseChanged,
+        bool IsExpectedResultsPublishedChanged,
+        bool IsAppealReceptionDaysChanged,
         bool IsCriteriaChanged)
     {
         public bool IsTextFieldChanged =>
@@ -3468,6 +3506,7 @@ public sealed class CompetitionService(
             && !IsLikeWeightChanged
             && !IsMinTeamMembersChanged
             && !IsMaxTeamMembersChanged
+            && !IsMaxTeamsChanged
             && !HasAnyTimelineChanged
             && !IsCriteriaChanged;
 
@@ -3478,8 +3517,8 @@ public sealed class CompetitionService(
             || IsSubmissionCloseChanged
             || IsVotingOpenChanged
             || IsVotingCloseChanged
-            || IsResultsPublishedChanged
-            || IsAppealCloseChanged;
+            || IsExpectedResultsPublishedChanged
+            || IsAppealReceptionDaysChanged;
 
         public bool IsDraftOnlyFieldChanged =>
             IsCompetitionCodeChanged
@@ -3507,6 +3546,7 @@ public sealed class CompetitionService(
             || IsLikeWeightChanged
             || IsMinTeamMembersChanged
             || IsMaxTeamMembersChanged
+            || IsMaxTeamsChanged
             || HasAnyTimelineChanged
             || IsCriteriaChanged;
     }
@@ -3528,14 +3568,15 @@ public sealed class CompetitionService(
         decimal LikeWeightPct,
         byte? MinTeamMembers,
         byte? MaxTeamMembers,
+        int? MaxTeams,
         DateTime RegistrationOpenAt,
         DateTime RegistrationCloseAt,
         DateTime SubmissionOpenAt,
         DateTime SubmissionCloseAt,
         DateTime? VotingOpenAt,
         DateTime? VotingCloseAt,
-        DateTime? ResultsPublishedAt,
-        DateTime? AppealCloseAt);
+        DateTime ExpectedResultsPublishedAt,
+        int? AppealReceptionDays);
 
     private sealed record NormalizedScoringCriterion(
         string CriterionCode,

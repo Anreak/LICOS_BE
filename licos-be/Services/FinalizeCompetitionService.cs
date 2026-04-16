@@ -130,7 +130,7 @@ namespace licos_be.Services
 
                 Result = new ResultSummaryDto
                 {
-                    IsPublished = competition.ResultsPublishedAt.HasValue,
+                    IsPublished = IsResultsPublishedByLifecycle(competition.StatusCode),
                     WinnerSubmissionId = null
                 },
 
@@ -305,7 +305,7 @@ namespace licos_be.Services
                 !competition.VotingCloseAt.HasValue ||
                 now >= competition.VotingCloseAt.Value;
 
-            var resultsPublished = competition.ResultsPublishedAt.HasValue;
+            var resultsPublished = IsResultsPublishedByLifecycle(competition.StatusCode);
 
             var totalSubmissions = await _context.Submissions
                 .CountAsync(x => x.CompetitionId == competitionId);
@@ -356,6 +356,14 @@ namespace licos_be.Services
             }
 
             return reasons;
+        }
+
+        private static bool IsResultsPublishedByLifecycle(string? statusCode)
+        {
+            return string.Equals(statusCode, CompetitionStatusCode.StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(statusCode, "APPEAL_OPEN", StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(statusCode, CompetitionStatusCode.Awarding, StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(statusCode, CompetitionStatusCode.Closed, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

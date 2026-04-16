@@ -218,7 +218,7 @@ public sealed class CompetitionStatusUpdateService(
                 ? StatusTransitionDecision.Transition(StatusJudging, "R2_SUBMISSION_TO_JUDGING")
                 : StatusTransitionDecision.NoTransition(),
 
-            StatusJudging => EvaluateJudgingTransition(candidate, nowUtc),
+            StatusJudging => EvaluateJudgingTransition(),
 
             StatusResultsPublished => EvaluateResultsPublishedTransition(candidate),
 
@@ -230,25 +230,10 @@ public sealed class CompetitionStatusUpdateService(
         };
     }
 
-    private static StatusTransitionDecision EvaluateJudgingTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
+    private static StatusTransitionDecision EvaluateJudgingTransition()
     {
-        if (!candidate.ResultsPublishedAt.HasValue)
-        {
-            return StatusTransitionDecision.Warning(
-                warningCode: "MISSING_RESULTS_PUBLISHED_AT",
-                warningMessage: "ResultsPublishedAt must be set for JUDGING to transition to RESULTS_PUBLISHED.");
-        }
-
-        if (HasInvalidAppealTimeline(candidate.ResultsPublishedAt.Value, candidate.AppealCloseAt))
-        {
-            return StatusTransitionDecision.Warning(
-                warningCode: "INVALID_RESULTS_APPEAL_TIMELINE",
-                warningMessage: "AppealCloseAt must be greater than ResultsPublishedAt when AppealCloseAt is set.");
-        }
-
-        return nowUtc >= candidate.ResultsPublishedAt.Value
-            ? StatusTransitionDecision.Transition(StatusResultsPublished, "R3_JUDGING_TO_RESULTS_PUBLISHED")
-            : StatusTransitionDecision.NoTransition();
+        // Results publishing is a manual domain action, not an automatic scheduler transition.
+        return StatusTransitionDecision.NoTransition();
     }
 
     private static StatusTransitionDecision EvaluateResultsPublishedTransition(CompetitionStatusCandidate candidate)
