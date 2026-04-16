@@ -100,21 +100,27 @@ namespace Licos_BE_Test.Services
             }
         }
 
-        [Fact(Skip = "MaxTeams property has been removed from backend schema")]
-        public async Task CreateTeam_UTC_T03_MaxTeamsReached_ThrowsException()
+        [Fact]
+        public async Task CreateTeam_UTC_T03_MaxTeamsReached_CreatesWaitlistedTeam()
         {
             // Arrange
             var options = CreateNewContextOptions();
             var leaderId = Guid.NewGuid();
             var compId = Guid.NewGuid();
+            var existingLeaderId = Guid.NewGuid();
+            var existingTeamId = Guid.NewGuid();
 
             using (var context = new LicosDbContext(options))
             {
                 context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
-                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(10)));
+                context.Users.Add(TestEntityBuilder.MakeUser(existingLeaderId, "Existing Leader", "existing@example.com"));
+                var competition = TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(10), minTeamMembers: 1);
+                context.Competitions.Add(competition);
+                competition.MaxTeams = 1;
                 
-                // Add an existing team to reach quota
-                context.Teams.Add(new Team { CompetitionId = compId, TeamName = "Existing Team", Status = 1, UpdatedAt = DateTime.UtcNow });
+                // Add an existing active team so max team cap is reached
+                context.Teams.Add(TestEntityBuilder.MakeTeam(existingTeamId, compId, "Existing Team", TeamStatusCode.Participating));
+                context.TeamMembers.Add(new TeamMember { TeamId = existingTeamId, UserId = existingLeaderId, IsLeader = true, JoinedAt = DateTime.UtcNow });
                 context.SaveChanges();
             }
 
@@ -131,9 +137,14 @@ namespace Licos_BE_Test.Services
                 };
 
                 // Act & Assert
-                Func<Task> act = async () => await service.CreateTeamAsync(leaderId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>()
-                    .WithMessage("Tên đội đã tồn tại trong cuộc thi này.");
+                var result = await service.CreateTeamAsync(leaderId, dto);
+
+                result.Should().NotBeNull();
+                result.TeamName.Should().Be("Code Ninjas");
+
+                var createdTeam = await context.Teams.FirstOrDefaultAsync(t => t.TeamId == result.TeamId);
+                createdTeam.Should().NotBeNull();
+                createdTeam.Status.Should().Be(TeamStatusCode.Waitlisted);
             }
         }
 

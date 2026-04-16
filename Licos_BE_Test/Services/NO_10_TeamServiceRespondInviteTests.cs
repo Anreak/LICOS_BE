@@ -283,6 +283,69 @@ namespace Licos_BE_Test.Services
                 secondInvite.State.Should().Be(3); 
             }
         }
+
+        [Fact]
+        public async Task RespondInvite_UTC_R08_Accept_WhenMaxTeamsReached_SetsWaitlisted()
+        {
+            // Arrange
+            var options = CreateNewContextOptions();
+            var targetUserId = Guid.NewGuid();
+            var teamId = Guid.NewGuid();
+            var otherLeaderId = Guid.NewGuid();
+            var otherTeamId = Guid.NewGuid();
+            var compId = Guid.NewGuid();
+
+            using (var context = new LicosDbContext(options))
+            {
+                context.Users.Add(TestEntityBuilder.MakeUser(targetUserId, "Target User", "r9_target@t.com"));
+                context.Users.Add(TestEntityBuilder.MakeUser(otherLeaderId, "Other Leader", "r9_leader@t.com"));
+
+                var competition = TestEntityBuilder.MakeCompetition(compId, minTeamMembers: 2, registrationCloseAt: DateTime.Now.AddDays(10));
+                competition.MaxTeams = 1;
+                context.Competitions.Add(competition);
+
+                // Team being accepted into (currently Draft with 1 member)
+                var team = TestEntityBuilder.MakeTeam(teamId, compId, "Alpha", TeamStatusCode.Draft);
+                context.Teams.Add(team);
+                context.TeamMembers.Add(new TeamMember { TeamId = teamId, UserId = Guid.NewGuid(), IsLeader = true, JoinedAt = DateTime.UtcNow });
+                context.TeamInvites.Add(new TeamInvite { TeamId = teamId, ReceiverId = targetUserId, State = 0, InvitedAt = DateTime.UtcNow });
+
+                // Existing active team to fill MaxTeams
+                var otherTeam = TestEntityBuilder.MakeTeam(otherTeamId, compId, "Beta", TeamStatusCode.Participating);
+                context.Teams.Add(otherTeam);
+                context.TeamMembers.Add(new TeamMember { TeamId = otherTeamId, UserId = otherLeaderId, IsLeader = true, JoinedAt = DateTime.UtcNow });
+
+                context.SaveChanges();
+            }
+
+            using (var context = new LicosDbContext(options))
+            {
+                var service = new TeamService(
+                    new TeamRepository(context),
+                    new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object,
+                    new UserRepository(context),
+                    new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object,
+                    new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object,
+                    new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
+
+                var dto = new RespondInviteDto { State = 1 }; // Accept
+
+                // Act
+                await service.RespondInviteAsync(targetUserId, teamId, dto);
+
+                // Assert
+                var invite = await context.TeamInvites.FirstOrDefaultAsync(ti => ti.TeamId == teamId && ti.ReceiverId == targetUserId);
+                invite.Should().NotBeNull();
+                invite.State.Should().Be(1);
+
+                var member = await context.TeamMembers.FirstOrDefaultAsync(tm => tm.TeamId == teamId && tm.UserId == targetUserId);
+                member.Should().NotBeNull();
+
+                var updatedTeam = await context.Teams.FindAsync(teamId);
+                updatedTeam.Should().NotBeNull();
+                updatedTeam.Status.Should().Be(TeamStatusCode.Waitlisted);
+            }
+        }
     }
 }
 
