@@ -10,9 +10,9 @@ namespace licos_be.BackgroundJobs
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<JudgeGradingReminderJob> _logger;
 
-        // config
-        private readonly TimeSpan _interval = TimeSpan.FromMinutes(1);   // chạy mỗi 10 phút
-        private readonly TimeSpan _reminderWindow = TimeSpan.FromHours(10); // nhắc trước 6h
+        // FIX: comment khớp với giá trị thực
+        private readonly TimeSpan _interval = TimeSpan.FromMinutes(10);  // chạy mỗi 10 phút
+        private readonly TimeSpan _reminderWindow = TimeSpan.FromHours(6);     // nhắc trước 6 giờ
 
         public JudgeGradingReminderJob(
             IServiceScopeFactory scopeFactory,
@@ -24,30 +24,29 @@ namespace licos_be.BackgroundJobs
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogInformation("JudgeGradingReminderJob started");
+            _logger.LogInformation("JudgeGradingReminderJob started. Interval={Interval}, Window={Window}",
+                _interval, _reminderWindow);
 
             while (!stoppingToken.IsCancellationRequested)
             {
                 try
                 {
                     using var scope = _scopeFactory.CreateScope();
-
                     var notificationService = scope.ServiceProvider
                         .GetRequiredService<INotificationService>();
 
-                    _logger.LogInformation("Running judge grading reminder job...");
+                    _logger.LogInformation("Running judge grading reminder at {Time}", DateTime.UtcNow);
 
                     await notificationService
                         .SendJudgeGradingDeadlineReminderAsync(_reminderWindow);
 
-                    _logger.LogInformation("Judge reminder job completed");
+                    _logger.LogInformation("Judge reminder job completed at {Time}", DateTime.UtcNow);
                 }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Error in JudgeGradingReminderJob");
                 }
 
-                // delay
                 await Task.Delay(_interval, stoppingToken);
             }
 
