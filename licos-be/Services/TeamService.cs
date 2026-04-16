@@ -142,25 +142,72 @@ public class TeamService : ITeamService
             await _teamRepo.UpdateTeamInviteAsync(existingInvite);
         }
 
+        team.QualifiedAt = DateTime.UtcNow;
+
         // Promotion check (in case MinTeamMembers is 1)
         if (competition.MinTeamMembers.HasValue && 1 >= competition.MinTeamMembers.Value)
         {
-            team.Status = TeamStatusCode.Participating; // Participating
-            if (participant != null)
+            int retries = 3;
+            bool saved = false;
+
+            while (retries > 0 && !saved)
             {
-                participant.RegistrationStatusCode = ParticipantRegistrationStatus.Approved;
-                await _participantRepo.UpdateParticipantAsync(participant);
+                try
+                {
+                    var currentActiveTeamCount = await _teamRepo.GetActiveTeamCountByCompetitionIdAsync(dto.CompetitionId);
+                    
+                    if (competition.MaxTeams.HasValue && currentActiveTeamCount >= competition.MaxTeams.Value)
+                    {
+                        team.Status = TeamStatusCode.Waitlisted;
+                        team.QualifiedAt = DateTime.UtcNow; 
+                        if (participant != null && participant.RegistrationStatusCode == ParticipantRegistrationStatus.Approved)
+                        {
+                            participant.RegistrationStatusCode = ParticipantRegistrationStatus.Registered;
+                        }
+                    }
+                    else
+                    {
+                        team.Status = TeamStatusCode.Participating;
+                        _teamRepo.MarkCompetitionRowVersionAsModified(competition);
+                        
+                        if (participant != null)
+                        {
+                            participant.RegistrationStatusCode = ParticipantRegistrationStatus.Approved;
+                            await _participantRepo.UpdateParticipantAsync(participant);
+                        }
+                    }
+
+                    await _teamRepo.SaveChangesAsync();
+                    saved = true;
+                }
+                catch (DbUpdateConcurrencyException ex)
+                {
+                    retries--;
+                    if (retries == 0) throw new InvalidOperationException("Hệ thống đang bận vì có quá nhiều lượt tham gia, vui lòng thử lại sau.");
+
+                    var entry = ex.Entries.FirstOrDefault(e => e.Entity is Competition);
+                    if (entry == null) throw;
+
+                    await entry.ReloadAsync();
+                }
+                catch (DbUpdateException)
+                {
+                    throw new InvalidOperationException("Tên đội đã tồn tại trong cuộc thi này.");
+                }
+            }
+        }
+        else
+        {
+            try
+            {
+                await _teamRepo.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                throw new InvalidOperationException("Tên đội đã tồn tại trong cuộc thi này.");
             }
         }
 
-        try
-        {
-            await _teamRepo.SaveChangesAsync();
-        }
-        catch (DbUpdateException)
-        {
-            throw new InvalidOperationException("Tên đội đã tồn tại trong cuộc thi này.");
-        }
         return MapToDto(team);
     }
 
@@ -429,9 +476,11 @@ public class TeamService : ITeamService
 
         // Status Demotion
         int acceptedCount = team.TeamMembers.Count(tm => tm.UserId != userId);
+        bool wasParticipating = team.Status == TeamStatusCode.Participating;
+
         if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value)
         {
-            if (team.Status == TeamStatusCode.Participating && team.CompetitionId != Guid.Empty)
+            if (wasParticipating && team.CompetitionId != Guid.Empty)
             {
                 foreach (var tm in team.TeamMembers.Where(m => m.UserId != userId))
                 {
@@ -444,9 +493,15 @@ public class TeamService : ITeamService
                 }
             }
             team.Status = TeamStatusCode.Draft; // Draft
+            team.QualifiedAt = null;
         }
 
         await _teamRepo.SaveChangesAsync();
+
+        if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value && wasParticipating && team.CompetitionId != Guid.Empty)
+        {
+            await PromoteNextWaitlistedTeamAsync(team.CompetitionId);
+        }
         
         // Notify the removed member separately to trigger redirection
         await _notificationService.SendToUser(userId, new { 
@@ -524,27 +579,75 @@ public class TeamService : ITeamService
             int newAcceptedCount = team.TeamMembers.Count + 1; // +1 for the newly accepted member
             if (team.Competition?.MinTeamMembers.HasValue == true && newAcceptedCount >= team.Competition.MinTeamMembers.Value)
             {
-                bool wasDraft = team.Status != TeamStatusCode.Participating;
-                team.Status = TeamStatusCode.Participating; // Participating
+                bool wasDraft = team.Status != TeamStatusCode.Participating && team.Status != TeamStatusCode.Waitlisted;
 
                 if (wasDraft)
                 {
-                    foreach (var tm in team.TeamMembers)
+                    int retries = 3;
+                    bool saved = false;
+
+                    while (retries > 0 && !saved)
                     {
-                        var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
-                        if (p != null)
+                        try
                         {
-                            p.RegistrationStatusCode = ParticipantRegistrationStatus.Approved;
-                            await _participantRepo.UpdateParticipantAsync(p);
+                            var currentActiveTeamCount = await _teamRepo.GetActiveTeamCountByCompetitionIdAsync(team.CompetitionId);
+                            
+                            if (team.Competition.MaxTeams.HasValue && currentActiveTeamCount >= team.Competition.MaxTeams.Value)
+                            {
+                                team.Status = TeamStatusCode.Waitlisted;
+                                team.QualifiedAt = DateTime.UtcNow;
+
+                                if (newlyEnrolled != null && newlyEnrolled.RegistrationStatusCode == ParticipantRegistrationStatus.Approved)
+                                {
+                                    newlyEnrolled.RegistrationStatusCode = ParticipantRegistrationStatus.Registered;
+                                }
+                            }
+                            else
+                            {
+                                team.Status = TeamStatusCode.Participating;
+                                team.QualifiedAt = DateTime.UtcNow;
+                                _teamRepo.MarkCompetitionRowVersionAsModified(team.Competition);
+
+                                foreach (var tm in team.TeamMembers)
+                                {
+                                    var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
+                                    if (p != null)
+                                    {
+                                        p.RegistrationStatusCode = ParticipantRegistrationStatus.Approved;
+                                        await _participantRepo.UpdateParticipantAsync(p);
+                                    }
+                                }
+
+                                if (newlyEnrolled != null)
+                                {
+                                    newlyEnrolled.RegistrationStatusCode = ParticipantRegistrationStatus.Approved;
+                                    await _participantRepo.UpdateParticipantAsync(newlyEnrolled);
+                                }
+                            }
+
+                            await _teamRepo.SaveChangesAsync();
+                            saved = true;
+                        }
+                        catch (DbUpdateConcurrencyException ex)
+                        {
+                            retries--;
+                            if (retries == 0) throw new InvalidOperationException("Hệ thống đang bận vì có quá nhiều lượt tham gia, vui lòng thử lại sau.");
+
+                            var entry = ex.Entries.FirstOrDefault(e => e.Entity is Competition);
+                            if (entry == null) throw;
+
+                            await entry.ReloadAsync();
                         }
                     }
                 }
-
-                if (newlyEnrolled != null)
+                else
                 {
-                    newlyEnrolled.RegistrationStatusCode = ParticipantRegistrationStatus.Approved;
-                    await _participantRepo.UpdateParticipantAsync(newlyEnrolled);
+                    await _teamRepo.SaveChangesAsync();
                 }
+            }
+            else
+            {
+                await _teamRepo.SaveChangesAsync();
             }
         }
         else if (dto.State == (byte)InviteState.Declined) // Decline
@@ -596,9 +699,11 @@ public class TeamService : ITeamService
 
         // Status Demotion
         int acceptedCount = team.TeamMembers.Count(tm => tm.UserId != userId);
+        bool wasParticipating = team.Status == TeamStatusCode.Participating;
+
         if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value)
         {
-            if (team.Status == TeamStatusCode.Participating && team.CompetitionId != Guid.Empty)
+            if (wasParticipating && team.CompetitionId != Guid.Empty)
             {
                 foreach (var tm in team.TeamMembers.Where(m => m.UserId != userId))
                 {
@@ -611,9 +716,15 @@ public class TeamService : ITeamService
                 }
             }
             team.Status = TeamStatusCode.Draft; // Draft
+            team.QualifiedAt = null;
         }
 
         await _teamRepo.SaveChangesAsync();
+
+        if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value && wasParticipating && team.CompetitionId != Guid.Empty)
+        {
+            await PromoteNextWaitlistedTeamAsync(team.CompetitionId);
+        }
         await BroadcastTeamUpdatedAsync(teamId, userId);
     }
 
@@ -781,6 +892,53 @@ public class TeamService : ITeamService
                     AvatarUrl = ti.Receiver?.AvatarUrl
                 }).ToList() : new List<TeamPendingInviteDto>()
         };
+    }
+
+    public async Task PromoteNextWaitlistedTeamAsync(Guid competitionId)
+    {
+        int retries = 3;
+        bool isPromoted = false;
+        while (retries > 0 && !isPromoted)
+        {
+            try
+            {
+                var competition = await _teamRepo.GetCompetitionByIdAsync(competitionId);
+                if (competition == null || !competition.MaxTeams.HasValue) return;
+
+                var currentActiveTeamCount = await _teamRepo.GetActiveTeamCountByCompetitionIdAsync(competitionId);
+                if (currentActiveTeamCount >= competition.MaxTeams.Value) return;
+
+                var oldestWaitlistedTeam = await _teamRepo.GetOldestWaitlistedTeamAsync(competitionId);
+                if (oldestWaitlistedTeam == null) return;
+
+                oldestWaitlistedTeam.Status = TeamStatusCode.Participating;
+
+                // Update row version to prevent concurrency issues
+                _teamRepo.MarkCompetitionRowVersionAsModified(competition);
+
+                // Ensure participants are properly updated
+                foreach (var tm in oldestWaitlistedTeam.TeamMembers)
+                {
+                    var p = await _participantRepo.GetParticipantAsync(competitionId, tm.UserId);
+                    if (p != null && p.RegistrationStatusCode == ParticipantRegistrationStatus.Registered)
+                    {
+                        p.RegistrationStatusCode = ParticipantRegistrationStatus.Approved;
+                        await _participantRepo.UpdateParticipantAsync(p);
+                    }
+                }
+
+                await _teamRepo.SaveChangesAsync();
+                isPromoted = true;
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                retries--;
+                if (retries == 0) break; // don't infinite loop
+
+                // CRITICAL: Clear EF's memory so it fetches the NEXT waitlisted team accurately
+                _teamRepo.ClearTracking();
+            }
+        }
     }
 }
 

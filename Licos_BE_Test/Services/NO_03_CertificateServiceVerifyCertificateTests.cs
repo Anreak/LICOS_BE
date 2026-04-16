@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Licos_BE_Test.Services
 {
-    public class CertificateServiceTests
+    public class NO_03_CertificateServiceVerifyCertificateTests
     {
         private readonly Mock<ICertificateRepository> _certificateRepositoryMock;
         private readonly Mock<IMediaService> _mediaServiceMock;
@@ -22,7 +22,7 @@ namespace Licos_BE_Test.Services
         private readonly Mock<IConfiguration> _configurationMock;
         private readonly CertificateService _service;
 
-        public CertificateServiceTests()
+        public NO_03_CertificateServiceVerifyCertificateTests()
         {
             _certificateRepositoryMock = new Mock<ICertificateRepository>();
             _mediaServiceMock = new Mock<IMediaService>();

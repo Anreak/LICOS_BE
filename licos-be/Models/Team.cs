@@ -19,6 +19,8 @@ public partial class Team
 
     public DateTime UpdatedAt { get; set; }
 
+    public DateTime? QualifiedAt { get; set; }
+
     [System.ComponentModel.DataAnnotations.Timestamp]
     public byte[] RowVersion { get; set; } = null!;
 
