@@ -14,7 +14,7 @@ using Licos_BE_Test;
 
 namespace Licos_BE_Test.Services
 {
-    public class TeamServiceRespondInviteTests
+    public class NO_10_TeamServiceRespondInviteTests
     {
         private DbContextOptions<LicosDbContext> CreateNewContextOptions()
         {
