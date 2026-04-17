@@ -33,6 +33,9 @@ public interface ITeamRepository
     Task<IEnumerable<TeamMember>> GetTeamMembersInCompetitionAsync(Guid competitionId);
     Task<IEnumerable<TeamMember>> GetTeamMembersByTeamIdAsync(Guid teamId);
     void MarkTeamRowVersionAsModified(Team team);
+    void MarkCompetitionRowVersionAsModified(Competition competition);
+    void ClearTracking();
+    Task<Team?> GetOldestWaitlistedTeamAsync(Guid competitionId);
 
     Task SaveChangesAsync();
 }

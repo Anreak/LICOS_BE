@@ -1,288 +1,202 @@
-using System;
-using System.Linq;
-using System.Threading.Tasks;
-using FluentAssertions;
-using licos_be.Interfaces;
+﻿using FluentAssertions;
 using licos_be.Constants;
+using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Repositories;
+using licos_be.Interfaces.Services;
 using licos_be.Models;
-using licos_be.DTOs;
-using licos_be.Repositories;
 using licos_be.Services;
-using Microsoft.EntityFrameworkCore;
-using Xunit;
+using Moq;
 
-using Licos_BE_Test;
+namespace Licos_BE_Test;
 
-namespace Licos_BE_Test.Services
+public class TeamServiceTests
 {
-    public class TeamServiceTests
+    [Fact]
+    public async Task GetTeamAsync_TeamDoesNotExist_ReturnsNull()
     {
-        private DbContextOptions<LicosDbContext> CreateNewContextOptions()
+        // Arrange
+        var viewerId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
+
+        var teamRepoMock = new Mock<ITeamRepository>();
+        teamRepoMock
+            .Setup(repo => repo.GetTeamWithMembersAndCompetitionAsync(teamId))
+            .ReturnsAsync((Team?)null);
+
+        var service = CreateService(teamRepoMock.Object, Mock.Of<IParticipantRepository>());
+
+        // Act
+        var result = await service.GetTeamAsync(viewerId, teamId);
+
+        // Assert
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetTeamAsync_ViewerIsNotMemberAndHasNoPendingInvite_ThrowsUnauthorizedAccessException()
+    {
+        // Arrange
+        var viewerId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
+        var team = CreateTeam(teamId, Guid.NewGuid());
+
+        team.TeamMembers.Add(new TeamMember { UserId = Guid.NewGuid() });
+        team.TeamInvites.Add(new TeamInvite { ReceiverId = Guid.NewGuid(), State = 1 });
+
+        var teamRepoMock = new Mock<ITeamRepository>();
+        teamRepoMock
+            .Setup(repo => repo.GetTeamWithMembersAndCompetitionAsync(teamId))
+            .ReturnsAsync(team);
+
+        var participantRepoMock = new Mock<IParticipantRepository>();
+
+        var service = CreateService(teamRepoMock.Object, participantRepoMock.Object);
+
+        // Act
+        Func<Task> act = async () => await service.GetTeamAsync(viewerId, teamId);
+
+        // Assert
+        await act.Should().ThrowAsync<UnauthorizedAccessException>()
+            .WithMessage("Bạn không có quyền xem thông tin đội này.");
+
+        participantRepoMock.Verify(
+            repo => repo.GetParticipantAsync(It.IsAny<Guid>(), It.IsAny<Guid>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task GetTeamAsync_ViewerHasPendingInvite_ReturnsTeamDtoWithPendingInviteFlag()
+    {
+        // Arrange
+        var viewerId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
+        var competitionId = Guid.NewGuid();
+        var team = CreateTeam(teamId, competitionId);
+
+        team.TeamName = "Alpha Team";
+        team.TeamInvites.Add(new TeamInvite { ReceiverId = viewerId, State = 0 });
+
+        var teamRepoMock = new Mock<ITeamRepository>();
+        teamRepoMock
+            .Setup(repo => repo.GetTeamWithMembersAndCompetitionAsync(teamId))
+            .ReturnsAsync(team);
+
+        var participantRepoMock = new Mock<IParticipantRepository>();
+        participantRepoMock
+            .Setup(repo => repo.GetParticipantAsync(competitionId, viewerId))
+            .ReturnsAsync((CompetitionParticipant?)null);
+
+        var service = CreateService(teamRepoMock.Object, participantRepoMock.Object);
+
+        // Act
+        var result = await service.GetTeamAsync(viewerId, teamId);
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.TeamId.Should().Be(teamId);
+        result.CompetitionId.Should().Be(competitionId);
+        result.TeamName.Should().Be("Alpha Team");
+        result.HasPendingInvite.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetTeamAsync_ViewerIsDisqualified_ThrowsUnauthorizedAccessException()
+    {
+        // Arrange
+        var viewerId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
+        var competitionId = Guid.NewGuid();
+        var team = CreateTeam(teamId, competitionId);
+
+        team.TeamMembers.Add(new TeamMember { UserId = viewerId });
+
+        var teamRepoMock = new Mock<ITeamRepository>();
+        teamRepoMock
+            .Setup(repo => repo.GetTeamWithMembersAndCompetitionAsync(teamId))
+            .ReturnsAsync(team);
+
+        var participantRepoMock = new Mock<IParticipantRepository>();
+        participantRepoMock
+            .Setup(repo => repo.GetParticipantAsync(competitionId, viewerId))
+            .ReturnsAsync(new CompetitionParticipant
+            {
+                CompetitionId = competitionId,
+                UserId = viewerId,
+                RegistrationStatusCode = ParticipantRegistrationStatus.Disqualified,
+            });
+
+        var service = CreateService(teamRepoMock.Object, participantRepoMock.Object);
+
+        // Act
+        Func<Task> act = async () => await service.GetTeamAsync(viewerId, teamId);
+
+        // Assert
+        await act.Should().ThrowAsync<UnauthorizedAccessException>()
+            .WithMessage("Bạn đã bị loại khỏi cuộc thi này và không thể truy cập các tính năng của đội.");
+    }
+
+    [Fact]
+    public async Task GetTeamAsync_ViewerIsMemberAndNotDisqualified_ReturnsTeamDtoWithoutPendingInviteFlag()
+    {
+        // Arrange
+        var viewerId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
+        var competitionId = Guid.NewGuid();
+        var team = CreateTeam(teamId, competitionId);
+
+        team.TeamMembers.Add(new TeamMember { UserId = viewerId, IsLeader = true });
+
+        var teamRepoMock = new Mock<ITeamRepository>();
+        teamRepoMock
+            .Setup(repo => repo.GetTeamWithMembersAndCompetitionAsync(teamId))
+            .ReturnsAsync(team);
+
+        var participantRepoMock = new Mock<IParticipantRepository>();
+        participantRepoMock
+            .Setup(repo => repo.GetParticipantAsync(competitionId, viewerId))
+            .ReturnsAsync(new CompetitionParticipant
+            {
+                CompetitionId = competitionId,
+                UserId = viewerId,
+                RegistrationStatusCode = ParticipantRegistrationStatus.Registered,
+            });
+
+        var service = CreateService(teamRepoMock.Object, participantRepoMock.Object);
+
+        // Act
+        var result = await service.GetTeamAsync(viewerId, teamId);
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.HasPendingInvite.Should().BeFalse();
+
+        participantRepoMock.Verify(
+            repo => repo.GetParticipantAsync(competitionId, viewerId),
+            Times.Once);
+    }
+
+    private static Team CreateTeam(Guid teamId, Guid competitionId)
+    {
+        return new Team
         {
-            return new DbContextOptionsBuilder<LicosDbContext>()
-                .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString(), b => b.EnableNullChecks(false))
-                .Options;
-        }
+            TeamId = teamId,
+            CompetitionId = competitionId,
+            TeamName = "Team Name",
+            TeamMembers = new List<TeamMember>(),
+            TeamInvites = new List<TeamInvite>(),
+        };
+    }
 
-        [Fact]
-        public async Task CreateTeam_UTC_T01_ValidDraft_ReturnsTeamEntity()
-        {
-            // Arrange
-            var options = CreateNewContextOptions();
-            var leaderId = Guid.NewGuid();
-            var compId = Guid.NewGuid();
-
-            using (var context = new LicosDbContext(options))
-            {
-                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
-                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(10)));
-                context.SaveChanges();
-            }
-
-            using (var context = new LicosDbContext(options))
-            {
-                var teamRepo = new TeamRepository(context);
-                var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
-
-                var dto = new TeamCreateDto
-                {
-                    CompetitionId = compId,
-                    TeamName = "Code Ninjas",
-                    Description = "Valid test team"
-                };
-
-                // Act
-                var result = await service.CreateTeamAsync(leaderId, dto);
-
-                // Assert
-                result.Should().NotBeNull();
-                result.TeamName.Should().Be("Code Ninjas");
-                
-                var teamInDb = await context.Teams.Include(t => t.TeamMembers).FirstOrDefaultAsync(t => t.TeamId == result.TeamId);
-                teamInDb.Should().NotBeNull();
-                teamInDb.TeamName.Should().Be("Code Ninjas");
-                teamInDb.TeamMembers.Should().ContainSingle();
-                teamInDb.TeamMembers.First().UserId.Should().Be(leaderId);
-            }
-        }
-
-        [Fact]
-        public async Task CreateTeam_UTC_T02_NullTeamName_ThrowsException()
-        {
-            // Arrange
-            var options = CreateNewContextOptions();
-            var leaderId = Guid.NewGuid();
-            var compId = Guid.NewGuid();
-
-            using (var context = new LicosDbContext(options))
-            {
-                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
-                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(10)));
-                context.SaveChanges();
-            }
-
-            using (var context = new LicosDbContext(options))
-            {
-                var teamRepo = new TeamRepository(context);
-                var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
-
-                var dto = new TeamCreateDto
-                {
-                    CompetitionId = compId,
-                    TeamName = string.Empty // Null / Empty
-                };
-
-                // Act & Assert
-                Func<Task> act = async () => await service.CreateTeamAsync(leaderId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>(); 
-            }
-        }
-
-        [Fact(Skip = "MaxTeams property has been removed from backend schema")]
-        public async Task CreateTeam_UTC_T03_MaxTeamsReached_ThrowsException()
-        {
-            // Arrange
-            var options = CreateNewContextOptions();
-            var leaderId = Guid.NewGuid();
-            var compId = Guid.NewGuid();
-
-            using (var context = new LicosDbContext(options))
-            {
-                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
-                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(10)));
-                
-                // Add an existing team to reach quota
-                context.Teams.Add(new Team { CompetitionId = compId, TeamName = "Existing Team", Status = 1, UpdatedAt = DateTime.UtcNow });
-                context.SaveChanges();
-            }
-
-            using (var context = new LicosDbContext(options))
-            {
-                var teamRepo = new TeamRepository(context);
-                var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
-
-                var dto = new TeamCreateDto
-                {
-                    CompetitionId = compId,
-                    TeamName = "Code Ninjas"
-                };
-
-                // Act & Assert
-                Func<Task> act = async () => await service.CreateTeamAsync(leaderId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>()
-                    .WithMessage("Tên đội đã tồn tại trong cuộc thi này.");
-            }
-        }
-
-        [Fact]
-        public async Task CreateTeam_UTC_T04_CompetitionEnded_ThrowsException()
-        {
-            // Arrange
-            var options = CreateNewContextOptions();
-            var leaderId = Guid.NewGuid();
-            var compId = Guid.NewGuid();
-
-            using (var context = new LicosDbContext(options))
-            {
-                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
-                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(-1)));
-                context.SaveChanges();
-            }
-
-            using (var context = new LicosDbContext(options))
-            {
-                var teamRepo = new TeamRepository(context);
-                var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
-
-                var dto = new TeamCreateDto
-                {
-                    CompetitionId = compId,
-                    TeamName = "Code Ninjas"
-                };
-
-                // Act & Assert
-                Func<Task> act = async () => await service.CreateTeamAsync(leaderId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>()
-                    .WithMessage("Đã hết hạn đăng ký.");
-            }
-        }
-
-        [Fact]
-        public async Task CreateTeam_UTC_T05_NotTeamOnly_ThrowsException()
-        {
-            // Arrange
-            var options = CreateNewContextOptions();
-            var leaderId = Guid.NewGuid();
-            var compId = Guid.NewGuid();
-
-            using (var context = new LicosDbContext(options))
-            {
-                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
-                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(10)));
-                context.SaveChanges();
-            }
-
-            using (var context = new LicosDbContext(options))
-            {
-                var teamRepo = new TeamRepository(context);
-                var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
-
-                var dto = new TeamCreateDto
-                {
-                    CompetitionId = compId,
-                    TeamName = "Code Ninjas"
-                };
-
-                // Act
-                var result = await service.CreateTeamAsync(leaderId, dto);
-
-                // Assert
-                result.Should().NotBeNull();
-                result.TeamName.Should().Be("Code Ninjas"); // Original provided name is kept
-            }
-        }
-
-        [Fact]
-        public async Task CreateTeam_UTC_T06_InvalidCompetition_ThrowsException()
-        {
-            // Arrange
-            var options = CreateNewContextOptions();
-            var leaderId = Guid.NewGuid();
-
-            using (var context = new LicosDbContext(options))
-            {
-                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
-                context.SaveChanges();
-                // No Competition added
-            }
-
-            using (var context = new LicosDbContext(options))
-            {
-                var teamRepo = new TeamRepository(context);
-                var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
-
-                var dto = new TeamCreateDto
-                {
-                    CompetitionId = Guid.NewGuid(), // Invalid/Not Exists
-                    TeamName = "Code Ninjas"
-                };
-
-                // Act & Assert
-                Func<Task> act = async () => await service.CreateTeamAsync(leaderId, dto);
-                await act.Should().ThrowAsync<KeyNotFoundException>();
-            }
-        }
-
-        [Fact]
-        public async Task CreateTeam_UTC_T07_AlreadyInTeam_ThrowsException()
-        {
-            // Arrange
-            var options = CreateNewContextOptions();
-            var leaderId = Guid.NewGuid();
-            var compId = Guid.NewGuid();
-            var existingTeamId = Guid.NewGuid();
-
-            using (var context = new LicosDbContext(options))
-            {
-                context.Users.Add(TestEntityBuilder.MakeUser(leaderId, "Test User", "test@example.com"));
-                context.Competitions.Add(TestEntityBuilder.MakeCompetition(compId, registrationCloseAt: DateTime.Now.AddDays(10)));
-                
-                // Add the user to an existing team for this competition
-                var existingTeam = TestEntityBuilder.MakeTeam(existingTeamId, compId, "Alpha");
-                context.Teams.Add(existingTeam);
-                context.TeamMembers.Add(new TeamMember { TeamId = existingTeamId, UserId = leaderId });
-                
-                context.SaveChanges();
-            }
-
-            using (var context = new LicosDbContext(options))
-            {
-                var teamRepo = new TeamRepository(context);
-                var notifRepo = new NotificationRepository(context);
-                var service = new TeamService(teamRepo, new Moq.Mock<licos_be.Interfaces.IServices.INotificationService>().Object, new UserRepository(context), new Moq.Mock<licos_be.Interfaces.Services.IParticipantService>().Object, new Moq.Mock<licos_be.Interfaces.Repositories.IParticipantRepository>().Object, new Moq.Mock<licos_be.Interfaces.IServices.IChatService>().Object);
-
-                var dto = new TeamCreateDto
-                {
-                    CompetitionId = compId,
-                    TeamName = "Code Ninjas" // Trying to create another team
-                };
-
-                // Act & Assert
-                Func<Task> act = async () => await service.CreateTeamAsync(leaderId, dto);
-                await act.Should().ThrowAsync<InvalidOperationException>()
-                    .WithMessage("Người dùng đã tham gia một đội khác trong cuộc thi này.");
-            }
-        }
+    private static TeamService CreateService(
+        ITeamRepository teamRepository,
+        IParticipantRepository participantRepository)
+    {
+        return new TeamService(
+            teamRepository,
+            new Mock<INotificationService>().Object,
+            new Mock<IUserRepository>().Object,
+            new Mock<IParticipantService>().Object,
+            participantRepository,
+            new Mock<IChatService>().Object);
     }
 }
-
-
-
-
-

@@ -14,7 +14,7 @@ using Licos_BE_Test;
 
 namespace Licos_BE_Test.Services
 {
-    public class TeamServiceDeleteTeamTests
+    public class NO_30_TeamServiceDeleteTeamTests
     {
         private DbContextOptions<LicosDbContext> CreateNewContextOptions()
         {

@@ -5,6 +5,7 @@ using licos_be.Models;
 using licos_be.Repositories;
 using licos_be.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,12 +16,13 @@ using Licos_BE_Test;
 
 namespace Licos_BE_Test.Services
 {
-    public class TeamServiceUpdateTeamTests
+    public class NO_29_TeamServiceUpdateTeamTests
     {
         private DbContextOptions<LicosDbContext> CreateNewContextOptions()
         {
             return new DbContextOptionsBuilder<LicosDbContext>()
                 .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString(), b => b.EnableNullChecks(false))
+                .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
                 .Options;
         }
 

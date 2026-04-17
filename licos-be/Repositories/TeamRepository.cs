@@ -168,6 +168,25 @@ public class TeamRepository : ITeamRepository
         _context.Entry(team).Property("RowVersion").IsModified = true;
     }
 
+    public void MarkCompetitionRowVersionAsModified(Competition competition)
+    {
+        competition.UpdatedAt = DateTime.UtcNow;
+        _context.Entry(competition).Property("RowVersion").IsModified = true;
+    }
+
+    public void ClearTracking()
+    {
+        _context.ChangeTracker.Clear();
+    }
+
+    public async Task<Team?> GetOldestWaitlistedTeamAsync(Guid competitionId)
+    {
+        return await _context.Teams
+            .Where(t => t.CompetitionId == competitionId && t.Status == TeamStatusCode.Waitlisted)
+            .OrderBy(t => t.QualifiedAt)
+            .FirstOrDefaultAsync();
+    }
+
     public async Task SaveChangesAsync()
     {
         await _context.SaveChangesAsync();
