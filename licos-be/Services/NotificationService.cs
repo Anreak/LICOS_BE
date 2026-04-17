@@ -175,7 +175,7 @@ public class NotificationService : INotificationService
         }
     }
 
-    public async Task NotifyBulkAsync( List<(Guid userId, Dictionary<string, string> data)> payloads, string type, bool sendEmail = true)
+    public virtual async Task NotifyBulkAsync( List<(Guid userId, Dictionary<string, string> data)> payloads, string type, bool sendEmail = true)
     {
         var userIds = payloads.Select(p => p.userId).Distinct().ToList();
 

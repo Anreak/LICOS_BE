@@ -17,17 +17,23 @@ namespace licos_be.Services
         private readonly IFinalizeRepository _repo;
         private readonly ILogger<FinalizeCompetitionService> _logger;
         private readonly INotificationService _notificationService;
+        private readonly IPrizeService _prizeService;
+        private readonly ICertificateService _certificateService;
 
         public FinalizeCompetitionService(
             LicosDbContext context,
             IFinalizeRepository repo,
             ILogger<FinalizeCompetitionService> logger,
-            INotificationService notificationService)
+            INotificationService notificationService,             
+            IPrizeService prizeService,
+            ICertificateService certificateService)
         {
             _context = context;
             _repo = repo;
             _logger = logger;
             _notificationService = notificationService;
+            _prizeService = prizeService;
+            _certificateService = certificateService;
         }
 
         // =========================
@@ -176,49 +182,41 @@ namespace licos_be.Services
 
             var now = DateTime.UtcNow;
 
-            await using var transaction = await _context.Database.BeginTransactionAsync();
+            await using var transaction = await _repo.BeginTransactionAsync();
             try
             {
                 // Nếu Worker chưa kịp chuyển sang AWARDING, mình tự xử lý
-                //if (competition.StatusCode != CompetitionStatusCode.Awarding)
-                //{
-                //    _logger.LogInformation(
-                //        "Buộc chuyển sang chế độ AWARDING cho cuộc thi {CompetitionId}", competitionId);
+                if (competition.StatusCode != CompetitionStatusCode.Awarding)
+                {
+                    _logger.LogInformation(
+                        "Buộc chuyển sang chế độ AWARDING cho cuộc thi {CompetitionId}", competitionId);
 
-                //    await _context.Competitions
-                //        .Where(x => x.CompetitionId == competitionId)
-                //        .ExecuteUpdateAsync(setters => setters
-                //            .SetProperty(x => x.PreviousStatusCode, x => x.StatusCode)
-                //            .SetProperty(x => x.StatusCode, _ => CompetitionStatusCode.Awarding)
-                //            .SetProperty(x => x.UpdatedAt, _ => now));
-                //}
+                    await _context.Competitions
+                        .Where(x => x.CompetitionId == competitionId)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(x => x.PreviousStatusCode, x => x.StatusCode)
+                            .SetProperty(x => x.StatusCode, _ => CompetitionStatusCode.Awarding)
+                            .SetProperty(x => x.UpdatedAt, _ => now));
+                }
 
                 // Chạy awarding nếu chưa có (idempotent guard)
-                //if (!competition.AwardedAt.HasValue)
-                //{
-                //    _logger.LogInformation(
-                //        "Đang thực hiện quy trình trao giải cho cuộc thi {CompetitionId}", competitionId);
+                if (!competition.AwardedAt.HasValue)
+                {
+                    _logger.LogInformation(
+                        "Đang thực hiện quy trình trao giải cho cuộc thi {CompetitionId}", competitionId);
 
-                //    await _prizeService.AwardPrizesAsync(competitionId);
-                //    await _certificateService.GenerateBatchAsync(competitionId);
+                    await _prizeService.AwardPrizesAsync(competitionId);
+                    await _certificateService.GenerateBatchAsync(competitionId);
 
-                //    await _context.Competitions
-                //        .Where(x => x.CompetitionId == competitionId)
-                //        .ExecuteUpdateAsync(setters => setters
-                //            .SetProperty(x => x.AwardedAt, _ => now)
-                //            .SetProperty(x => x.UpdatedAt, _ => now));
-                //}
+                    await _context.Competitions
+                        .Where(x => x.CompetitionId == competitionId)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(x => x.AwardedAt, _ => now)
+                            .SetProperty(x => x.UpdatedAt, _ => now));
+                }
 
                 // Anti-race: chỉ update nếu chưa CLOSED
-                var affectedRows = await _context.Competitions
-                    .Where(x => x.CompetitionId == competitionId
-                             && x.StatusCode != CompetitionStatusCode.Closed)
-                    .ExecuteUpdateAsync(setters => setters
-                        .SetProperty(x => x.PreviousStatusCode, x => x.StatusCode)
-                        .SetProperty(x => x.StatusCode, _ => CompetitionStatusCode.Closed)
-                        .SetProperty(x => x.ClosedAt, _ => now)
-                        .SetProperty(x => x.UpdatedAt, _ => now)
-                        .SetProperty(x => x.UpdatedByUserId, _ => userId));
+                var affectedRows = await _repo.FinalizeCompetitionAsync(competitionId, userId, now);
 
                 if (affectedRows == 0)
                     throw new InvalidOperationException("Trạng thái cuộc thi đã thay đổi. Vui lòng làm mới trang.");
@@ -241,7 +239,7 @@ namespace licos_be.Services
                     OccurredAt = now
                 });
 
-                await _context.SaveChangesAsync();
+                await _repo.SaveChangesAsync();
                 await transaction.CommitAsync();
             }
             catch
@@ -286,7 +284,7 @@ namespace licos_be.Services
         // =========================
         // SHARED VALIDATION
         // =========================
-        private async Task<List<string>> ValidateFinalizeRulesAsync(
+        protected virtual async Task<List<string>> ValidateFinalizeRulesAsync(
        Guid competitionId,
        Competition competition)
         {
