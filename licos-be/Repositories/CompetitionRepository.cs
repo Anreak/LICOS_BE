@@ -226,13 +226,17 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
     {
         return await _dbContext.Competitions
             .AsNoTracking()
-            .Where(x => x.CreatedByUserId == organizerUserId)
+            .Where(x =>
+                x.CreatedByUserId == organizerUserId
+                || x.CompetitionOrganizerJudges.Any(j => j.OrganizerUserId == organizerUserId))
             .Select(x => new OrganizerDashboardCompetitionData
             {
                 CompetitionId = x.CompetitionId,
                 CompetitionCode = x.CompetitionCode,
                 Title = x.Title,
                 StatusCode = x.StatusCode,
+                IsCreator = x.CreatedByUserId == organizerUserId,
+                IsAssignedJudge = x.CompetitionOrganizerJudges.Any(j => j.OrganizerUserId == organizerUserId),
                 RegistrationOpenAt = x.RegistrationOpenAt,
                 RegistrationCloseAt = x.RegistrationCloseAt,
                 SubmissionOpenAt = x.SubmissionOpenAt,

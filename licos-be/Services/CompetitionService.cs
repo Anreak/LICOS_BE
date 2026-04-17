@@ -214,6 +214,8 @@ public sealed class CompetitionService(
                 Title = competition.Title,
                 StatusCode = competition.StatusCode,
                 Group = ResolveOrganizerDashboardGroup(competition.StatusCode),
+                IsCreator = competition.IsCreator,
+                IsAssignedJudge = competition.IsAssignedJudge,
                 RegistrationOpenAt = competition.RegistrationOpenAt,
                 RegistrationCloseAt = competition.RegistrationCloseAt,
                 SubmissionOpenAt = competition.SubmissionOpenAt,
