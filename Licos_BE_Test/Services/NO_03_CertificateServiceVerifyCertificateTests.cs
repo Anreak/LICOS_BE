@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Xunit;
+using licos_be.Interfaces.IServices;
 
 namespace Licos_BE_Test.Services
 {
@@ -20,6 +21,7 @@ namespace Licos_BE_Test.Services
         private readonly Mock<IPrizeRepository> _prizeRepositoryMock;
         private readonly Mock<ITeamRepository> _teamRepositoryMock;
         private readonly Mock<IConfiguration> _configurationMock;
+        private readonly Mock<INotificationService> _notificationMock;
         private readonly CertificateService _service;
 
         public NO_03_CertificateServiceVerifyCertificateTests()
@@ -29,13 +31,15 @@ namespace Licos_BE_Test.Services
             _prizeRepositoryMock = new Mock<IPrizeRepository>();
             _teamRepositoryMock = new Mock<ITeamRepository>();
             _configurationMock = new Mock<IConfiguration>();
+            _notificationMock = new Mock<INotificationService>();
 
             _service = new CertificateService(
                 _certificateRepositoryMock.Object,
                 _mediaServiceMock.Object,
                 _prizeRepositoryMock.Object,
                 _teamRepositoryMock.Object,
-                _configurationMock.Object);
+                _configurationMock.Object,
+                _notificationMock.Object);
         }
 
         [Fact]

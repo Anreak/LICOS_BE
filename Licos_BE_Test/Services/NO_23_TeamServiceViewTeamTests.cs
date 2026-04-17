@@ -9,7 +9,7 @@ using Moq;
 
 namespace Licos_BE_Test;
 
-public class TeamServiceTests
+public class NO_23_TeamServiceViewTeamTests
 {
     [Fact]
     public async Task GetTeamAsync_TeamDoesNotExist_ReturnsNull()

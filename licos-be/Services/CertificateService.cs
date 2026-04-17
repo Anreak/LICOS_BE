@@ -13,6 +13,7 @@ using QuestPDF.Infrastructure;
 using licos_be.Interfaces.Services;
 using licos_be.DTOs;
 using Microsoft.Extensions.Configuration;
+using licos_be.Interfaces.IServices;
 
 namespace licos_be.Services;
 
@@ -23,19 +24,22 @@ public class CertificateService : ICertificateService
     private readonly IPrizeRepository _prizeRepo; // Assuming this exists or needed for batch
     private readonly ITeamRepository _teamRepo;
     private readonly IConfiguration _config;
+    private readonly INotificationService _notificationService;
 
     public CertificateService(
         ICertificateRepository repo, 
         IMediaService mediaService,
         IPrizeRepository prizeRepo,
         ITeamRepository teamRepo,
-        IConfiguration config)
+        IConfiguration config,
+        INotificationService notificationService)
     {
         _repo = repo;
         _mediaService = mediaService;
         _prizeRepo = prizeRepo;
         _teamRepo = teamRepo;
         _config = config;
+        _notificationService = notificationService;
     }
 
     public async Task<CertificateTemplate?> GetTemplateAsync(Guid templateId)
@@ -301,6 +305,39 @@ public class CertificateService : ICertificateService
         {
             await _repo.AddIssuedCertificatesBatchAsync(certificatesToIssue);
             await _repo.SaveChangesAsync();
+
+            // Gửi thông báo
+            var payloads = new List<(Guid userId, Dictionary<string, string> data)>();
+            foreach (var cert in certificatesToIssue)
+            {
+                var award = awards.FirstOrDefault(a => a.PrizeAwardId == cert.PrizeAwardId);
+                var competitionName = award?.Competition?.Title ?? "cuộc thi";
+                var prizeName = award?.Prize?.PrizeName ?? "giải thưởng";
+
+                var notiData = new Dictionary<string, string>
+                {
+                    { "CompetitionName", competitionName },
+                    { "PrizeName", prizeName }
+                };
+
+                if (cert.UserId.HasValue)
+                {
+                    payloads.Add((cert.UserId.Value, notiData));
+                }
+                else if (cert.TeamId.HasValue)
+                {
+                    var members = await _teamRepo.GetTeamMembersByTeamIdAsync(cert.TeamId.Value);
+                    foreach (var member in members)
+                    {
+                        payloads.Add((member.UserId, notiData));
+                    }
+                }
+            }
+
+            if (payloads.Any())
+            {
+                await _notificationService.NotifyBulkAsync(payloads, NotificationTypes.CertificateAwarded);
+            }
         }
     }
 
