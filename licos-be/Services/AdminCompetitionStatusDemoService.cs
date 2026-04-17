@@ -344,20 +344,21 @@ public sealed class AdminCompetitionStatusDemoService(
 
         if (status == StatusRegistrationOpen)
         {
-            var shiftSeconds = CalculateShiftSeconds(nowUtc, submissionOpenAt);
-            if (nowUtc < registrationOpenAt)
-            {
-                var ensurePastRegistration = CalculateShiftSeconds(nowUtc, registrationOpenAt.AddSeconds(1));
-                shiftSeconds = Math.Max(shiftSeconds, ensurePastRegistration);
-            }
+            var shiftThreshold = nowUtc < registrationOpenAt
+                ? registrationOpenAt
+                : submissionOpenAt;
+            var shiftSeconds = CalculateShiftSeconds(nowUtc, shiftThreshold);
+            var message = nowUtc < registrationOpenAt
+                ? "Dịch mốc thời gian theo RegistrationOpenAt để mở đăng ký trước, sau đó chạy chu kỳ cập nhật trạng thái."
+                : "Dịch mốc thời gian theo SubmissionOpenAt để tiến sang SUBMISSION_OPEN, sau đó chạy chu kỳ cập nhật trạng thái.";
 
             return new TransitionPlan(
                 IsSupported: true,
                 RuleCode: "R1_REGISTRATION_TO_SUBMISSION",
                 NextStatusCode: StatusSubmissionOpen,
-                ThresholdUtc: submissionOpenAt,
+                ThresholdUtc: shiftThreshold,
                 ShiftSeconds: shiftSeconds,
-                Message: "Dịch mốc thời gian để now >= SubmissionOpenAt, sau đó chạy chu kỳ cập nhật trạng thái.",
+                Message: message,
                 BlockingMessage: null);
         }
 
