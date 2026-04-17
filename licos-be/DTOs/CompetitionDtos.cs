@@ -238,6 +238,10 @@ public sealed class OrganizerDashboardCompetitionResponse
 
     public string Group { get; init; } = "draft";
 
+    public bool IsCreator { get; init; }
+
+    public bool IsAssignedJudge { get; init; }
+
     public DateTime RegistrationOpenAt { get; init; }
 
     public DateTime RegistrationCloseAt { get; init; }
@@ -270,6 +274,10 @@ public sealed class OrganizerDashboardCompetitionData
     public string Title { get; init; } = string.Empty;
 
     public string StatusCode { get; init; } = string.Empty;
+
+    public bool IsCreator { get; init; }
+
+    public bool IsAssignedJudge { get; init; }
 
     public DateTime RegistrationOpenAt { get; init; }
 

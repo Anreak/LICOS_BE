@@ -40,12 +40,16 @@ public sealed class CompetitionStatusUpdateService(
         StatusAppealOpen
     ];
 
-    public async Task<CompetitionStatusUpdateSummary> UpdateCompetitionStatusesAsync(CancellationToken cancellationToken)
+    public async Task<CompetitionStatusUpdateSummary> UpdateCompetitionStatusesAsync(
+        CancellationToken cancellationToken,
+        Guid? competitionId = null)
     {
         var nowUtc = DateTime.UtcNow;
         var candidates = await _dbContext.Competitions
             .AsNoTracking()
-            .Where(x => AutoManagedStatuses.Contains(x.StatusCode))
+            .Where(x =>
+                AutoManagedStatuses.Contains(x.StatusCode)
+                && (!competitionId.HasValue || x.CompetitionId == competitionId.Value))
             .OrderBy(x => x.CompetitionId)
             .Select(x => new CompetitionStatusCandidate(
                 x.CompetitionId,
@@ -61,8 +65,12 @@ public sealed class CompetitionStatusUpdateService(
         var transitionCount = 0;
         var auditLogs = new List<AuditLog>();
         var transitionEvents = new List<CompetitionStatusChangedEvent>();
+        var details = new List<CompetitionStatusUpdateDetail>();
 
-        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var ownsTransaction = _dbContext.Database.CurrentTransaction is null;
+        await using var transaction = ownsTransaction
+            ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         try
         {
             foreach (var candidate in candidates)
@@ -71,6 +79,14 @@ public sealed class CompetitionStatusUpdateService(
                 if (decision.WarningCode is not null)
                 {
                     warningCount++;
+                    details.Add(new CompetitionStatusUpdateDetail(
+                        CompetitionId: candidate.CompetitionId,
+                        PreviousStatusCode: candidate.StatusCode,
+                        NewStatusCode: null,
+                        RuleCode: null,
+                        WarningCode: decision.WarningCode,
+                        WarningMessage: decision.WarningMessage,
+                        Transitioned: false));
                     _logger.LogWarning(
                         "Skipped auto status update for competition {CompetitionId}. Status={StatusCode}, WarningCode={WarningCode}, Message={WarningMessage}",
                         candidate.CompetitionId,
@@ -82,6 +98,14 @@ public sealed class CompetitionStatusUpdateService(
 
                 if (decision.NextStatusCode is null || decision.RuleCode is null)
                 {
+                    details.Add(new CompetitionStatusUpdateDetail(
+                        CompetitionId: candidate.CompetitionId,
+                        PreviousStatusCode: candidate.StatusCode,
+                        NewStatusCode: candidate.StatusCode,
+                        RuleCode: null,
+                        WarningCode: null,
+                        WarningMessage: null,
+                        Transitioned: false));
                     continue;
                 }
 
@@ -119,6 +143,14 @@ public sealed class CompetitionStatusUpdateService(
                         candidate.CompetitionId,
                         currentStatus,
                         nextStatus);
+                    details.Add(new CompetitionStatusUpdateDetail(
+                        CompetitionId: candidate.CompetitionId,
+                        PreviousStatusCode: currentStatus,
+                        NewStatusCode: nextStatus,
+                        RuleCode: decision.RuleCode,
+                        WarningCode: "STALE_STATE",
+                        WarningMessage: "Competition status changed concurrently before transition could be applied.",
+                        Transitioned: false));
                     continue;
                 }
 
@@ -129,6 +161,14 @@ public sealed class CompetitionStatusUpdateService(
                     nextStatus,
                     decision.RuleCode,
                     nowUtc));
+                details.Add(new CompetitionStatusUpdateDetail(
+                    CompetitionId: candidate.CompetitionId,
+                    PreviousStatusCode: currentStatus,
+                    NewStatusCode: nextStatus,
+                    RuleCode: decision.RuleCode,
+                    WarningCode: null,
+                    WarningMessage: null,
+                    Transitioned: true));
                 auditLogs.Add(BuildAuditLog(
                     candidate.CompetitionId,
                     currentStatus,
@@ -143,11 +183,17 @@ public sealed class CompetitionStatusUpdateService(
                 await _dbContext.SaveChangesAsync(cancellationToken);
             }
 
-            await transaction.CommitAsync(cancellationToken);
+            if (ownsTransaction && transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
         }
         catch
         {
-            await transaction.RollbackAsync(cancellationToken);
+            if (ownsTransaction && transaction is not null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
             throw;
         }
 
@@ -203,7 +249,8 @@ public sealed class CompetitionStatusUpdateService(
             EvaluatedAtUtc: nowUtc,
             EvaluatedCount: candidates.Count,
             TransitionedCount: transitionCount,
-            WarningCount: warningCount);
+            WarningCount: warningCount,
+            Details: details);
     }
 
     private static StatusTransitionDecision EvaluateTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)

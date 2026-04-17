@@ -1,6 +1,7 @@
 using ClosedXML.Excel;
 using licos_be.DTOs.Admin;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Services;
 using licos_be.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,15 +18,18 @@ namespace licos_be.Controllers;
 public class AdminController : ControllerBase
 {
     private readonly LicosDbContext _db;
+    private readonly IAdminCompetitionStatusDemoService _adminCompetitionStatusDemoService;
     private readonly INotificationService _notificationService;
     private readonly ILogger<AdminController> _logger;
 
     public AdminController(
         LicosDbContext db,
+        IAdminCompetitionStatusDemoService adminCompetitionStatusDemoService,
         INotificationService notificationService,
         ILogger<AdminController> logger)
     {
         _db = db;
+        _adminCompetitionStatusDemoService = adminCompetitionStatusDemoService;
         _notificationService = notificationService;
         _logger = logger;
     }
@@ -248,6 +252,45 @@ public class AdminController : ControllerBase
             {
                 message = "Không thể tải thống kê bảng điều khiển quản trị ngay lúc này."
             });
+        }
+    }
+
+    // GET /api/admin/competition-status-demo/competitions?search=...&status=...
+    [HttpGet("competition-status-demo/competitions")]
+    public async Task<ActionResult<AdminCompetitionStatusDemoListResponseDto>> GetCompetitionStatusDemoCompetitionsAsync(
+        [FromQuery] string? search,
+        [FromQuery] string? status,
+        CancellationToken cancellationToken)
+    {
+        var response = await _adminCompetitionStatusDemoService.GetDemoCompetitionsAsync(
+            search,
+            status,
+            cancellationToken);
+        return Ok(response);
+    }
+
+    // POST /api/admin/competition-status-demo/{competitionId}/advance
+    [HttpPost("competition-status-demo/{competitionId:guid}/advance")]
+    public async Task<ActionResult<AdminCompetitionStatusAdvanceResponseDto>> AdvanceCompetitionStatusForDemoAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized(new { message = "Người dùng chưa xác thực." });
+        }
+
+        try
+        {
+            var response = await _adminCompetitionStatusDemoService.AdvanceCompetitionToNextAutoStatusAsync(
+                competitionId,
+                currentUserId,
+                cancellationToken);
+            return Ok(response);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleCompetitionServiceException(ex);
         }
     }
 
@@ -833,6 +876,26 @@ public class AdminController : ControllerBase
 
         res.Add(sb.ToString());
         return res;
+    }
+
+    private ActionResult HandleCompetitionServiceException(CompetitionServiceException ex)
+    {
+        return ex.StatusCode switch
+        {
+            StatusCodes.Status400BadRequest => BadRequest(new { message = ex.Message }),
+            StatusCodes.Status403Forbidden => Forbid(),
+            StatusCodes.Status404NotFound => NotFound(new { message = ex.Message }),
+            StatusCodes.Status409Conflict => Conflict(new { message = ex.Message }),
+            _ => StatusCode(ex.StatusCode, new { message = ex.Message })
+        };
+    }
+
+    private bool TryGetCurrentUserId(out Guid userId)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue("sub");
+
+        return Guid.TryParse(userIdClaim, out userId);
     }
 
     private static DateTime StartOfUtcWeek(DateTime valueUtc)
