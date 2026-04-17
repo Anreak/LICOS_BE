@@ -93,6 +93,14 @@ namespace licos_be.Services
                         $"Bạn có thể đăng nhập vào hệ thống ngay bây giờ."
                     );
 
+                case NotificationTypes.CertificateAwarded:
+                    return (
+                        "Chứng chỉ mới",
+                        $"Chúc mừng! Bạn đã nhận được chứng chỉ cho cuộc thi <b>{data["CompetitionName"]}</b>.<br/>" +
+                        $"<b>Giải thưởng:</b> {data["PrizeName"]}<br/>" +
+                        $"Bạn có thể xem chứng chỉ trong phần hồ sơ cá nhân."
+                    );
+
                 default:
                     return ("Thông báo", "Bạn có một thông báo mới.");
             }
@@ -134,6 +142,9 @@ namespace licos_be.Services
 
             if (type.StartsWith(NotificationTypes.AccessApproved))
                 return NotificationTypes.AccessApproved;
+
+            if (type.StartsWith(NotificationTypes.CertificateAwarded))
+                return NotificationTypes.CertificateAwarded;
 
             return type;
         }

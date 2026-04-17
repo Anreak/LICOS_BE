@@ -34,6 +34,7 @@ namespace licos_be.Constants
 
         public const string CompetitionClosed = "COMPETITION_CLOSED";
         public const string JudgeGradingReminder = "JUDGE_GRADING_REMINDER";
+        public const string CertificateAwarded = "CERTIFICATE_AWARDED";
     }
 }
 
