@@ -1,4 +1,5 @@
 ﻿using FluentAssertions;
+using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
@@ -21,13 +22,15 @@ public class NO_12_CertificateServiceGetMyCertificatesTests
         var prizeRepositoryMock = new Mock<IPrizeRepository>();
         var teamRepositoryMock = new Mock<ITeamRepository>();
         var configurationMock = new Mock<IConfiguration>();
+        var notificationServiceMock = new Mock<INotificationService>();
 
         _service = new CertificateService(
             _certificateRepositoryMock.Object,
             mediaServiceMock.Object,
             prizeRepositoryMock.Object,
             teamRepositoryMock.Object,
-            configurationMock.Object);
+            configurationMock.Object,
+            notificationServiceMock.Object);
     }
 
     [Fact]

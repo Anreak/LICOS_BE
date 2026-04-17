@@ -10,6 +10,8 @@ using Microsoft.Extensions.Options;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using System.Net.Http;
+using System.IO;
+using System.Linq;
 
 namespace licos_be.Services;
 
@@ -52,9 +54,12 @@ public class MediaService : IMediaService
             throw new ArgumentException("Kích thước tập tin vượt quá giới hạn 2MB.");
         }
 
-        if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        var allowedExtensions = new[] { ".png", ".jpg", ".jpeg" };
+        var fileExtension = Path.GetExtension(file.FileName).ToLowerInvariant();
+
+        if (!allowedExtensions.Contains(fileExtension) || !file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
         {
-            throw new ArgumentException("Loại tập tin không hợp lệ. Chỉ cho phép hình ảnh.");
+            throw new ArgumentException("Loại tập tin không hợp lệ. Chỉ cho phép các định dạng: .png, .jpg, .jpeg.");
         }
 
         var uploadResult = new ImageUploadResult();
