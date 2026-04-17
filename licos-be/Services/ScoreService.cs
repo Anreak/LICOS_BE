@@ -152,7 +152,7 @@ namespace licos_be.Services
             if (competition.StatusCode == CompetitionStatusCode.StatusResultsPublished)
                 throw new InvalidOperationException("Kết quả đã được công bố, không thể chấm điểm thêm");
 
-            if (competition.SubmissionCloseAt == null)
+            if (competition.SubmissionCloseAt == default)
                 throw new Exception("Thời gian kết thúc nộp bài chưa được đặt");
 
             if (DateTime.UtcNow < competition.SubmissionCloseAt)
@@ -200,7 +200,7 @@ namespace licos_be.Services
 
             var criteriaDict = criteria.ToDictionary(x => x.CriterionId);
 
-            using var transaction = await _context.Database.BeginTransactionAsync();
+            using var transaction = await _scoreRepository.BeginTransactionAsync();
 
             try
             {
