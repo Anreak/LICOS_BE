@@ -295,7 +295,8 @@ public class PrizeService : IPrizeService
                     PrizeId = prize.PrizeId,
                     CompetitionId = competitionId,
                     SubmissionId = recipient.SubmissionId,
-                    AwardedAt = DateTime.UtcNow
+                    AwardedAt = DateTime.UtcNow,
+                    IsAwarded = false
                 };
 
                 // Link to Team (preferred) or User
@@ -347,7 +348,8 @@ public class PrizeService : IPrizeService
             AwardedByUserId = a.AwardedByUserId,
             AwardedByUserName = a.AwardedByUser?.FullName,
             AwardNote = a.AwardNote,
-            UrlImage = a.UrlImage
+            UrlImage = a.UrlImage,
+            IsAwarded = a.IsAwarded
         });
     }
 

@@ -103,6 +103,7 @@ public class PrizeAwardDto
     public string? AwardedByUserName { get; set; }
     public string? AwardNote { get; set; }
     public string? UrlImage { get; set; }
+    public bool IsAwarded { get; set; }
 }
 
 public class ConfirmAwardDto

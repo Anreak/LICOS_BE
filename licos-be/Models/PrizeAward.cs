@@ -24,6 +24,8 @@ public partial class PrizeAward
     public string? AwardNote { get; set; }
 
     public string? UrlImage { get; set; }
+    
+    public bool IsAwarded { get; set; }
 
     public virtual User? AwardedByUser { get; set; }
 

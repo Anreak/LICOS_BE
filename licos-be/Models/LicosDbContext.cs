@@ -837,6 +837,10 @@ public partial class LicosDbContext : DbContext
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
 
+            entity.Property(e => e.IsAwarded)
+                .IsRequired()
+                .HasDefaultValue(false);
+
             entity.HasOne(d => d.AwardedByUser).WithMany(p => p.PrizeAwardAwardedByUsers)
                 .HasForeignKey(d => d.AwardedByUserId)
                 .HasConstraintName("FK_PrizeAwards_AwardedByUser");
