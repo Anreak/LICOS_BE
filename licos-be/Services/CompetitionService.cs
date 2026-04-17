@@ -6,6 +6,7 @@ using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 
 namespace licos_be.Services;
 
@@ -1278,6 +1279,11 @@ public sealed class CompetitionService(
 
             await RefreshOrganizerJudgeAssignmentsAsync(competition, cancellationToken);
             return MapCompetition(competition);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw await BuildLatestConcurrencyExceptionAsync(competitionId, cancellationToken);
         }
         catch
         {
@@ -3018,6 +3024,22 @@ public sealed class CompetitionService(
             message: "Cuộc thi đã được cập nhật bởi người dùng khác. Hãy làm mới để tải dữ liệu mới nhất.",
             currentUpdatedAt: competition.UpdatedAt,
             currentVersionToken: Convert.ToBase64String(competition.RowVersion));
+    }
+
+    private static CompetitionConcurrencyException BuildConcurrencyException(CompetitionResponse? competition)
+    {
+        return new CompetitionConcurrencyException(
+            message: "Cuộc thi đã được cập nhật bởi người dùng khác. Hãy làm mới để tải dữ liệu mới nhất.",
+            currentUpdatedAt: competition?.UpdatedAt,
+            currentVersionToken: competition?.VersionToken);
+    }
+
+    private async Task<CompetitionConcurrencyException> BuildLatestConcurrencyExceptionAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        var current = await _competitionRepository.GetByIdAsync(competitionId, cancellationToken);
+        return BuildConcurrencyException(current);
     }
 
     private static bool TryParseVersionToken(string? versionToken, out byte[] rowVersion)
