@@ -72,12 +72,29 @@ public class PrizeController : ControllerBase
         return Ok(new BaseResponse<IEnumerable<PrizeAwardDto>> { Success = true, Data = awards });
     }
 
+    [HttpGet("participants/{competitionId}")]
+    [Authorize(Roles = "ORGANIZER")]
+    public async Task<IActionResult> GetCompetitionParticipants(Guid competitionId)
+    {
+        var participants = await _prizeService.GetParticipantsFromOfficialScoreAsync(competitionId);
+        return Ok(new BaseResponse<IEnumerable<ParticipantSubmissionDto>> { Success = true, Data = participants });
+    }
+
     [HttpPost("awards/confirm")]
     [Authorize(Roles = "ORGANIZER")]
     public async Task<IActionResult> ConfirmAward([FromBody] ConfirmAwardDto dto)
     {
         dto.AwardedByUserId = CurrentUserId;
         var result = await _prizeService.ConfirmAwardAsync(dto);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    [HttpPut("awards/{prizeAwardId}/media")]
+    [Authorize(Roles = "ORGANIZER")]
+    public async Task<IActionResult> UpdatePrizeAwardMedia(Guid prizeAwardId, [FromBody] UpdatePrizeAwardMediaDto dto)
+    {
+        var result = await _prizeService.UpdatePrizeAwardMediaAsync(prizeAwardId, dto.MediaId);
         if (!result.Success) return BadRequest(result);
         return Ok(result);
     }

@@ -102,7 +102,7 @@ public class PrizeAwardDto
     public Guid? AwardedByUserId { get; set; }
     public string? AwardedByUserName { get; set; }
     public string? AwardNote { get; set; }
-    public string? UrlImage { get; set; }
+    public Guid? MediaId { get; set; }
     public bool IsAwarded { get; set; }
 }
 
@@ -111,8 +111,11 @@ public class ConfirmAwardDto
     public Guid CompetitionId { get; set; }
     public Guid AwardedByUserId { get; set; }
     public string? AwardNote { get; set; }
-    /// <summary>
-    /// Comma-separated Media GUIDs for evidence images
-    /// </summary>
-    public string? UrlImage { get; set; }
+    public Guid? MediaId { get; set; }
+    public bool IsAwarded { get; set; }
+}
+
+public class UpdatePrizeAwardMediaDto
+{
+    public Guid? MediaId { get; set; }
 }
