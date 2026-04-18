@@ -12,7 +12,7 @@ using Moq;
 
 namespace Licos_BE_Test.Services;
 
-public class NO_58_UserControllerAllMembersTests
+public class NO_55_UserControllerAllMembersTests
 {
     private static DbContextOptions<LicosDbContext> CreateNewContextOptions()
     {
