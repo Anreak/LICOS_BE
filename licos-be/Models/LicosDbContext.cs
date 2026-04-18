@@ -832,7 +832,8 @@ public partial class LicosDbContext : DbContext
 
             entity.Property(e => e.PrizeAwardId).HasDefaultValueSql("(newsequentialid())");
             entity.Property(e => e.AwardNote).HasMaxLength(1000);
-            entity.Property(e => e.UrlImage);
+            entity.Property(e => e.MediaId);
+            entity.Property(e => e.IsAwarded).HasDefaultValue(false);
             entity.Property(e => e.AwardedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
@@ -850,6 +851,10 @@ public partial class LicosDbContext : DbContext
                 .HasForeignKey(d => d.PrizeId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_PrizeAwards_Prize");
+
+            entity.HasOne(d => d.Media).WithMany(p => p.PrizeAwards)
+                .HasForeignKey(d => d.MediaId)
+                .HasConstraintName("FK_PrizeAwards_Media");
 
             entity.HasOne(d => d.User).WithMany(p => p.PrizeAwardUsers)
                 .HasForeignKey(d => d.UserId)

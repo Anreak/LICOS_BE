@@ -347,7 +347,8 @@ public class PrizeService : IPrizeService
             AwardedByUserId = a.AwardedByUserId,
             AwardedByUserName = a.AwardedByUser?.FullName,
             AwardNote = a.AwardNote,
-            UrlImage = a.UrlImage
+            MediaId = a.MediaId,
+            IsAwarded = a.IsAwarded
         });
     }
 
@@ -363,18 +364,13 @@ public class PrizeService : IPrizeService
                 return new BaseResponse<bool> { Success = false, Message = "Chưa có giải thưởng nào được tạo cho cuộc thi này. Vui lòng kiểm tra lại." };
             }
 
-            // Check if already confirmed (UrlImage already set)
-            if (awardList.Any(a => !string.IsNullOrEmpty(a.UrlImage)))
+            // Check if already confirmed (IsAwarded)
+            if (awardList.Any(a => a.IsAwarded))
             {
                 return new BaseResponse<bool> { Success = false, Message = "Cuộc thi này đã được xác nhận trao giải trước đó." };
             }
 
-            if (string.IsNullOrEmpty(dto.UrlImage))
-            {
-                return new BaseResponse<bool> { Success = false, Message = "Vui lòng tải lên ít nhất một ảnh minh chứng trao giải." };
-            }
-
-            await _prizeRepo.UpdatePrizeAwardsUrlImageAsync(dto.CompetitionId, dto.UrlImage, dto.AwardedByUserId);
+            await _prizeRepo.UpdatePrizeAwardsMediaAsync(dto.CompetitionId, dto.MediaId, dto.AwardedByUserId);
             await _prizeRepo.SaveChangesAsync();
 
             _logger.LogInformation("Award confirmed for competition {CompetitionId} by user {UserId}", dto.CompetitionId, dto.AwardedByUserId);
@@ -402,5 +398,42 @@ public class PrizeService : IPrizeService
         }
 
         return (true, string.Empty);
+    }
+
+    public async Task<IEnumerable<ParticipantSubmissionDto>> GetParticipantsFromOfficialScoreAsync(Guid competitionId)
+    {
+        var scores = await _officialScoreRepo.GetByCompetitionIdAsync(competitionId);
+        return scores.Select(s => new ParticipantSubmissionDto
+        {
+            SubmissionId = s.SubmissionId,
+            TeamId = s.Submission?.TeamId,
+            TeamName = s.Submission?.Team?.TeamName,
+            UserId = s.Submission?.CreatedByUserId,
+            UserName = s.Submission?.CreatedByUser?.FullName
+        });
+    }
+
+    public async Task<BaseResponse<bool>> UpdatePrizeAwardMediaAsync(Guid prizeAwardId, Guid? mediaId)
+    {
+        try
+        {
+            var award = await _prizeRepo.GetPrizeAwardByIdAsync(prizeAwardId);
+            if (award == null)
+            {
+                return new BaseResponse<bool> { Success = false, Message = "Không tìm thấy giải thưởng." };
+            }
+
+            await _prizeRepo.UpdateSinglePrizeAwardMediaAsync(prizeAwardId, mediaId);
+            await _prizeRepo.SaveChangesAsync();
+
+            _logger.LogInformation("Updated media {MediaId} for prize award {PrizeAwardId}", mediaId, prizeAwardId);
+
+            return new BaseResponse<bool> { Success = true, Message = "Cập nhật bằng chứng thành công.", Data = true };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating media for prize award {PrizeAwardId}", prizeAwardId);
+            return new BaseResponse<bool> { Success = false, Message = $"Lỗi khi cập nhật bằng chứng: {ex.Message}" };
+        }
     }
 }

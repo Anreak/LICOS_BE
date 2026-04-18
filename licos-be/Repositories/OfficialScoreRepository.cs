@@ -21,6 +21,9 @@ namespace licos_be.Repositories
         {
             return await _context.OfficialScores
                 .Include(x => x.Submission)
+                    .ThenInclude(s => s.Team)
+                .Include(x => x.Submission)
+                    .ThenInclude(s => s.CreatedByUser)
                 .Where(x => x.CompetitionId == competitionId)
                 .ToListAsync();
         }

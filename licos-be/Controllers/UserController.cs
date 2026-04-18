@@ -73,7 +73,7 @@ public class UserController : ControllerBase
             if (targetId.ToString() != currentUserIdStr && currentUserRole != "ADMIN" && currentUserRole != "ORGANIZER")
             {
                 if (!profile.IsContactPublic)
-                    return Forbid("Hồ sơ này là riêng tư.");
+                    return StatusCode(403, new { message = "Hồ sơ này là riêng tư." });
             }
             
             return Ok(profile);

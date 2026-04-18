@@ -172,7 +172,7 @@ namespace Licos_BE_Test.Services
             // Arrange
             var compId = Guid.NewGuid();
             _prizeRepoMock.Setup(r => r.GetPrizeAwardsByCompetitionIdAsync(compId)).ReturnsAsync(new List<PrizeAward>());
-            var dto = new ConfirmAwardDto { CompetitionId = compId, UrlImage = "img.jpg" };
+            var dto = new ConfirmAwardDto { CompetitionId = compId, MediaId = Guid.NewGuid() };
 
             // Act
             var result = await _service.ConfirmAwardAsync(dto);
@@ -187,9 +187,9 @@ namespace Licos_BE_Test.Services
         {
             // Arrange
             var compId = Guid.NewGuid();
-            var awards = new List<PrizeAward> { new PrizeAward { CompetitionId = compId, UrlImage = "existing.jpg" } };
+            var awards = new List<PrizeAward> { new PrizeAward { CompetitionId = compId, IsAwarded = true } };
             _prizeRepoMock.Setup(r => r.GetPrizeAwardsByCompetitionIdAsync(compId)).ReturnsAsync(awards);
-            var dto = new ConfirmAwardDto { CompetitionId = compId, UrlImage = "new.jpg" };
+            var dto = new ConfirmAwardDto { CompetitionId = compId, MediaId = Guid.NewGuid() };
 
             // Act
             var result = await _service.ConfirmAwardAsync(dto);
@@ -199,22 +199,7 @@ namespace Licos_BE_Test.Services
             result.Message.Should().Be("Cuộc thi này đã được xác nhận trao giải trước đó.");
         }
 
-        [Fact]
-        public async Task ConfirmAwardAsync_MissingImage_ReturnsError()
-        {
-            // Arrange
-            var compId = Guid.NewGuid();
-            var awards = new List<PrizeAward> { new PrizeAward { CompetitionId = compId } };
-            _prizeRepoMock.Setup(r => r.GetPrizeAwardsByCompetitionIdAsync(compId)).ReturnsAsync(awards);
-            var dto = new ConfirmAwardDto { CompetitionId = compId, UrlImage = "" };
 
-            // Act
-            var result = await _service.ConfirmAwardAsync(dto);
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be("Vui lòng tải lên ít nhất một ảnh minh chứng trao giải.");
-        }
 
         [Fact]
         public async Task ConfirmAwardAsync_Success_ReturnsSuccess()
@@ -223,7 +208,7 @@ namespace Licos_BE_Test.Services
             var compId = Guid.NewGuid();
             var awards = new List<PrizeAward> { new PrizeAward { CompetitionId = compId } };
             _prizeRepoMock.Setup(r => r.GetPrizeAwardsByCompetitionIdAsync(compId)).ReturnsAsync(awards);
-            var dto = new ConfirmAwardDto { CompetitionId = compId, UrlImage = "img.jpg", AwardedByUserId = Guid.NewGuid() };
+            var dto = new ConfirmAwardDto { CompetitionId = compId, MediaId = Guid.NewGuid(), AwardedByUserId = Guid.NewGuid() };
 
             // Act
             var result = await _service.ConfirmAwardAsync(dto);
@@ -231,7 +216,7 @@ namespace Licos_BE_Test.Services
             // Assert
             result.Success.Should().BeTrue();
             result.Message.Should().Be("Xác nhận trao giải thành công.");
-            _prizeRepoMock.Verify(r => r.UpdatePrizeAwardsUrlImageAsync(compId, dto.UrlImage, dto.AwardedByUserId), Times.Once);
+            _prizeRepoMock.Verify(r => r.UpdatePrizeAwardsMediaAsync(compId, dto.MediaId, dto.AwardedByUserId), Times.Once);
             _prizeRepoMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
