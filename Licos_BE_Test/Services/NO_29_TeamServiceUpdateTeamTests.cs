@@ -16,7 +16,7 @@ using Licos_BE_Test;
 
 namespace Licos_BE_Test.Services
 {
-    public class NO_32_TeamServiceUpdateTeamTests
+    public class NO_29_TeamServiceUpdateTeamTests
     {
         private DbContextOptions<LicosDbContext> CreateNewContextOptions()
         {

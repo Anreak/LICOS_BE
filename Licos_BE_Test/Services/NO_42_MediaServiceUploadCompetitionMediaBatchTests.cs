@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace Licos_BE_Test.Services;
 
-public class NO_43_MediaServiceUploadCompetitionMediaBatchTests
+public class NO_42_MediaServiceUploadCompetitionMediaBatchTests
 {
     private static DbContextOptions<LicosDbContext> CreateNewContextOptions()
     {

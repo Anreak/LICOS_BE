@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Licos_BE_Test;
 
-public class NO_29_SubmissionServiceCreateSubmissionTests
+public class NO_28_SubmissionServiceCreateSubmissionTests
 {
     [Fact]
     public async Task CreateSubmissionAsync_ValidIndividualSubmission_CreatesSubmissionAndFirstVersion()
