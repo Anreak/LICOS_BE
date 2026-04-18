@@ -148,6 +148,10 @@ namespace licos_be.Services
 
             if (competition == null)
                 throw new Exception("Không tìm thấy cuộc thi");
+            if (competition.EvaluationModeCode == "LIKE_ONLY")
+            {
+                throw new InvalidOperationException("Cuộc thi này chỉ cho phép bình chọn (LIKE), không thể chấm điểm");
+            }
 
             if (competition.StatusCode == CompetitionStatusCode.StatusResultsPublished)
                 throw new InvalidOperationException("Kết quả đã được công bố, không thể chấm điểm thêm");

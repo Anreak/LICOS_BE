@@ -7,6 +7,7 @@
         public string OwnerName { get; set; } = null!;
 
         public string ParticipationMode { get; set; } = null!;
+        public string EvaluationMode { get; set; } = null!;
 
         public DateTime? LatestSubmittedAt { get; set; }
 
