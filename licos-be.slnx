@@ -1,4 +1,4 @@
 <Solution>
   <Project Path="licos-be/licos-be.csproj" />
-  <Project Path="Licos_BE_Test/Licos_BE_Test.csproj" Id="abe88258-87ae-4a82-bb63-56de2c7d6bf5" />
+  <Project Path="Licos_BE_Test/Licos_BE_UnitTest.csproj" Id="abe88258-87ae-4a82-bb63-56de2c7d6bf5" />
 </Solution>
