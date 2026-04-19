@@ -18,7 +18,8 @@ public class ChatServiceTests
     private readonly Mock<INotificationService> _notificationServiceMock;
     private readonly Mock<LicosDbContext> _contextMock;
     private readonly ChatService _service;
-
+    private readonly Mock<IHubClients> _clientsMock;
+    private readonly Mock<IClientProxy> _clientProxyMock;
     public ChatServiceTests()
     {
         _chatRepositoryMock = new Mock<IChatRepository>();
@@ -26,7 +27,16 @@ public class ChatServiceTests
         _hubContextMock = new Mock<IHubContext<ChatHub>>();
         _notificationServiceMock = new Mock<INotificationService>();
         _contextMock = new Mock<LicosDbContext>();
+        _clientsMock = new Mock<IHubClients>();
+        _clientProxyMock = new Mock<IClientProxy>();
 
+        _hubContextMock = new Mock<IHubContext<ChatHub>>();
+
+        _hubContextMock.Setup(x => x.Clients)
+            .Returns(_clientsMock.Object);
+
+        _clientsMock.Setup(x => x.Group(It.IsAny<string>()))
+            .Returns(_clientProxyMock.Object);
         _service = new ChatService(
             _chatRepositoryMock.Object,
             _competitionRepositoryMock.Object,
@@ -262,5 +272,330 @@ public class ChatServiceTests
         _chatRepositoryMock.Verify(x => x.AddConversationAsync(It.IsAny<Conversation>()), Times.Never);
         _chatRepositoryMock.Verify(x => x.AddConversationParticipantAsync(It.IsAny<ConversationParticipant>()), Times.Never);
         _chatRepositoryMock.Verify(x => x.SaveChangesAsync(), Times.Never);
+    }
+
+    // =====================================================
+    // ================= SEND MESSAGE =======================
+    // =====================================================
+
+    [Fact]
+    public async Task SendMessageAsync_ShouldThrow_WhenContentEmpty()
+    {
+        Func<Task> act = async () =>
+            await _service.SendMessageAsync(Guid.NewGuid(), Guid.NewGuid(), " ");
+
+        await act.Should().ThrowAsync<Exception>();
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_ShouldThrow_WhenContentTooLong()
+    {
+        var content = new string('a', 1001);
+
+        Func<Task> act = async () =>
+            await _service.SendMessageAsync(Guid.NewGuid(), Guid.NewGuid(), content);
+
+        await act.Should().ThrowAsync<Exception>();
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_ShouldThrow_WhenConversationNotFound()
+    {
+        _chatRepositoryMock
+            .Setup(x => x.GetByIdAsync(It.IsAny<Guid>()))
+            .ReturnsAsync((Conversation?)null);
+
+        Func<Task> act = async () =>
+            await _service.SendMessageAsync(Guid.NewGuid(), Guid.NewGuid(), "hello");
+
+        await act.Should().ThrowAsync<Exception>();
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_ShouldThrow_WhenConversationClosed()
+    {
+        var conversationId = Guid.NewGuid();
+        var senderId = Guid.NewGuid();
+
+        var conversation = new Conversation
+        {
+            ConversationId = conversationId,
+            IsClosed = true,
+            ConversationParticipants = new List<ConversationParticipant>
+        {
+            new ConversationParticipant { UserId = senderId, IsActive = true }
+        }
+        };
+
+        _chatRepositoryMock
+            .Setup(x => x.GetByIdAsync(conversationId))
+            .ReturnsAsync(conversation);
+
+        Func<Task> act = async () =>
+            await _service.SendMessageAsync(conversationId, senderId, "hello");
+
+        await act.Should().ThrowAsync<Exception>();
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_ShouldThrow_WhenSenderNotParticipant()
+    {
+        var conversationId = Guid.NewGuid();
+        var senderId = Guid.NewGuid();
+
+        var conversation = new Conversation
+        {
+            ConversationId = conversationId,
+            IsClosed = false,
+            ConversationParticipants = new List<ConversationParticipant>()
+        };
+
+        _chatRepositoryMock
+            .Setup(x => x.GetByIdAsync(conversationId))
+            .ReturnsAsync(conversation);
+
+        Func<Task> act = async () =>
+            await _service.SendMessageAsync(conversationId, senderId, "hello");
+
+        await act.Should().ThrowAsync<Exception>();
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_ShouldThrow_WhenParticipantInactive()
+    {
+        var conversationId = Guid.NewGuid();
+        var senderId = Guid.NewGuid();
+
+        var conversation = new Conversation
+        {
+            ConversationId = conversationId,
+            IsClosed = false,
+            ConversationParticipants = new List<ConversationParticipant>
+        {
+            new ConversationParticipant
+            {
+                UserId = senderId,
+                IsActive = false
+            }
+        }
+        };
+
+        _chatRepositoryMock
+            .Setup(x => x.GetByIdAsync(conversationId))
+            .ReturnsAsync(conversation);
+
+        Func<Task> act = async () =>
+            await _service.SendMessageAsync(conversationId, senderId, "hello");
+
+        await act.Should().ThrowAsync<Exception>();
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_ShouldThrow_WhenUserMuted()
+    {
+        var conversationId = Guid.NewGuid();
+        var senderId = Guid.NewGuid();
+
+        var conversation = new Conversation
+        {
+            ConversationId = conversationId,
+            IsClosed = false,
+            ConversationParticipants = new List<ConversationParticipant>
+        {
+            new ConversationParticipant
+            {
+                UserId = senderId,
+                IsActive = true,
+                ChatRestrictedUntil = DateTime.UtcNow.AddMinutes(10)
+            }
+        }
+        };
+
+        _chatRepositoryMock
+            .Setup(x => x.GetByIdAsync(conversationId))
+            .ReturnsAsync(conversation);
+
+        Func<Task> act = async () =>
+            await _service.SendMessageAsync(conversationId, senderId, "hello");
+
+        await act.Should().ThrowAsync<Exception>();
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_ShouldCreateMessageSuccessfully()
+    {
+        var conversationId = Guid.NewGuid();
+        var senderId = Guid.NewGuid();
+
+        var conversation = new Conversation
+        {
+            ConversationId = conversationId,
+            IsClosed = false,
+            ConversationParticipants = new List<ConversationParticipant>
+        {
+            new ConversationParticipant
+            {
+                UserId = senderId,
+                IsActive = true
+            }
+        }
+        };
+
+        _chatRepositoryMock.Setup(x => x.GetByIdAsync(conversationId))
+            .ReturnsAsync(conversation);
+
+        _chatRepositoryMock.Setup(x => x.AddMessageAsync(It.IsAny<Message>()))
+            .Returns(Task.CompletedTask);
+
+        _chatRepositoryMock.Setup(x => x.SaveChangesAsync())
+            .Returns(Task.CompletedTask);
+
+        _chatRepositoryMock.Setup(x => x.GetUserByIdAsync(senderId))
+            .ReturnsAsync(new User
+            {
+                UserId = senderId,
+                FullName = "Test User",
+                AvatarUrl = "avatar.png"
+            });
+
+        var result = await _service.SendMessageAsync(conversationId, senderId, "hello");
+
+        result.Should().NotBeNull();
+        result.Body.Should().Be("hello");
+
+        _chatRepositoryMock.Verify(x => x.AddMessageAsync(It.IsAny<Message>()), Times.Once);
+        _chatRepositoryMock.Verify(x => x.SaveChangesAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_ShouldSendSignalRMessage()
+    {
+        var conversationId = Guid.NewGuid();
+        var senderId = Guid.NewGuid();
+
+        var conversation = new Conversation
+        {
+            ConversationId = conversationId,
+            IsClosed = false,
+            ConversationParticipants = new List<ConversationParticipant>
+        {
+            new ConversationParticipant
+            {
+                UserId = senderId,
+                IsActive = true
+            }
+        }
+        };
+
+        _chatRepositoryMock.Setup(x => x.GetByIdAsync(conversationId))
+            .ReturnsAsync(conversation);
+
+        _chatRepositoryMock.Setup(x => x.AddMessageAsync(It.IsAny<Message>()))
+            .Returns(Task.CompletedTask);
+
+        _chatRepositoryMock.Setup(x => x.SaveChangesAsync())
+            .Returns(Task.CompletedTask);
+
+        _chatRepositoryMock.Setup(x => x.GetUserByIdAsync(senderId))
+            .ReturnsAsync(new User
+            {
+                UserId = senderId,
+                FullName = "Test User"
+            });
+
+        await _service.SendMessageAsync(conversationId, senderId, "hi");
+
+        _clientProxyMock.Verify(x =>
+            x.SendCoreAsync(
+                "ReceiveMessage",
+                It.IsAny<object[]>(),
+                default),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_ShouldSendNotification_WhenMultipleParticipants()
+    {
+        var conversationId = Guid.NewGuid();
+        var senderId = Guid.NewGuid();
+        var receiverId = Guid.NewGuid();
+
+        var conversation = new Conversation
+        {
+            ConversationId = conversationId,
+            IsClosed = false,
+            ConversationParticipants = new List<ConversationParticipant>
+        {
+            new ConversationParticipant { UserId = senderId, IsActive = true },
+            new ConversationParticipant { UserId = receiverId, IsActive = true }
+        }
+        };
+
+        _chatRepositoryMock.Setup(x => x.GetByIdAsync(conversationId))
+            .ReturnsAsync(conversation);
+
+        _chatRepositoryMock.Setup(x => x.AddMessageAsync(It.IsAny<Message>()))
+            .Returns(Task.CompletedTask);
+
+        _chatRepositoryMock.Setup(x => x.SaveChangesAsync())
+            .Returns(Task.CompletedTask);
+
+        _chatRepositoryMock.Setup(x => x.GetUserByIdAsync(senderId))
+            .ReturnsAsync(new User
+            {
+                UserId = senderId,
+                FullName = "Sender"
+            });
+
+        await _service.SendMessageAsync(conversationId, senderId, "hi");
+
+        _notificationServiceMock.Verify(x =>
+            x.NotifyBulkAsync(
+                It.IsAny<List<(Guid userId, Dictionary<string, string> data)>>(),
+                It.IsAny<string>(),
+                It.IsAny<bool>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_ShouldNotSendNotification_WhenOnlySenderExists()
+    {
+        var conversationId = Guid.NewGuid();
+        var senderId = Guid.NewGuid();
+
+        var conversation = new Conversation
+        {
+            ConversationId = conversationId,
+            IsClosed = false,
+            ConversationParticipants = new List<ConversationParticipant>
+        {
+            new ConversationParticipant { UserId = senderId, IsActive = true }
+        }
+        };
+
+        _chatRepositoryMock.Setup(x => x.GetByIdAsync(conversationId))
+            .ReturnsAsync(conversation);
+
+        _chatRepositoryMock.Setup(x => x.AddMessageAsync(It.IsAny<Message>()))
+            .Returns(Task.CompletedTask);
+
+        _chatRepositoryMock.Setup(x => x.SaveChangesAsync())
+            .Returns(Task.CompletedTask);
+
+        _chatRepositoryMock.Setup(x => x.GetUserByIdAsync(senderId))
+            .ReturnsAsync(new User
+            {
+                UserId = senderId,
+                FullName = "Sender"
+            });
+
+        await _service.SendMessageAsync(conversationId, senderId, "hi");
+
+        _notificationServiceMock.Verify(x =>
+         x.NotifyBulkAsync(
+             It.Is<List<(Guid userId, Dictionary<string, string> data)>>(p => p.Count > 0),
+             It.IsAny<string>(),
+             It.IsAny<bool>()),
+         Times.Never);
     }
 }

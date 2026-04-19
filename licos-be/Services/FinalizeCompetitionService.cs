@@ -284,9 +284,7 @@ namespace licos_be.Services
         // =========================
         // SHARED VALIDATION
         // =========================
-        protected virtual async Task<List<string>> ValidateFinalizeRulesAsync(
-       Guid competitionId,
-       Competition competition)
+        protected virtual async Task<List<string>> ValidateFinalizeRulesAsync(Guid competitionId, Competition competition)
         {
             var now = DateTime.UtcNow;
             var reasons = new List<string>();

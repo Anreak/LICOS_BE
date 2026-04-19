@@ -23,8 +23,8 @@ public partial class PrizeAward
 
     public string? AwardNote { get; set; }
 
-    public string? UrlImage { get; set; }
-    
+    public Guid? MediaId { get; set; }
+
     public bool IsAwarded { get; set; }
 
     public virtual User? AwardedByUser { get; set; }
@@ -32,6 +32,8 @@ public partial class PrizeAward
     public virtual Competition Competition { get; set; } = null!;
 
     public virtual ICollection<IssuedCertificate> IssuedCertificates { get; set; } = new List<IssuedCertificate>();
+
+    public virtual Media? Media { get; set; }
 
     public virtual Prize Prize { get; set; } = null!;
 

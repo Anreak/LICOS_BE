@@ -25,6 +25,8 @@ namespace licos_be.Repositories
 
                     ParticipationMode = s.Competition.ParticipationModeCode,
 
+                    EvaluationMode = s.Competition.EvaluationModeCode,
+
                     OwnerName = s.Competition.ParticipationModeCode == "TEAM"
                         ? s.Team.TeamName
                         : s.CompetitionParticipant!.User.FullName,

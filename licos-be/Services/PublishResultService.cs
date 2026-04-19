@@ -84,7 +84,7 @@ namespace licos_be.Services
         // =========================
         // PUBLIC (User)
         // =========================    
-        public async Task<PublicLeaderboardResponseDto> GetPublicLeaderboardAsync(Guid competitionId, string? search)
+        public async Task<PublicLeaderboardResponseDto> GetPublicLeaderboardAsync(Guid competitionId,string? search, int page = 1, int pageSize = 10)
         {
             var competition = await _context.Competitions
                 .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
@@ -106,6 +106,8 @@ namespace licos_be.Services
                     .ThenInclude(s => s.Team)
                 .Include(x => x.Submission)
                     .ThenInclude(s => s.CreatedByUser)
+                .Include(x => x.Submission)
+                    .ThenInclude(s => s.Competition)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(search))
@@ -118,31 +120,38 @@ namespace licos_be.Services
                      EF.Functions.Like(x.Submission.CreatedByUser.FullName, $"%{search}%"))
                 );
             }
-
+            var totalCount = await query.CountAsync();
 
             var leaderboard = await query
-                .OrderBy(x => x.RankNumber)
-                .Select(x => new OfficialLeaderboardDto
-                {
-                    RankNumber = x.RankNumber,
-                    SubmissionId = x.SubmissionId,
+                 .OrderBy(x => x.RankNumber ?? int.MaxValue)
+                 .Skip((page - 1) * pageSize)
+                 .Take(pageSize)
+                 .Select(x => new OfficialLeaderboardDto
+                 {
+                     RankNumber = x.RankNumber,
+                     SubmissionId = x.SubmissionId,
 
-                    Name = x.Submission.TeamId != null
-                        ? x.Submission.Team.TeamName
-                        : x.Submission.CreatedByUser.FullName,
+                     Name = competition.ParticipationModeCode == "TEAM"
+                         ? x.Submission.Team.TeamName
+                         : x.Submission.CreatedByUser.FullName,
 
-                    FinalScore = x.FinalScore,
-                    OrganizerNormalizedScore = x.OrganizerNormalizedScore,
-                    LikeNormalizedScore = x.LikeNormalizedScore,
-                    LikeCount = x.LikeCount
-                })
-                .ToListAsync();
+                     FinalScore = x.FinalScore,
+                     OrganizerNormalizedScore = x.OrganizerNormalizedScore,
+                     LikeNormalizedScore = x.LikeNormalizedScore,
+                     LikeCount = x.LikeCount,
+                     EvaluationModeCode = x.Submission.Competition.EvaluationModeCode
+                 })
+                 .ToListAsync();
 
             return new PublicLeaderboardResponseDto
             {
                 CompetitionName = competition.Title,
-                TotalParticipants = leaderboard.Count, 
-                Leaderboard = leaderboard
+                TotalParticipants = totalCount,
+                ParticipationModeCode = competition.ParticipationModeCode,
+                Leaderboard = leaderboard,
+                Page = page,
+                PageSize = pageSize,
+                HasMore = (page * pageSize) < totalCount
             };
         }
 
