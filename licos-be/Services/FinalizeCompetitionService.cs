@@ -289,11 +289,12 @@ namespace licos_be.Services
             var now = DateTime.UtcNow;
             var reasons = new List<string>();
 
+            var mode = competition.EvaluationModeCode;
+
             var submissionClosed = now >= competition.SubmissionCloseAt;
 
-            var votingClosed =
-                !competition.VotingCloseAt.HasValue ||
-                now >= competition.VotingCloseAt.Value;
+            var hasVoting = competition.VotingCloseAt.HasValue;
+            var votingClosed = hasVoting && now >= competition.VotingCloseAt.Value;
 
             var resultsPublished = IsResultsPublishedByLifecycle(competition.StatusCode);
 
@@ -320,18 +321,33 @@ namespace licos_be.Services
                 validSubmissions == 0 ||
                 gradedSubmissions == validSubmissions;
 
+            // RULES CHUNG
             if (!submissionClosed)
                 reasons.Add("Submission vẫn còn mở");
 
-            if (!votingClosed)
-                reasons.Add("Voting vẫn còn mở");
-
-            if (!allGraded)
-                reasons.Add("Chưa tất cả bài dự thi được chấm điểm");
-
             if (!resultsPublished)
                 reasons.Add("Kết quả chưa được công bố");
+            // RULES THEO MODE
+            var needVoting = mode == "LIKE_ONLY" || mode == "WEIGHTED";
+            var needGrading = mode == "ORGANIZER_ONLY" || mode == "WEIGHTED";
 
+            // ===== VOTING =====
+            if (needVoting)
+            {
+                if (!competition.VotingCloseAt.HasValue)
+                {
+                    reasons.Add("Chưa thiết lập thời gian đóng bình chọn");
+                }
+                else if (now < competition.VotingCloseAt.Value)
+                {
+                    reasons.Add("Voting vẫn còn mở");
+                }
+            }
+
+            if (needGrading && !allGraded)
+            {
+                reasons.Add($"Chấm điểm chưa hoàn tất ({gradedSubmissions}/{validSubmissions} bài đã được chấm)");
+            }
 
             var canAutoMoveToAwarding =
                 resultsPublished &&
@@ -340,7 +356,7 @@ namespace licos_be.Services
             if (!canAutoMoveToAwarding)
             {
                 _logger.LogWarning(
-                    "⚠️ Buộc hoàn tất trước khi cửa sổ kháng cáo đóng. CompetitionId={CompetitionId}",
+                    "⚠️ Buộc hoàn tất trước khi đóng khiếu nại. CompetitionId={CompetitionId}",
                     competitionId
                 );
             }
