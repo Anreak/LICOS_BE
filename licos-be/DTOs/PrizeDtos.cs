@@ -103,6 +103,7 @@ public class PrizeAwardDto
     public string? AwardedByUserName { get; set; }
     public string? AwardNote { get; set; }
     public Guid? MediaId { get; set; }
+    public string? MediaUrl { get; set; }
     public bool IsAwarded { get; set; }
 }
 
