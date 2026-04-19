@@ -28,120 +28,6 @@ namespace licos_be.Services
         // =========================
         // SCORE PREVIEW (Organizer)
         // =========================
-        //public async Task<FinalizePreviewDto> GetFinalizePreviewAsync(Guid competitionId)
-        //{
-        //    // 1. GET COMPETITION
-        //    var competition = await _context.Competitions
-        //        .FirstOrDefaultAsync(x => x.CompetitionId == competitionId);
-
-        //    if (competition == null)
-        //        throw new Exception("Không tìm thấy cuộc thi");
-
-        //    // 2. GET SUBMISSIONS
-        //    var submissions = await _context.Submissions
-        //        .Where(x => x.CompetitionId == competitionId)
-        //        .Include(x => x.Team)
-        //        .Include(x => x.CompetitionParticipant)
-        //            .ThenInclude(cp => cp.User)
-        //        .ToListAsync();
-
-        //    var totalSubmissions = submissions.Count;
-
-        //    // 3. GRADED
-        //    var gradedSubmissionIds = await _context.JudgeScoreSheets
-        //        .Where(x => x.CompetitionId == competitionId && x.IsFinalized)
-        //        .Select(x => x.SubmissionId)
-        //        .Distinct()
-        //        .ToListAsync();
-
-        //    var gradedCount = gradedSubmissionIds.Count;
-        //    var ungradedCount = totalSubmissions - gradedCount;
-
-        //    // 4. LIKE
-        //    var likeDict = await _context.SubmissionLikes
-        //        .Where(x => x.CompetitionId == competitionId && x.IsActive)
-        //        .GroupBy(x => x.SubmissionId)
-        //        .Select(g => new { g.Key, Count = g.Count() })
-        //        .ToDictionaryAsync(x => x.Key, x => x.Count);
-
-        //    // 5. JUDGE SCORE
-        //    var judgeScoreLookup = await _context.JudgeScoreSheets
-        //        .Where(x => x.CompetitionId == competitionId && x.IsFinalized)
-        //        .GroupBy(x => x.SubmissionId)
-        //        .Select(g => new
-        //        {
-        //            SubmissionId = g.Key,
-        //            AvgScore = g.Average(x => x.NormalizedScore)
-        //        })
-        //        .ToDictionaryAsync(x => x.SubmissionId, x => x.AvgScore);
-
-        //    // 6. BUILD PREVIEW LIST
-        //    var previewList = submissions.Select(s =>
-        //    {
-        //        var judgeScore = judgeScoreLookup.GetValueOrDefault(s.SubmissionId, 0);
-        //        var like = likeDict.GetValueOrDefault(s.SubmissionId, 0);
-
-        //        string displayName;
-
-        //        if (competition.ParticipationModeCode == "TEAM")
-        //        {
-        //            displayName = s.Team != null ? s.Team.TeamName : "N/A";
-        //        }
-        //        else
-        //        {
-        //            displayName = s.CompetitionParticipant?.User?.FullName ?? "N/A";
-        //        }
-
-        //        return new SubmissionPreviewDto
-        //        {
-        //            SubmissionId = s.SubmissionId,
-        //            DisplayName = displayName,
-        //            JudgeScore = judgeScore,
-        //            LikeCount = like
-        //        };
-        //    }).ToList();
-
-        //    // 7. VALIDATION
-        //    var isVotingClosed = competition.VotingCloseAt == null || DateTime.UtcNow >= competition.VotingCloseAt;
-        //    var hasSubmissions = totalSubmissions > 0;
-        //    var allGraded = ungradedCount == 0;
-
-        //    var isPublished = await _context.OfficialScores
-        //            .Where(x => x.CompetitionId == competitionId)
-        //            .AnyAsync(x => x.IsPublished);
-
-        //    // 8. RETURN DTO
-        //    return new FinalizePreviewDto
-        //    {
-        //        Competition = new CompetitionDto
-        //        {
-        //            Title = competition.Title,
-        //            StatusCode = competition.StatusCode,
-        //            EvaluationModeCode = competition.EvaluationModeCode,
-        //            VotingCloseAt = competition.VotingCloseAt,
-        //            OrganizerWeightPct = competition.OrganizerWeightPct,
-        //            LikeWeightPct = competition.LikeWeightPct,
-        //            ParticipationModeCode = competition.ParticipationModeCode,
-        //            IsPublished = isPublished
-        //        },
-
-        //        Summary = new SummaryDto
-        //        {
-        //            TotalSubmissions = totalSubmissions,
-        //            GradedCount = gradedCount,
-        //            UngradedCount = ungradedCount
-        //        },
-
-        //        Validation = new ValidationDto
-        //        {
-        //            IsVotingClosed = isVotingClosed,
-        //            HasSubmissions = hasSubmissions,
-        //            AllGraded = allGraded
-        //        },
-
-        //        Preview = previewList
-        //    };
-        //}
         public async Task<FinalizePreviewDto> GetFinalizePreviewAsync(Guid competitionId)
         {
             var competition = await _context.Competitions
@@ -311,7 +197,8 @@ namespace licos_be.Services
                     LikeNormalizedScore = x.LikeNormalizedScore,
                     IsPublished = x.IsPublished,
                     OrganizerWeightPct = x.Submission.Competition.OrganizerWeightPct,
-                    LikeWeightPct = x.Submission.Competition.LikeWeightPct
+                    LikeWeightPct = x.Submission.Competition.LikeWeightPct,
+                    EvaluationModeCode = x.Submission.Competition.EvaluationModeCode
                 })
                 .ToListAsync();
 
@@ -327,8 +214,6 @@ namespace licos_be.Services
 
             if (submission == null)
             {
-                // Log so you can confirm whether 404 comes from here
-                Console.WriteLine($"[DEBUG] Submission not found: {submissionId}");
                 return null;
             }
 
@@ -336,7 +221,7 @@ namespace licos_be.Services
             var official = await _context.OfficialScores
                 .FirstOrDefaultAsync(o => o.SubmissionId == submissionId);
 
-            // Criteria avg (SAFE NULL)
+            // Criteria avg 
             var criteriaScores = await _context.JudgeScoreItems
                 .Include(i => i.JudgeScoreSheet)
                 .Include(i => i.Criterion)
@@ -693,6 +578,13 @@ namespace licos_be.Services
 
                 if (useJudge)
                 {
+                    // Lấy toàn bộ judge của competition
+                    var allJudges = await _context.CompetitionOrganizerJudges
+                        .Where(x => x.CompetitionId == competitionId)
+                        .Select(x => x.OrganizerUserId)
+                        .ToListAsync();
+
+                    // Thống kê số bài mỗi judge đã chấm (chỉ tính finalized)
                     var judgeStats = await _context.JudgeScoreSheets
                         .Where(x => x.CompetitionId == competitionId && x.IsFinalized)
                         .GroupBy(x => x.JudgeUserId)
@@ -703,14 +595,27 @@ namespace licos_be.Services
                         })
                         .ToDictionaryAsync(x => x.JudgeId, x => x.Count);
 
+                    // Judge đã có chấm bài
+                    var judgesWithScores = judgeStats.Keys.ToList();
+
+                    // Judge không chấm bài nào
+                    var zeroScoreJudges = allJudges
+                        .Except(judgesWithScores)
+                        .ToList();
+
+                    // Judge hợp lệ (chấm đủ bài)
                     var validJudges = judgeStats
                         .Where(x => x.Value == totalSubmissions)
                         .Select(x => x.Key)
                         .ToList();
 
+                    // Judge không hợp lệ:
+                    // 1. Chấm thiếu
+                    // 2. Không chấm bài nào 
                     var invalidJudges = judgeStats
                         .Where(x => x.Value < totalSubmissions)
                         .Select(x => x.Key)
+                        .Union(zeroScoreJudges)
                         .ToList();
 
                     // cleanup invalid judge
@@ -892,11 +797,6 @@ namespace licos_be.Services
         // =========================
         // HELPER
         // =========================
-        private static bool IsLikeBasedMode(string mode)
-        {
-            return mode == EvaluationMode.WEIGHTED
-                || mode == EvaluationMode.LIKE_ONLY;
-        }
         private static void ValidateEvaluationMode(Competition competition)
         {
             switch (competition.EvaluationModeCode)
