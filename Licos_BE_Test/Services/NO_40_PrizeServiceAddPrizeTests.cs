@@ -15,7 +15,7 @@ using Xunit;
 
 namespace Licos_BE_Test.Services
 {
-    public class NO_41_PrizeServiceAddPrizeTests
+    public class NO_40_PrizeServiceAddPrizeTests
     {
         private readonly Mock<IPrizeRepository> _prizeRepoMock;
         private readonly Mock<IOfficialScoreRepository> _officialScoreRepoMock;
@@ -23,7 +23,7 @@ namespace Licos_BE_Test.Services
         private readonly Mock<ILogger<PrizeService>> _loggerMock;
         private readonly PrizeService _service;
 
-        public NO_41_PrizeServiceAddPrizeTests()
+        public NO_40_PrizeServiceAddPrizeTests()
         {
             _prizeRepoMock = new Mock<IPrizeRepository>();
             _officialScoreRepoMock = new Mock<IOfficialScoreRepository>();

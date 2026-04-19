@@ -11,7 +11,7 @@ using Moq;
 
 namespace Licos_BE_Test.Services;
 
-public class NotificationServiceTests
+public class NO_13_NotificationServiceGetMyNotificationsTests
 {
     private readonly Mock<LicosDbContext> _contextMock;
     private readonly Mock<IFinalizeRepository> _finalizeRepositoryMock;
@@ -22,7 +22,7 @@ public class NotificationServiceTests
     private readonly Mock<IHubContext<NotificationHub>> _hubContextMock;
     private readonly NotificationService _service;
 
-    public NotificationServiceTests()
+    public NO_13_NotificationServiceGetMyNotificationsTests()
     {
         _contextMock = new Mock<LicosDbContext>();
         _finalizeRepositoryMock = new Mock<IFinalizeRepository>();

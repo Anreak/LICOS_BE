@@ -7,7 +7,7 @@ using Moq;
 
 namespace Licos_BE_Test;
 
-public class NO_02_PublicPostServiceGetPublishedPostsTests
+public class NO_02_PublicPostServiceGetPostByIdTests
 {
     private static DbContextOptions<LicosDbContext> CreateNewContextOptions()
     {

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace Licos_BE_Test.Services;
 
-public class NO_44_MediaServiceDeleteCompetitionMediaBatchTests
+public class NO_43_MediaServiceDeleteCompetitionMediaBatchTests
 {
     private static DbContextOptions<LicosDbContext> CreateNewContextOptions()
     {
