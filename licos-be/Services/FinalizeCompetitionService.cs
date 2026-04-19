@@ -326,7 +326,17 @@ namespace licos_be.Services
                 reasons.Add("Submission vẫn còn mở");
 
             if (!resultsPublished)
+            {
                 reasons.Add("Kết quả chưa được công bố");
+            }
+            else
+            {
+                if (competition.ResultsPublishedAt.HasValue &&
+                    now < competition.ResultsPublishedAt.Value)
+                {
+                    reasons.Add("Chưa đến thời điểm công bố kết quả");
+                }
+            }
             // RULES THEO MODE
             var needVoting = mode == "LIKE_ONLY" || mode == "WEIGHTED";
             var needGrading = mode == "ORGANIZER_ONLY" || mode == "WEIGHTED";
