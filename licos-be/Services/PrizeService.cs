@@ -378,6 +378,7 @@ public class PrizeService : IPrizeService
             AwardedByUserName = a.AwardedByUser?.FullName,
             AwardNote = a.AwardNote,
             MediaId = a.MediaId,
+            MediaUrl = a.Media?.Url,
             IsAwarded = a.IsAwarded
         });
     }
