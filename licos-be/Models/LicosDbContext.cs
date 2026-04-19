@@ -814,6 +814,7 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.RewardName).HasMaxLength(200);
             entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.Quantity).HasDefaultValue(1);
+            entity.Property(e => e.Value).HasColumnType("decimal(18, 2)");
 
             entity.HasOne(d => d.Prize).WithMany(p => p.Rewards)
                 .HasForeignKey(d => d.PrizeId)

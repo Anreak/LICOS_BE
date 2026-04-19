@@ -45,6 +45,7 @@ public class PrizeService : IPrizeService
                 PrizeRewardId = r.PrizeRewardId,
                 RewardName = r.RewardName,
                 Description = r.Description,
+                Value = r.Value,
                 ImageId = r.ImageId,
                 ImageUrl = r.Image?.Url
             }).ToList()
@@ -103,6 +104,19 @@ public class PrizeService : IPrizeService
             }
         }
 
+        var _existingPrizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(dto.CompetitionId);
+        var _competition = await _competitionRepo.GetByIdAsync(dto.CompetitionId);
+        if (_competition != null)
+        {
+            var winnerPrizes = _existingPrizes.Where(p => p.RankFrom != null).ToList();
+            decimal currentTotal = winnerPrizes.Sum(p => p.MonetaryValue ?? 0) + winnerPrizes.SelectMany(p => p.Rewards).Sum(r => r.Value * r.Quantity);
+            decimal newTotal = dto.RankFrom != null ? ((dto.MonetaryValue ?? 0) + (dto.Rewards?.Sum(r => r.Value) ?? 0)) : 0;
+            if (currentTotal + newTotal > _competition.TotalBudgetVnd)
+            {
+                return new BaseResponse<PrizeDto> { Success = false, Message = "Tổng giá trị giải thưởng và phần thưởng không được vượt quá ngân sách cuộc thi." };
+            }
+        }
+
         try
         {
             var prize = new Prize
@@ -121,6 +135,7 @@ public class PrizeService : IPrizeService
                     PrizeRewardId = Guid.NewGuid(),
                     RewardName = string.IsNullOrWhiteSpace(r.RewardName) ? $"Phần thưởng {index + 1}" : r.RewardName,
                     Description = r.Description,
+                    Value = r.Value,
                     Quantity = 1,
                     ImageId = r.ImageId
                 }).ToList()
@@ -186,6 +201,19 @@ public class PrizeService : IPrizeService
             }
         }
 
+        var existingPrizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(prize.CompetitionId);
+        var competition = await _competitionRepo.GetByIdAsync(prize.CompetitionId);
+        if (competition != null)
+        {
+            var winnerPrizes = existingPrizes.Where(p => p.RankFrom != null && p.PrizeId != prizeId).ToList();
+            decimal currentTotal = winnerPrizes.Sum(p => p.MonetaryValue ?? 0) + winnerPrizes.SelectMany(p => p.Rewards).Sum(r => r.Value * r.Quantity);
+            decimal newTotal = dto.RankFrom != null ? ((dto.MonetaryValue ?? 0) + (dto.Rewards?.Sum(r => r.Value) ?? 0)) : 0;
+            if (currentTotal + newTotal > competition.TotalBudgetVnd)
+            {
+                return new BaseResponse<PrizeDto> { Success = false, Message = "Tổng giá trị giải thưởng và phần thưởng không được vượt quá ngân sách cuộc thi." };
+            }
+        }
+
         prize.PrizeName = dto.PrizeName;
         prize.PrizeDescription = dto.PrizeDescription;
         prize.MonetaryValue = dto.MonetaryValue;
@@ -202,6 +230,7 @@ public class PrizeService : IPrizeService
                 PrizeId = prize.PrizeId,
                 RewardName = string.IsNullOrWhiteSpace(r.RewardName) ? $"Phần thưởng {i + 1}" : r.RewardName,
                 Description = r.Description,
+                Value = r.Value,
                 Quantity = 1,
                 ImageId = r.ImageId
             });
