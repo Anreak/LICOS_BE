@@ -16,6 +16,7 @@ public interface IPrizeRepository
     Task AddPrizeAwardBatchAsync(IEnumerable<PrizeAward> awards);
     Task DeletePrizeAwardsByCompetitionIdAsync(Guid competitionId);
     Task UpdatePrizeAwardsMediaAsync(Guid competitionId, Guid? mediaId, Guid awardedByUserId);
+    Task ConfirmPrizeAwardsAsync(Guid competitionId, Guid awardedByUserId);
     Task<PrizeAward?> GetPrizeAwardByIdAsync(Guid prizeAwardId);
     Task UpdateSinglePrizeAwardMediaAsync(Guid prizeAwardId, Guid? mediaId);
 
