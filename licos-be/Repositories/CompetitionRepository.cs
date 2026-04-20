@@ -237,6 +237,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 StatusCode = x.StatusCode,
                 IsCreator = x.CreatedByUserId == organizerUserId,
                 IsAssignedJudge = x.CompetitionOrganizerJudges.Any(j => j.OrganizerUserId == organizerUserId),
+                CreatedAt = x.CreatedAt,
                 RegistrationOpenAt = x.RegistrationOpenAt,
                 RegistrationCloseAt = x.RegistrationCloseAt,
                 SubmissionOpenAt = x.SubmissionOpenAt,
@@ -348,6 +349,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
 
     public async Task<IReadOnlyCollection<AuthCompetitionSummaryResponse>> GetAuthSummariesAsync(
         string? normalizedStatus,
+        Guid? currentUserId,
         CancellationToken cancellationToken)
     {
         var query = _dbContext.Competitions
@@ -371,6 +373,12 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 EvaluationModeCode = x.EvaluationModeCode,
                 FundingSourceCode = x.FundingSourceCode,
                 TotalBudgetVnd = x.TotalBudgetVnd,
+                CreatedAt = x.CreatedAt,
+                IsCurrentUserParticipating = currentUserId.HasValue
+                    && x.CompetitionParticipants.Any(participant =>
+                        participant.UserId == currentUserId.Value
+                        && (participant.RegistrationStatusCode == ParticipantRegistrationStatus.Registered
+                            || participant.RegistrationStatusCode == ParticipantRegistrationStatus.Approved)),
                 RegistrationOpenAt = x.RegistrationOpenAt,
                 RegistrationCloseAt = x.RegistrationCloseAt,
                 SubmissionOpenAt = x.SubmissionOpenAt,

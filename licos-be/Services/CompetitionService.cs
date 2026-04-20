@@ -216,6 +216,7 @@ public sealed class CompetitionService(
                 Group = ResolveOrganizerDashboardGroup(competition.StatusCode),
                 IsCreator = competition.IsCreator,
                 IsAssignedJudge = competition.IsAssignedJudge,
+                CreatedAt = competition.CreatedAt,
                 RegistrationOpenAt = competition.RegistrationOpenAt,
                 RegistrationCloseAt = competition.RegistrationCloseAt,
                 SubmissionOpenAt = competition.SubmissionOpenAt,
@@ -237,7 +238,7 @@ public sealed class CompetitionService(
                 "draft" => 1,
                 _ => 2
             })
-            .ThenBy(competition => competition.SubmissionCloseAt)
+            .ThenBy(competition => competition.CreatedAt)
             .ThenBy(competition => competition.CompetitionCode)
             .ToList();
 
@@ -594,11 +595,15 @@ public sealed class CompetitionService(
 
     public async Task<AuthCompetitionGroupedListResponse> GetAuthCompetitionListAsync(
         string? status,
+        Guid? currentUserId,
         CancellationToken cancellationToken)
     {
         var normalizedStatus = NullIfWhiteSpace(status)?.ToUpperInvariant();
         var nowUtc = DateTime.UtcNow;
-        var competitions = await _competitionRepository.GetAuthSummariesAsync(normalizedStatus, cancellationToken);
+        var competitions = await _competitionRepository.GetAuthSummariesAsync(
+            normalizedStatus,
+            currentUserId,
+            cancellationToken);
 
         var upcoming = new List<AuthCompetitionSummaryResponse>();
         var ongoing = new List<AuthCompetitionSummaryResponse>();
@@ -631,17 +636,17 @@ public sealed class CompetitionService(
         }
 
         var orderedUpcoming = upcoming
-            .OrderBy(x => x.RegistrationOpenAt)
+            .OrderByDescending(x => x.CreatedAt)
             .ThenBy(x => x.Title, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         var orderedOngoing = ongoing
-            .OrderBy(x => x.RegistrationOpenAt)
+            .OrderByDescending(x => x.CreatedAt)
             .ThenBy(x => x.Title, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         var orderedEnded = ended
-            .OrderByDescending(x => x.ClosedAt ?? x.SubmissionCloseAt)
+            .OrderByDescending(x => x.CreatedAt)
             .ThenBy(x => x.Title, StringComparer.OrdinalIgnoreCase)
             .ToList();
 

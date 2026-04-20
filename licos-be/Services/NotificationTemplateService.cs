@@ -61,29 +61,29 @@ namespace licos_be.Services
                     );
                 case "COMPETITION_SUSPENDED":
                     return (
-                        $"Competition Suspended: {data["CompetitionName"]}",
-                        $"Competition <b>{data["CompetitionName"]}</b> was suspended.<br/>" +
-                        $"Previous status: <b>{data["PreviousStatus"]}</b><br/>" +
-                        $"Current status: <b>{data["CurrentStatus"]}</b><br/>" +
-                        $"Action by: <b>{data["ActionBy"]}</b><br/>" +
-                        $"At: <b>{data["AtUtc"]}</b><br/>" +
+                        $"Cuộc thi bị tạm dừng: {data["CompetitionName"]}",
+                        $"Cuộc thi <b>{data["CompetitionName"]}</b> đã bị tạm dừng.<br/>" +
+                        $"Trạng thái trước: <b>{data["PreviousStatus"]}</b><br/>" +
+                        $"Trạng thái hiện tại: <b>{data["CurrentStatus"]}</b><br/>" +
+                        $"Hành động bởi: <b>{data["ActionBy"]}</b><br/>" +
+                        $"Lúc: <b>{data["AtUtc"]}</b><br/>" +
                         (string.IsNullOrWhiteSpace(data["Note"]) ? "" : $"Note: {data["Note"]}")
                     );
                 case "COMPETITION_RESUMED":
                     return (
-                        $"Competition Resumed: {data["CompetitionName"]}",
-                        $"Competition <b>{data["CompetitionName"]}</b> was resumed.<br/>" +
-                        $"Previous status: <b>{data["PreviousStatus"]}</b><br/>" +
-                        $"Current status: <b>{data["CurrentStatus"]}</b><br/>" +
-                        $"Action by: <b>{data["ActionBy"]}</b><br/>" +
-                        $"At: <b>{data["AtUtc"]}</b><br/>" +
-                        (string.IsNullOrWhiteSpace(data["Note"]) ? "" : $"Note: {data["Note"]}")
+                        $"Cuộc thi bị tiếp tục: {data["CompetitionName"]}",
+                        $"Cuộc thi <b>{data["CompetitionName"]}</b> đã được tiếp tục.<br/>" +
+                        $"Trạng thái trước: <b>{data["PreviousStatus"]}</b><br/>" +
+                        $"Trạng thái hiện tại: <b>{data["CurrentStatus"]}</b><br/>" +
+                        $"Hành động bởi: <b>{data["ActionBy"]}</b><br/>" +
+                        $"Lúc: <b>{data["AtUtc"]}</b><br/>" +
+                        (string.IsNullOrWhiteSpace(data["Note"]) ? "" : $"Ghi chú: {data["Note"]}")
                     );
                 case NotificationTypes.ParticipantRemoved:
                     return (
-                        $"Participation Updated: {data["CompetitionName"]}",
-                        $"Your participant status in <b>{data["CompetitionName"]}</b> was changed to <b>{data["RemovalType"]}</b>.<br/>" +
-                        $"Reason: <b>{data["Reason"]}</b>"
+                        $"Cập nhật trạng thái tham gia: {data["CompetitionName"]}",
+                        $"Trạng thái tham gia của bạn trong <b>{data["CompetitionName"]}</b> đã được thay đổi thành <b>{data["RemovalType"]}</b>.<br/>" +
+                        $"Lý do: <b>{data["Reason"]}</b>"
                     );
                 case NotificationTypes.AccessApproved:
                     return (

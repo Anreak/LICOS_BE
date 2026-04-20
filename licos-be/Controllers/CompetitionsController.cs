@@ -244,7 +244,14 @@ public sealed class CompetitionsController(
         [FromQuery] string? status,
         CancellationToken cancellationToken)
     {
-        var response = await _competitionService.GetAuthCompetitionListAsync(status, cancellationToken);
+        var currentUserId = TryGetCurrentUserId(out var parsedUserId)
+            ? parsedUserId
+            : (Guid?)null;
+
+        var response = await _competitionService.GetAuthCompetitionListAsync(
+            status,
+            currentUserId,
+            cancellationToken);
         return Ok(response);
     }
 

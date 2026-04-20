@@ -58,7 +58,8 @@ public sealed class CompetitionStatusUpdateService(
                 x.SubmissionCloseAt,
                 x.ResultsPublishedAt,
                 x.AppealCloseAt,
-                x.Prizes.Any(p => p.Rewards.Any())))
+                x.Prizes.Any(p => p.Rewards.Any()),
+                x.Prizes.Any(p => p.MonetaryValue.HasValue && p.MonetaryValue.Value > 0m)))
             .ToListAsync(cancellationToken);
 
         var warningCount = 0;
@@ -301,7 +302,7 @@ public sealed class CompetitionStatusUpdateService(
 
         if (!candidate.AppealCloseAt.HasValue)
         {
-            return candidate.HasPrizeRewards
+            return HasAwardingAssets(candidate)
                 ? StatusTransitionDecision.Transition(StatusAwarding, "R5A_RESULTS_PUBLISHED_TO_AWARDING_NO_APPEAL_WINDOW")
                 : StatusTransitionDecision.Transition(StatusClosed, "R5B_RESULTS_PUBLISHED_TO_CLOSED_NO_REWARDS_NO_APPEAL_WINDOW");
         }
@@ -323,9 +324,14 @@ public sealed class CompetitionStatusUpdateService(
             return StatusTransitionDecision.NoTransition();
         }
 
-        return candidate.HasPrizeRewards
+        return HasAwardingAssets(candidate)
             ? StatusTransitionDecision.Transition(StatusAwarding, "R6_APPEAL_OPEN_TO_AWARDING")
             : StatusTransitionDecision.Transition(StatusClosed, "R6B_APPEAL_OPEN_TO_CLOSED_NO_REWARDS");
+    }
+
+    private static bool HasAwardingAssets(CompetitionStatusCandidate candidate)
+    {
+        return candidate.HasPrizeRewards || candidate.HasPositiveMonetaryValue;
     }
 
     private static bool HasInvalidAppealTimeline(DateTime resultsPublishedAt, DateTime? appealCloseAt)
@@ -375,7 +381,8 @@ public sealed class CompetitionStatusUpdateService(
         DateTime SubmissionCloseAt,
         DateTime? ResultsPublishedAt,
         DateTime? AppealCloseAt,
-        bool HasPrizeRewards);
+        bool HasPrizeRewards,
+        bool HasPositiveMonetaryValue);
 
     private sealed record CompetitionStatusChangedEvent(
         Guid CompetitionId,

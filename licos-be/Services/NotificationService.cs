@@ -501,7 +501,6 @@ public class NotificationService : INotificationService
 
                 if (gradedCount >= submissionIds.Count) continue; 
 
-                // FIX: dùng Value vì đã check HasValue ở Where
                 var deadline = competition.ExpectedResultsPublishedAt!;
 
                 await NotifyAsync(

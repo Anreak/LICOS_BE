@@ -429,7 +429,9 @@ namespace licos_be.Services
         {
             return await _context.Competitions
                 .Where(c => c.CompetitionParticipants
-                    .Any(cp => cp.UserId == userId))
+                    .Any(cp => cp.UserId == userId
+                    && cp.RegistrationStatusCode != ParticipantRegistrationStatus.Disqualified
+                    && cp.RegistrationStatusCode != ParticipantRegistrationStatus.Withdrawn))
                 .Select(c => new
                 {
                     Competition = c,
