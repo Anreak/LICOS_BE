@@ -14,6 +14,8 @@ public partial class PrizeReward
 
     public int Quantity { get; set; }
 
+    public decimal Value { get; set; }
+
     public Guid? ImageId { get; set; }
 
     public virtual Prize Prize { get; set; } = null!;

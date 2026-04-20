@@ -10,5 +10,7 @@ public interface IPrizeService
     Task<BaseResponse<bool>> DeletePrizeAsync(Guid prizeId);
     Task AwardPrizesAsync(Guid competitionId);
     Task<IEnumerable<PrizeAwardDto>> GetPrizeAwardsForCompetitionAsync(Guid competitionId);
+    Task<IEnumerable<ParticipantSubmissionDto>> GetParticipantsFromOfficialScoreAsync(Guid competitionId);
     Task<BaseResponse<bool>> ConfirmAwardAsync(ConfirmAwardDto dto);
+    Task<BaseResponse<bool>> UpdatePrizeAwardMediaAsync(Guid prizeAwardId, Guid? mediaId);
 }

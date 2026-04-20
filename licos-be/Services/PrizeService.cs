@@ -45,6 +45,7 @@ public class PrizeService : IPrizeService
                 PrizeRewardId = r.PrizeRewardId,
                 RewardName = r.RewardName,
                 Description = r.Description,
+                Value = r.Value,
                 ImageId = r.ImageId,
                 ImageUrl = r.Image?.Url
             }).ToList()
@@ -103,6 +104,19 @@ public class PrizeService : IPrizeService
             }
         }
 
+        var _existingPrizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(dto.CompetitionId);
+        var _competition = await _competitionRepo.GetByIdAsync(dto.CompetitionId);
+        if (_competition != null)
+        {
+            var winnerPrizes = _existingPrizes.Where(p => p.RankFrom != null).ToList();
+            decimal currentTotal = winnerPrizes.Sum(p => p.MonetaryValue ?? 0) + winnerPrizes.SelectMany(p => p.Rewards).Sum(r => r.Value * r.Quantity);
+            decimal newTotal = dto.RankFrom != null ? ((dto.MonetaryValue ?? 0) + (dto.Rewards?.Sum(r => r.Value) ?? 0)) : 0;
+            if (currentTotal + newTotal > _competition.TotalBudgetVnd)
+            {
+                return new BaseResponse<PrizeDto> { Success = false, Message = "Tổng giá trị giải thưởng và phần thưởng không được vượt quá ngân sách cuộc thi." };
+            }
+        }
+
         try
         {
             var prize = new Prize
@@ -121,6 +135,7 @@ public class PrizeService : IPrizeService
                     PrizeRewardId = Guid.NewGuid(),
                     RewardName = string.IsNullOrWhiteSpace(r.RewardName) ? $"Phần thưởng {index + 1}" : r.RewardName,
                     Description = r.Description,
+                    Value = r.Value,
                     Quantity = 1,
                     ImageId = r.ImageId
                 }).ToList()
@@ -186,6 +201,19 @@ public class PrizeService : IPrizeService
             }
         }
 
+        var existingPrizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(prize.CompetitionId);
+        var competition = await _competitionRepo.GetByIdAsync(prize.CompetitionId);
+        if (competition != null)
+        {
+            var winnerPrizes = existingPrizes.Where(p => p.RankFrom != null && p.PrizeId != prizeId).ToList();
+            decimal currentTotal = winnerPrizes.Sum(p => p.MonetaryValue ?? 0) + winnerPrizes.SelectMany(p => p.Rewards).Sum(r => r.Value * r.Quantity);
+            decimal newTotal = dto.RankFrom != null ? ((dto.MonetaryValue ?? 0) + (dto.Rewards?.Sum(r => r.Value) ?? 0)) : 0;
+            if (currentTotal + newTotal > competition.TotalBudgetVnd)
+            {
+                return new BaseResponse<PrizeDto> { Success = false, Message = "Tổng giá trị giải thưởng và phần thưởng không được vượt quá ngân sách cuộc thi." };
+            }
+        }
+
         prize.PrizeName = dto.PrizeName;
         prize.PrizeDescription = dto.PrizeDescription;
         prize.MonetaryValue = dto.MonetaryValue;
@@ -202,6 +230,7 @@ public class PrizeService : IPrizeService
                 PrizeId = prize.PrizeId,
                 RewardName = string.IsNullOrWhiteSpace(r.RewardName) ? $"Phần thưởng {i + 1}" : r.RewardName,
                 Description = r.Description,
+                Value = r.Value,
                 Quantity = 1,
                 ImageId = r.ImageId
             });
@@ -348,7 +377,8 @@ public class PrizeService : IPrizeService
             AwardedByUserId = a.AwardedByUserId,
             AwardedByUserName = a.AwardedByUser?.FullName,
             AwardNote = a.AwardNote,
-            UrlImage = a.UrlImage,
+            MediaId = a.MediaId,
+            MediaUrl = a.Media?.Url,
             IsAwarded = a.IsAwarded
         });
     }
@@ -365,18 +395,13 @@ public class PrizeService : IPrizeService
                 return new BaseResponse<bool> { Success = false, Message = "Chưa có giải thưởng nào được tạo cho cuộc thi này. Vui lòng kiểm tra lại." };
             }
 
-            // Check if already confirmed (UrlImage already set)
-            if (awardList.Any(a => !string.IsNullOrEmpty(a.UrlImage)))
+            // Check if already confirmed (IsAwarded)
+            if (awardList.Any(a => a.IsAwarded))
             {
                 return new BaseResponse<bool> { Success = false, Message = "Cuộc thi này đã được xác nhận trao giải trước đó." };
             }
 
-            if (string.IsNullOrEmpty(dto.UrlImage))
-            {
-                return new BaseResponse<bool> { Success = false, Message = "Vui lòng tải lên ít nhất một ảnh minh chứng trao giải." };
-            }
-
-            await _prizeRepo.UpdatePrizeAwardsUrlImageAsync(dto.CompetitionId, dto.UrlImage, dto.AwardedByUserId);
+            await _prizeRepo.UpdatePrizeAwardsMediaAsync(dto.CompetitionId, dto.MediaId, dto.AwardedByUserId);
             await _prizeRepo.SaveChangesAsync();
 
             _logger.LogInformation("Award confirmed for competition {CompetitionId} by user {UserId}", dto.CompetitionId, dto.AwardedByUserId);
@@ -404,5 +429,42 @@ public class PrizeService : IPrizeService
         }
 
         return (true, string.Empty);
+    }
+
+    public async Task<IEnumerable<ParticipantSubmissionDto>> GetParticipantsFromOfficialScoreAsync(Guid competitionId)
+    {
+        var scores = await _officialScoreRepo.GetByCompetitionIdAsync(competitionId);
+        return scores.Select(s => new ParticipantSubmissionDto
+        {
+            SubmissionId = s.SubmissionId,
+            TeamId = s.Submission?.TeamId,
+            TeamName = s.Submission?.Team?.TeamName,
+            UserId = s.Submission?.CreatedByUserId,
+            UserName = s.Submission?.CreatedByUser?.FullName
+        });
+    }
+
+    public async Task<BaseResponse<bool>> UpdatePrizeAwardMediaAsync(Guid prizeAwardId, Guid? mediaId)
+    {
+        try
+        {
+            var award = await _prizeRepo.GetPrizeAwardByIdAsync(prizeAwardId);
+            if (award == null)
+            {
+                return new BaseResponse<bool> { Success = false, Message = "Không tìm thấy giải thưởng." };
+            }
+
+            await _prizeRepo.UpdateSinglePrizeAwardMediaAsync(prizeAwardId, mediaId);
+            await _prizeRepo.SaveChangesAsync();
+
+            _logger.LogInformation("Updated media {MediaId} for prize award {PrizeAwardId}", mediaId, prizeAwardId);
+
+            return new BaseResponse<bool> { Success = true, Message = "Cập nhật bằng chứng thành công.", Data = true };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating media for prize award {PrizeAwardId}", prizeAwardId);
+            return new BaseResponse<bool> { Success = false, Message = $"Lỗi khi cập nhật bằng chứng: {ex.Message}" };
+        }
     }
 }

@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Licos_BE_Test.Services;
 
-public class NO_28_TeamServiceLeaveTeamTests
+public class NO_27_TeamServiceLeaveTeamTests
 {
     [Fact]
     public async Task LeaveTeamAsync_CompetitionIsNotTeamMode_ThrowsInvalidOperationException()

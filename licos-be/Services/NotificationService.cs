@@ -102,7 +102,7 @@ public class NotificationService : INotificationService
     // =====================================================
     // CORE NOTIFICATION
     // =====================================================
-    public async Task NotifyAsync(Guid receiverId, string type, Dictionary<string, string> data, bool sendEmail = true)
+    public virtual async Task NotifyAsync(Guid receiverId, string type, Dictionary<string, string> data, bool sendEmail = true)
     {
         var user = await _userRepository.GetUserByIdAsync(receiverId);
         if (user == null) return;
@@ -179,9 +179,14 @@ public class NotificationService : INotificationService
     {
         var userIds = payloads.Select(p => p.userId).Distinct().ToList();
 
-        var users = await _context.Users
-            .Where(u => userIds.Contains(u.UserId))
-            .ToDictionaryAsync(u => u.UserId);
+        var users = new Dictionary<Guid, User>();
+
+        if (_context.Users != null)
+        {
+            users = await _context.Users
+                .Where(u => userIds.Contains(u.UserId))
+                .ToDictionaryAsync(u => u.UserId);
+        }
 
         var notifications = new List<Notification>();
 
@@ -415,7 +420,7 @@ public class NotificationService : INotificationService
         }
     }
 
-    public async Task SendReminder(Guid userId, string userName, string competitionName, DateTime deadline)
+    public virtual async Task SendReminder(Guid userId, string userName, string competitionName, DateTime deadline)
     {
         var data = new Dictionary<string, string>
         {
@@ -496,7 +501,6 @@ public class NotificationService : INotificationService
 
                 if (gradedCount >= submissionIds.Count) continue; 
 
-                // FIX: dùng Value vì đã check HasValue ở Where
                 var deadline = competition.ExpectedResultsPublishedAt!;
 
                 await NotifyAsync(

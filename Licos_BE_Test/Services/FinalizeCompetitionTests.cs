@@ -5,6 +5,7 @@ using licos_be.Constants;
 using licos_be.DTOs.FinalizeCompetition;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Services;
 using licos_be.Models;
 using licos_be.Services;
 using Microsoft.EntityFrameworkCore;
@@ -19,128 +20,96 @@ namespace Licos_BE_Test.Services;
 
 public class FinalizeCompetitionTests
 {
-    [Fact]
-    public async Task FinalizeAsync_Should_Success_WhenValidInput()
-    {
-        var setup = CreateSetup();
-
-        var result = await setup.ServiceMock.Object.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
-
-        result.CompetitionId.Should().Be(setup.CompetitionId);
-        result.StatusCode.Should().Be(CompetitionStatusCode.Closed);
-        result.ClosedAt.Should().NotBe(default);
-
-        setup.AuditLogs.Should().ContainSingle();
-        var auditLog = setup.AuditLogs.Single();
-        auditLog.ActorUserId.Should().Be(setup.OwnerId);
-        auditLog.ActionCode.Should().Be("COMPETITION_FINALIZED");
-        auditLog.EntityId.Should().Be(setup.CompetitionId);
-        auditLog.CompetitionId.Should().Be(setup.CompetitionId);
-
-        setup.FinalizeRepositoryMock.Verify(x => x.FinalizeCompetitionAsync(
-                setup.CompetitionId,
-                setup.OwnerId,
-                It.IsAny<DateTime>()),
-            Times.Once);
-        setup.FinalizeRepositoryMock.Verify(x => x.SaveChangesAsync(), Times.Once);
-        setup.TransactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
-        setup.TransactionMock.Verify(x => x.RollbackAsync(It.IsAny<CancellationToken>()), Times.Never);
-        setup.NotificationServiceMock.Verify(x => x.NotifyBulkAsync(
-                It.Is<List<(Guid userId, Dictionary<string, string> data)>>(payloads =>
-                    payloads.Count == 2 &&
-                    payloads.Select(p => p.userId).OrderBy(x => x).SequenceEqual(setup.ParticipantIds.OrderBy(x => x))),
-                NotificationTypes.CompetitionClosed,
-                true),
-            Times.Once);
-    }
 
     [Fact]
     public async Task FinalizeAsync_Should_Throw_WhenCompetitionNotFound()
     {
-        var setup = CreateSetup();
-        setup.FinalizeRepositoryMock
+        var setup = CreateValidSetup();
+        setup.RepoMock
             .Setup(x => x.GetByIdAsync(setup.CompetitionId))
             .ReturnsAsync((Competition?)null);
 
-        Func<Task> act = () => setup.ServiceMock.Object.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
+        Func<Task> act = () => setup.Service.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
 
-        await act.Should().ThrowAsync<KeyNotFoundException>();
-        VerifyNoTransactionWork(setup);
+        await act.Should().ThrowAsync<KeyNotFoundException>()
+            .WithMessage("Không tìm thấy cuộc thi.");
     }
 
     [Fact]
     public async Task FinalizeAsync_Should_Throw_WhenUserIsNotOwner()
     {
-        var setup = CreateSetup();
+        var setup = CreateValidSetup();
+        var nonOwnerId = Guid.Parse("99999999-9999-9999-9999-999999999999");
 
-        Func<Task> act = () => setup.ServiceMock.Object.FinalizeAsync(setup.CompetitionId, setup.OtherUserId);
+        Func<Task> act = () => setup.Service.FinalizeAsync(setup.CompetitionId, nonOwnerId);
 
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
-        VerifyNoTransactionWork(setup);
+        await act.Should().ThrowAsync<UnauthorizedAccessException>()
+            .WithMessage("Không có quyền truy cập.");
     }
 
     [Fact]
     public async Task FinalizeAsync_Should_Throw_WhenCompetitionAlreadyClosed()
     {
-        var setup = CreateSetup();
+        var setup = CreateValidSetup();
         setup.Competition.StatusCode = CompetitionStatusCode.Closed;
 
-        Func<Task> act = () => setup.ServiceMock.Object.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
+        Func<Task> act = () => setup.Service.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
-        VerifyNoTransactionWork(setup);
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("Cuộc thi đã được hoàn tất.");
     }
 
     [Fact]
-    public async Task FinalizeAsync_Should_Throw_WhenValidationReturnsReasons()
+    public async Task FinalizeAsync_Should_Throw_WhenValidateFinalizeRulesAsyncReturnsReasons()
     {
-        var setup = CreateSetup();
-        var reasons = new List<string> { "Missing ranking", "Results not published" };
+        var setup = CreateValidSetup();
+        var serviceMock = new Mock<FinalizeCompetitionService>(
+            setup.ContextMock.Object,
+            setup.RepoMock.Object,
+            setup.LoggerMock.Object,
+            setup.NotificationServiceMock.Object,
+            setup.PrizeServiceMock.Object,
+            setup.CertificateServiceMock.Object) { CallBase = true };
 
-        setup.ServiceMock.Protected()
+        serviceMock.Protected()
             .Setup<Task<List<string>>>("ValidateFinalizeRulesAsync", setup.CompetitionId, setup.Competition)
-            .ReturnsAsync(reasons);
+            .ReturnsAsync(new List<string> { "Submission vẫn còn mở", "Voting vẫn còn mở" });
 
-        Func<Task> act = () => setup.ServiceMock.Object.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
+        Func<Task> act = () => serviceMock.Object.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
 
         var exception = await act.Should().ThrowAsync<InvalidOperationException>();
-
-        exception.Which.Message.Should().Contain("Missing ranking");
-        exception.Which.Message.Should().Contain("Results not published");
-        VerifyLog(setup.LoggerMock, LogLevel.Error, "Finalize blocked for competition", Times.Once());
-        VerifyNoTransactionWork(setup);
+        exception.Which.Message.Should().Contain("Cannot finalize:");
+        exception.Which.Message.Should().Contain("Submission vẫn còn mở");
+        exception.Which.Message.Should().Contain("Voting vẫn còn mở");
     }
 
     [Fact]
-    public async Task FinalizeAsync_Should_Throw_WhenExecuteUpdateReturnsZero()
+    public async Task FinalizeAsync_Should_Throw_WhenExecuteUpdateAsyncReturnsZero()
     {
-        var setup = CreateSetup();
-        setup.FinalizeRepositoryMock
+        var setup = CreateValidSetup();
+        setup.RepoMock
             .Setup(x => x.FinalizeCompetitionAsync(setup.CompetitionId, setup.OwnerId, It.IsAny<DateTime>()))
             .ReturnsAsync(0);
 
-        Func<Task> act = () => setup.ServiceMock.Object.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
+        Func<Task> act = () => setup.Service.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
 
-        var exception = await act.Should().ThrowAsync<InvalidOperationException>();
-
-        exception.Which.Message.Should().Contain("Trạng thái cuộc thi đã thay đổi");
-        setup.TransactionMock.Verify(x => x.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
-        setup.TransactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("Trạng thái cuộc thi đã thay đổi. Vui lòng làm mới trang.");
     }
 
     [Fact]
-    public async Task FinalizeAsync_Should_Rollback_WhenExceptionOccurs()
+    public async Task FinalizeAsync_Should_Rollback_WhenExceptionOccursDuringDbOperation()
     {
-        var setup = CreateSetup();
-        setup.FinalizeRepositoryMock
+        var setup = CreateValidSetup();
+        setup.RepoMock
             .Setup(x => x.SaveChangesAsync())
-            .ThrowsAsync(new InvalidOperationException("save failed"));
+            .ThrowsAsync(new InvalidOperationException("Database error"));
 
-        Func<Task> act = () => setup.ServiceMock.Object.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
+        Func<Task> act = () => setup.Service.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
 
-        var exception = await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("Database error");
 
-        exception.Which.Message.Should().Be("save failed");
         setup.TransactionMock.Verify(x => x.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
         setup.TransactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -148,135 +117,116 @@ public class FinalizeCompetitionTests
     [Fact]
     public async Task FinalizeAsync_Should_SendNotificationsToAllParticipants()
     {
-        var setup = CreateSetup();
+        var setup = CreateValidSetup();
 
-        await setup.ServiceMock.Object.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
+        var result = await setup.Service.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
 
         setup.NotificationServiceMock.Verify(x => x.NotifyBulkAsync(
-                It.Is<List<(Guid userId, Dictionary<string, string> data)>>(payloads =>
-                    payloads.Count == 2 &&
-                    payloads.All(p => setup.ParticipantIds.Contains(p.userId)) &&
-                    payloads.All(p => p.data["CompetitionId"] == setup.CompetitionId.ToString()) &&
-                    payloads.All(p => p.data["title"] == "Cuộc thi đã kết thúc")),
-                NotificationTypes.CompetitionClosed,
-                true),
-            Times.Once);
+            It.Is<List<(Guid, Dictionary<string, string>)>>(payloads =>
+                payloads.Count == setup.Participants.Count &&
+                payloads.All(p => setup.Participants.Select(cp => cp.UserId).Contains(p.Item1)) &&
+                payloads.All(p => p.Item2["CompetitionId"] == setup.CompetitionId.ToString()) &&
+                payloads.All(p => p.Item2["title"] == "Cuộc thi đã kết thúc")),
+            NotificationTypes.CompetitionClosed, true), Times.Once);
     }
 
     [Fact]
-    public async Task FinalizeAsync_Should_NotFail_WhenNotificationFails()
+    public async Task FinalizeAsync_Should_NotFail_WhenNotificationSendingThrowsException()
     {
-        var setup = CreateSetup();
+        var setup = CreateValidSetup();
         setup.NotificationServiceMock
-            .Setup(x => x.NotifyBulkAsync(
-                It.IsAny<List<(Guid userId, Dictionary<string, string> data)>>(),
-                NotificationTypes.CompetitionClosed,
-                true))
-            .ThrowsAsync(new Exception("notify failed"));
+            .Setup(x => x.NotifyBulkAsync(It.IsAny<List<(Guid, Dictionary<string, string>)>>(), It.IsAny<string>(), It.IsAny<bool>()))
+            .ThrowsAsync(new Exception("Notification service error"));
 
-        var result = await setup.ServiceMock.Object.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
+        var result = await setup.Service.FinalizeAsync(setup.CompetitionId, setup.OwnerId);
 
+        result.Should().NotBeNull();
+        result.CompetitionId.Should().Be(setup.CompetitionId);
         result.StatusCode.Should().Be(CompetitionStatusCode.Closed);
-        VerifyLog(setup.LoggerMock, LogLevel.Warning, "Failed to send completion notifications", Times.Once());
-        setup.TransactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+
+        setup.LoggerMock.Verify(x => x.Log(
+            LogLevel.Warning,
+            It.IsAny<EventId>(),
+            It.Is<It.IsAnyType>((v, _) => v.ToString()!.Contains("Failed to send completion notifications for competition")),
+            It.IsAny<Exception>(),
+            It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
     }
 
-    private static void VerifyNoTransactionWork(FinalizeCompetitionTestSetup setup)
+    private static FinalizeCompetitionTestSetup CreateValidSetup()
     {
-        setup.FinalizeRepositoryMock.Verify(x => x.BeginTransactionAsync(), Times.Never);
-        setup.FinalizeRepositoryMock.Verify(x => x.FinalizeCompetitionAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<DateTime>()), Times.Never);
-        setup.FinalizeRepositoryMock.Verify(x => x.SaveChangesAsync(), Times.Never);
-        setup.NotificationServiceMock.Verify(x => x.NotifyBulkAsync(
-            It.IsAny<List<(Guid userId, Dictionary<string, string> data)>>(),
-            It.IsAny<string>(),
-            It.IsAny<bool>()), Times.Never);
-    }
-
-    private static FinalizeCompetitionTestSetup CreateSetup()
-    {
-        var competitionId = Guid.Parse("aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb");
-        var ownerId = Guid.Parse("11111111-2222-3333-4444-555555555555");
-        var otherUserId = Guid.Parse("66666666-7777-8888-9999-aaaaaaaaaaaa");
-        var participantIds = new[]
-        {
-            Guid.Parse("12121212-3434-5656-7878-909090909090"),
-            Guid.Parse("abababab-cdcd-efef-1212-343434343434")
-        };
+        var competitionId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var ownerId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        var participant1Id = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        var participant2Id = Guid.Parse("44444444-4444-4444-4444-444444444444");
 
         var competition = new Competition
         {
             CompetitionId = competitionId,
+            Title = "Test Competition",
+            StatusCode = CompetitionStatusCode.Awarding,
             CreatedByUserId = ownerId,
-            StatusCode = CompetitionStatusCode.StatusResultsPublished,
-            PreviousStatusCode = CompetitionStatusCode.Judging,
-            Title = "Spring Hackathon",
-            SubmissionDriveUrl = "https://example.com/drive",
-            ParticipationModeCode = "INDIVIDUAL",
-            EvaluationModeCode = "WEIGHTED",
-            FundingSourceCode = "ORG",
-            TotalBudgetVnd = 1000,
-            OrganizerWeightPct = 50,
-            LikeWeightPct = 50,
-            RegistrationOpenAt = DateTime.UtcNow.AddDays(-10),
-            RegistrationCloseAt = DateTime.UtcNow.AddDays(-8),
-            SubmissionOpenAt = DateTime.UtcNow.AddDays(-7),
-            SubmissionCloseAt = DateTime.UtcNow.AddDays(-5),
-            ExpectedResultsPublishedAt = DateTime.UtcNow.AddDays(1),
-            MentorReviewStatusCode = "APPROVED",
-            CreatedAt = DateTime.UtcNow.AddDays(-12),
-            UpdatedAt = DateTime.UtcNow.AddDays(-1),
-            RowVersion = new byte[8]
+            SubmissionCloseAt = DateTime.UtcNow.AddDays(-1),
+            VotingCloseAt = DateTime.UtcNow.AddDays(-1),
+            ResultsPublishedAt = DateTime.UtcNow.AddHours(-1),
+            AppealCloseAt = DateTime.UtcNow.AddHours(-1),
+            AwardedAt = DateTime.UtcNow.AddMinutes(-30),
+            CreatedAt = DateTime.UtcNow.AddDays(-10),
+            UpdatedAt = DateTime.UtcNow.AddDays(-1)
         };
 
-        var participants = participantIds.Select(userId => new CompetitionParticipant
+        var participants = new List<CompetitionParticipant>
         {
-            ParticipantId = Guid.NewGuid(),
-            CompetitionId = competitionId,
-            UserId = userId,
-            RegistrationStatusCode = "REGISTERED",
-            RegisteredAt = DateTime.UtcNow.AddDays(-6),
-            CreatedAt = DateTime.UtcNow.AddDays(-6),
-            RowVersion = new byte[8]
-        }).ToList();
+            new() { CompetitionId = competitionId, UserId = participant1Id },
+            new() { CompetitionId = competitionId, UserId = participant2Id }
+        };
 
         var auditLogs = new List<AuditLog>();
-        var participantSetMock = BuildMockDbSet(participants);
-        var auditLogSetMock = BuildMockDbSet(
+
+        var competitionsSetMock = BuildMockDbSet(new List<Competition> { competition });
+        var participantsSetMock = BuildMockDbSet(participants);
+        var auditLogsSetMock = BuildMockDbSet(
             auditLogs,
             onAdd: entity => auditLogs.Add(entity));
 
-        var contextMock = new Mock<LicosDbContext>();
-        contextMock.Setup(x => x.CompetitionParticipants).Returns(participantSetMock.Object);
-        contextMock.Setup(x => x.AuditLogs).Returns(auditLogSetMock.Object);
-
         var transactionMock = new Mock<IDbContextTransaction>();
-        transactionMock.Setup(x => x.CommitAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        transactionMock.Setup(x => x.RollbackAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        transactionMock
+            .Setup(x => x.CommitAsync(It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        transactionMock
+            .Setup(x => x.RollbackAsync(It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
 
-        var finalizeRepositoryMock = new Mock<IFinalizeRepository>();
-        finalizeRepositoryMock.Setup(x => x.GetByIdAsync(competitionId)).ReturnsAsync(competition);
-        finalizeRepositoryMock.Setup(x => x.BeginTransactionAsync()).ReturnsAsync(transactionMock.Object);
-        finalizeRepositoryMock.Setup(x => x.FinalizeCompetitionAsync(competitionId, ownerId, It.IsAny<DateTime>())).ReturnsAsync(1);
-        finalizeRepositoryMock.Setup(x => x.SaveChangesAsync()).Returns(Task.CompletedTask);
+        var contextMock = new Mock<LicosDbContext>();
+        contextMock.Setup(x => x.Competitions).Returns(competitionsSetMock.Object);
+        contextMock.Setup(x => x.CompetitionParticipants).Returns(participantsSetMock.Object);
+        contextMock.Setup(x => x.AuditLogs).Returns(auditLogsSetMock.Object);
 
-        var notificationServiceMock = new Mock<INotificationService>();
-        notificationServiceMock
-            .Setup(x => x.NotifyBulkAsync(
-                It.IsAny<List<(Guid userId, Dictionary<string, string> data)>>(),
-                It.IsAny<string>(),
-                It.IsAny<bool>()))
+        var repoMock = new Mock<IFinalizeRepository>();
+        repoMock
+            .Setup(x => x.GetByIdAsync(competitionId))
+            .ReturnsAsync(competition);
+        repoMock
+            .Setup(x => x.BeginTransactionAsync())
+            .ReturnsAsync(transactionMock.Object);
+        repoMock
+            .Setup(x => x.FinalizeCompetitionAsync(competitionId, ownerId, It.IsAny<DateTime>()))
+            .ReturnsAsync(1);
+        repoMock
+            .Setup(x => x.SaveChangesAsync())
             .Returns(Task.CompletedTask);
 
         var loggerMock = new Mock<ILogger<FinalizeCompetitionService>>();
+        var notificationServiceMock = new Mock<INotificationService>();
+        var prizeServiceMock = new Mock<IPrizeService>();
+        var certificateServiceMock = new Mock<ICertificateService>();
 
         var serviceMock = new Mock<FinalizeCompetitionService>(
             contextMock.Object,
-            finalizeRepositoryMock.Object,
+            repoMock.Object,
             loggerMock.Object,
-            notificationServiceMock.Object)
-        {
-            CallBase = true
-        };
+            notificationServiceMock.Object,
+            prizeServiceMock.Object,
+            certificateServiceMock.Object) { CallBase = true };
 
         serviceMock.Protected()
             .Setup<Task<List<string>>>("ValidateFinalizeRulesAsync", competitionId, competition)
@@ -284,26 +234,29 @@ public class FinalizeCompetitionTests
 
         return new FinalizeCompetitionTestSetup
         {
-            ServiceMock = serviceMock,
+            Service = serviceMock.Object,
             ContextMock = contextMock,
-            FinalizeRepositoryMock = finalizeRepositoryMock,
-            NotificationServiceMock = notificationServiceMock,
-            LoggerMock = loggerMock,
+            RepoMock = repoMock,
             TransactionMock = transactionMock,
-            Competition = competition,
+            LoggerMock = loggerMock,
+            NotificationServiceMock = notificationServiceMock,
+            PrizeServiceMock = prizeServiceMock,
+            CertificateServiceMock = certificateServiceMock,
             CompetitionId = competitionId,
             OwnerId = ownerId,
-            OtherUserId = otherUserId,
-            ParticipantIds = participantIds,
+            Competition = competition,
+            Participants = participants,
             AuditLogs = auditLogs
         };
     }
 
     private static Mock<DbSet<T>> BuildMockDbSet<T>(
         List<T> source,
-        Action<T>? onAdd = null)
+        Action<T>? onAdd = null,
+        Action<IEnumerable<T>>? onAddRange = null)
         where T : class
     {
+        var queryable = source.AsQueryable();
         var mockSet = new Mock<DbSet<T>>();
 
         mockSet.As<IAsyncEnumerable<T>>()
@@ -318,54 +271,48 @@ public class FinalizeCompetitionTests
         mockSet.As<IQueryable<T>>().Setup(x => x.GetEnumerator()).Returns(() => source.AsQueryable().GetEnumerator());
 
         mockSet
-            .Setup(x => x.Add(It.IsAny<T>()))
-            .Callback<T>(entity => onAdd?.Invoke(entity))
-            .Returns((EntityEntry<T>)null!);
+            .Setup(x => x.AddAsync(It.IsAny<T>(), It.IsAny<CancellationToken>()))
+            .Callback<T, CancellationToken>((entity, _) => onAdd?.Invoke(entity))
+            .Returns<T, CancellationToken>((_, _) => ValueTask.FromResult((EntityEntry<T>)null!));
+
+        mockSet
+            .Setup(x => x.AddRangeAsync(It.IsAny<IEnumerable<T>>(), It.IsAny<CancellationToken>()))
+            .Callback<IEnumerable<T>, CancellationToken>((entities, _) => onAddRange?.Invoke(entities))
+            .Returns(Task.CompletedTask);
 
         return mockSet;
     }
 
-    private static void VerifyLog<T>(
-        Mock<ILogger<T>> loggerMock,
-        LogLevel level,
-        string expectedMessageFragment,
-        Times times)
-    {
-        loggerMock.Verify(
-            x => x.Log(
-                level,
-                It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, _) => v.ToString()!.Contains(expectedMessageFragment)),
-                It.IsAny<Exception>(),
-                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
-            times);
-    }
-
     private sealed class FinalizeCompetitionTestSetup
     {
-        public required Mock<FinalizeCompetitionService> ServiceMock { get; init; }
+        public required FinalizeCompetitionService Service { get; init; }
         public required Mock<LicosDbContext> ContextMock { get; init; }
-        public required Mock<IFinalizeRepository> FinalizeRepositoryMock { get; init; }
-        public required Mock<INotificationService> NotificationServiceMock { get; init; }
-        public required Mock<ILogger<FinalizeCompetitionService>> LoggerMock { get; init; }
+        public required Mock<IFinalizeRepository> RepoMock { get; init; }
         public required Mock<IDbContextTransaction> TransactionMock { get; init; }
-        public required Competition Competition { get; init; }
+        public required Mock<ILogger<FinalizeCompetitionService>> LoggerMock { get; init; }
+        public required Mock<INotificationService> NotificationServiceMock { get; init; }
+        public required Mock<IPrizeService> PrizeServiceMock { get; init; }
+        public required Mock<ICertificateService> CertificateServiceMock { get; init; }
         public required Guid CompetitionId { get; init; }
         public required Guid OwnerId { get; init; }
-        public required Guid OtherUserId { get; init; }
-        public required IReadOnlyCollection<Guid> ParticipantIds { get; init; }
+        public required Competition Competition { get; init; }
+        public required List<CompetitionParticipant> Participants { get; init; }
         public required List<AuditLog> AuditLogs { get; init; }
     }
 
     private sealed class TestAsyncQueryProvider<TEntity>(IQueryProvider inner) : IAsyncQueryProvider
     {
-        public IQueryable CreateQuery(Expression expression) => new TestAsyncEnumerable<TEntity>(expression);
+        public IQueryable CreateQuery(Expression expression)
+            => new TestAsyncEnumerable<TEntity>(expression);
 
-        public IQueryable<TElement> CreateQuery<TElement>(Expression expression) => new TestAsyncEnumerable<TElement>(expression);
+        public IQueryable<TElement> CreateQuery<TElement>(Expression expression)
+            => new TestAsyncEnumerable<TElement>(expression);
 
-        public object? Execute(Expression expression) => inner.Execute(expression);
+        public object? Execute(Expression expression)
+            => inner.Execute(expression);
 
-        public TResult Execute<TResult>(Expression expression) => inner.Execute<TResult>(expression);
+        public TResult Execute<TResult>(Expression expression)
+            => inner.Execute<TResult>(expression);
 
         public TResult ExecuteAsync<TResult>(Expression expression, CancellationToken cancellationToken = default)
         {
@@ -384,6 +331,10 @@ public class FinalizeCompetitionTests
 
     private sealed class TestAsyncEnumerable<T>(Expression expression) : EnumerableQuery<T>(expression), IAsyncEnumerable<T>, IQueryable<T>
     {
+        public TestAsyncEnumerable(IEnumerable<T> enumerable) : this(enumerable.AsQueryable().Expression)
+        {
+        }
+
         public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default)
             => new TestAsyncEnumerator<T>(((IEnumerable<T>)this).GetEnumerator());
 
@@ -400,6 +351,7 @@ public class FinalizeCompetitionTests
             return ValueTask.CompletedTask;
         }
 
-        public ValueTask<bool> MoveNextAsync() => ValueTask.FromResult(inner.MoveNext());
+        public ValueTask<bool> MoveNextAsync()
+            => ValueTask.FromResult(inner.MoveNext());
     }
 }

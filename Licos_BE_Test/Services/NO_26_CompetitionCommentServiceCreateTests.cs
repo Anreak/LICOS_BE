@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Licos_BE_Test.Services;
 
-public class CompetitionCommentServiceTests
+public class NO_26_CompetitionCommentServiceCreateTests
 {
     private static DbContextOptions<LicosDbContext> CreateNewContextOptions()
     {

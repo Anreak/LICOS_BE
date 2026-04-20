@@ -7,6 +7,7 @@ public class PrizeRewardDto
     public Guid PrizeRewardId { get; set; }
     public string RewardName { get; set; } = null!;
     public string? Description { get; set; }
+    public decimal Value { get; set; }
     public Guid? ImageId { get; set; }
     public string? ImageUrl { get; set; }
 }
@@ -33,6 +34,8 @@ public class CreatePrizeRewardDto
 
     [MaxLength(1000)]
     public string? Description { get; set; }
+    [Required]
+    public decimal Value { get; set; }
     public Guid? ImageId { get; set; }
 }
 
@@ -102,7 +105,8 @@ public class PrizeAwardDto
     public Guid? AwardedByUserId { get; set; }
     public string? AwardedByUserName { get; set; }
     public string? AwardNote { get; set; }
-    public string? UrlImage { get; set; }
+    public Guid? MediaId { get; set; }
+    public string? MediaUrl { get; set; }
     public bool IsAwarded { get; set; }
 }
 
@@ -111,8 +115,11 @@ public class ConfirmAwardDto
     public Guid CompetitionId { get; set; }
     public Guid AwardedByUserId { get; set; }
     public string? AwardNote { get; set; }
-    /// <summary>
-    /// Comma-separated Media GUIDs for evidence images
-    /// </summary>
-    public string? UrlImage { get; set; }
+    public Guid? MediaId { get; set; }
+    public bool IsAwarded { get; set; }
+}
+
+public class UpdatePrizeAwardMediaDto
+{
+    public Guid? MediaId { get; set; }
 }

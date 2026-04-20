@@ -50,9 +50,9 @@ namespace licos_be.Controllers
             });
         }
 
-        //GET /api/publishresult/competition/{competitionId}/leaderboard?search={search}
+        //GET /api/publishresult/competition/{competitionId}/leaderboard?search={search}&page={page}&pageSize={pageSize}
         [HttpGet("competition/{competitionId}/leaderboard")]
-        public async Task<IActionResult> GetPublicLeaderboard(Guid competitionId, [FromQuery] string? search)
+        public async Task<IActionResult> GetPublicLeaderboard(Guid competitionId, [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 10)
         {
             try
             {
@@ -60,7 +60,7 @@ namespace licos_be.Controllers
                     return BadRequest(new { message = "Invalid competitionId" });
 
                 var result = await _publishResultService
-                    .GetPublicLeaderboardAsync(competitionId, search);
+                    .GetPublicLeaderboardAsync(competitionId, search, page, pageSize);
 
                 return Ok(result);
             }

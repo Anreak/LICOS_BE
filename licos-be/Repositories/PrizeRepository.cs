@@ -66,6 +66,7 @@ public class PrizeRepository : IPrizeRepository
             .Include(pa => pa.Team)
             .Include(pa => pa.User)
             .Include(pa => pa.AwardedByUser)
+            .Include(pa => pa.Media)
             .Where(pa => pa.CompetitionId == competitionId)
             .ToListAsync();
     }
@@ -81,7 +82,7 @@ public class PrizeRepository : IPrizeRepository
         _context.PrizeAwards.RemoveRange(awards);
     }
 
-    public async Task UpdatePrizeAwardsUrlImageAsync(Guid competitionId, string urlImage, Guid awardedByUserId)
+    public async Task UpdatePrizeAwardsMediaAsync(Guid competitionId, Guid? mediaId, Guid awardedByUserId)
     {
         var awards = await _context.PrizeAwards
             .Where(pa => pa.CompetitionId == competitionId)
@@ -89,8 +90,26 @@ public class PrizeRepository : IPrizeRepository
 
         foreach (var award in awards)
         {
-            award.UrlImage = urlImage;
+            award.MediaId = mediaId;
+            award.IsAwarded = true;
             award.AwardedByUserId = awardedByUserId;
+        }
+    }
+
+    public async Task<PrizeAward?> GetPrizeAwardByIdAsync(Guid prizeAwardId)
+    {
+        return await _context.PrizeAwards
+            .Include(pa => pa.Prize)
+            .Include(pa => pa.Media)
+            .FirstOrDefaultAsync(pa => pa.PrizeAwardId == prizeAwardId);
+    }
+
+    public async Task UpdateSinglePrizeAwardMediaAsync(Guid prizeAwardId, Guid? mediaId)
+    {
+        var award = await _context.PrizeAwards.FindAsync(prizeAwardId);
+        if (award != null)
+        {
+            award.MediaId = mediaId;
         }
     }
 

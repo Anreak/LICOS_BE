@@ -13,7 +13,7 @@ using Moq;
 
 namespace Licos_BE_Test;
 
-public class NO_26_CompetitionServiceRemoveParticipantTests
+public class NO_25_CompetitionServiceRemoveParticipantTests
 {
     [Fact]
     public async Task RemoveParticipantAsync_InvalidRemovalType_ThrowsBadRequest()
