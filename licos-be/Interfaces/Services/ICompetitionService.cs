@@ -58,6 +58,7 @@ public interface ICompetitionService
 
     Task<AuthCompetitionGroupedListResponse> GetAuthCompetitionListAsync(
         string? status,
+        Guid? currentUserId,
         CancellationToken cancellationToken);
 
     Task<AuthCompetitionDetailResponse> GetAuthCompetitionDetailAsync(

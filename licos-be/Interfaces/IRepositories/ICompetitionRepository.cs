@@ -47,6 +47,7 @@ public interface ICompetitionRepository
 
     Task<IReadOnlyCollection<AuthCompetitionSummaryResponse>> GetAuthSummariesAsync(
         string? normalizedStatus,
+        Guid? currentUserId,
         CancellationToken cancellationToken);
 
     Task<AuthCompetitionDetailResponse?> GetAuthDetailAsync(

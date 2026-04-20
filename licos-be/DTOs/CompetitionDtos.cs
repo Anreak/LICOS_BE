@@ -242,6 +242,8 @@ public sealed class OrganizerDashboardCompetitionResponse
 
     public bool IsAssignedJudge { get; init; }
 
+    public DateTime CreatedAt { get; init; }
+
     public DateTime RegistrationOpenAt { get; init; }
 
     public DateTime RegistrationCloseAt { get; init; }
@@ -278,6 +280,8 @@ public sealed class OrganizerDashboardCompetitionData
     public bool IsCreator { get; init; }
 
     public bool IsAssignedJudge { get; init; }
+
+    public DateTime CreatedAt { get; init; }
 
     public DateTime RegistrationOpenAt { get; init; }
 
@@ -456,6 +460,10 @@ public sealed class AuthCompetitionSummaryResponse
     public required string FundingSourceCode { get; init; }
 
     public decimal TotalBudgetVnd { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+
+    public bool IsCurrentUserParticipating { get; init; }
 
     public DateTime RegistrationOpenAt { get; init; }
 
