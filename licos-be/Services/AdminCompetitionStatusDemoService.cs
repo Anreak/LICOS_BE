@@ -19,7 +19,6 @@ public sealed class AdminCompetitionStatusDemoService(
     private const string StatusAppealOpen = "APPEAL_OPEN";
     private const string StatusJudging = "JUDGING";
     private const string StatusAwarding = "AWARDING";
-    private const string StatusClosed = "CLOSED";
 
     private readonly LicosDbContext _dbContext = dbContext;
     private readonly ICompetitionStatusUpdateService _competitionStatusUpdateService = competitionStatusUpdateService;
@@ -69,9 +68,7 @@ public sealed class AdminCompetitionStatusDemoService(
                 VotingCloseAt = x.VotingCloseAt,
                 ResultsPublishedAt = x.ResultsPublishedAt,
                 AppealCloseAt = x.AppealCloseAt,
-                AppealReceptionDays = x.AppealReceptionDays,
-                HasPrizeRewards = x.Prizes.Any(p => p.Rewards.Any()),
-                HasPositiveMonetaryValue = x.Prizes.Any(p => p.MonetaryValue.HasValue && p.MonetaryValue.Value > 0m)
+                AppealReceptionDays = x.AppealReceptionDays
             })
             .ToListAsync(cancellationToken);
 
@@ -88,8 +85,6 @@ public sealed class AdminCompetitionStatusDemoService(
                     resultsPublishedAt: row.ResultsPublishedAt,
                     appealCloseAt: row.AppealCloseAt,
                     appealReceptionDays: row.AppealReceptionDays,
-                    hasPrizeRewards: row.HasPrizeRewards,
-                    hasPositiveMonetaryValue: row.HasPositiveMonetaryValue,
                     nowUtc: nowUtc);
 
                 return new AdminCompetitionStatusDemoItemDto
@@ -141,15 +136,6 @@ public sealed class AdminCompetitionStatusDemoService(
             throw new CompetitionServiceException(StatusCodes.Status404NotFound, "Không tìm thấy cuộc thi.");
         }
 
-        var hasPrizeRewards = await _dbContext.Prizes
-            .AsNoTracking()
-            .Where(x => x.CompetitionId == competitionId)
-            .AnyAsync(x => x.Rewards.Any(), cancellationToken);
-        var hasPositiveMonetaryValue = await _dbContext.Prizes
-            .AsNoTracking()
-            .Where(x => x.CompetitionId == competitionId)
-            .AnyAsync(x => x.MonetaryValue.HasValue && x.MonetaryValue.Value > 0m, cancellationToken);
-
         var nowUtc = DateTime.UtcNow;
         var plan = BuildTransitionPlan(
             statusCode: competition.StatusCode,
@@ -161,8 +147,6 @@ public sealed class AdminCompetitionStatusDemoService(
             resultsPublishedAt: competition.ResultsPublishedAt,
             appealCloseAt: competition.AppealCloseAt,
             appealReceptionDays: competition.AppealReceptionDays,
-            hasPrizeRewards: hasPrizeRewards,
-            hasPositiveMonetaryValue: hasPositiveMonetaryValue,
             nowUtc: nowUtc);
 
         if (!plan.IsSupported)
@@ -348,8 +332,6 @@ public sealed class AdminCompetitionStatusDemoService(
         DateTime? resultsPublishedAt,
         DateTime? appealCloseAt,
         int? appealReceptionDays,
-        bool hasPrizeRewards,
-        bool hasPositiveMonetaryValue,
         DateTime nowUtc)
     {
         var status = string.IsNullOrWhiteSpace(statusCode)
@@ -452,17 +434,12 @@ public sealed class AdminCompetitionStatusDemoService(
                     BlockingMessage: null);
             }
 
-            var hasAwardingAssets = hasPrizeRewards || hasPositiveMonetaryValue;
             var ruleCode = appealCloseAt.HasValue
                 ? "R4_RESULTS_PUBLISHED_TO_APPEAL_OPEN"
-                : (hasAwardingAssets
-                    ? "R5A_RESULTS_PUBLISHED_TO_AWARDING_NO_APPEAL_WINDOW"
-                    : "R5B_RESULTS_PUBLISHED_TO_CLOSED_NO_REWARDS_NO_APPEAL_WINDOW");
+                : "R5A_RESULTS_PUBLISHED_TO_AWARDING_NO_APPEAL_WINDOW";
             var nextStatusCode = appealCloseAt.HasValue
                 ? StatusAppealOpen
-                : hasAwardingAssets
-                    ? StatusAwarding
-                    : StatusClosed;
+                : StatusAwarding;
 
             return new TransitionPlan(
                 IsSupported: true,
@@ -493,16 +470,10 @@ public sealed class AdminCompetitionStatusDemoService(
                 ? "Không thể cưỡng tiến APPEAL_OPEN vì AppealReceptionDays đang null; theo cấu hình demo chỉ được dịch ResultsPublishedAt/AppealCloseAt khi có AppealReceptionDays."
                 : null;
 
-            var hasAwardingAssets = hasPrizeRewards || hasPositiveMonetaryValue;
-            var ruleCode = hasAwardingAssets
-                ? "R6_APPEAL_OPEN_TO_AWARDING"
-                : "R6B_APPEAL_OPEN_TO_CLOSED_NO_REWARDS";
-            var nextStatusCode = hasAwardingAssets ? StatusAwarding : StatusClosed;
-
             return new TransitionPlan(
                 IsSupported: true,
-                RuleCode: ruleCode,
-                NextStatusCode: nextStatusCode,
+                RuleCode: "R6_APPEAL_OPEN_TO_AWARDING",
+                NextStatusCode: StatusAwarding,
                 ThresholdUtc: appealCloseAt,
                 ShiftSeconds: shiftSeconds,
                 Message: "Dịch mốc thời gian để now >= AppealCloseAt, sau đó chạy chu kỳ cập nhật trạng thái.",
@@ -546,8 +517,6 @@ public sealed class AdminCompetitionStatusDemoService(
         public DateTime? ResultsPublishedAt { get; init; }
         public DateTime? AppealCloseAt { get; init; }
         public int? AppealReceptionDays { get; init; }
-        public bool HasPrizeRewards { get; init; }
-        public bool HasPositiveMonetaryValue { get; init; }
     }
 
     private sealed record TransitionPlan(

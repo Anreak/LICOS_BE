@@ -14,8 +14,7 @@ public class CompetitionStatusUpdateServiceP0Tests
             statusCode: "JUDGING",
             nowUtc: nowUtc,
             resultsPublishedAt: null,
-            appealCloseAt: null,
-            hasPrizeRewards: false);
+            appealCloseAt: null);
 
         var decision = EvaluateTransition(candidate, nowUtc);
 
@@ -31,8 +30,7 @@ public class CompetitionStatusUpdateServiceP0Tests
             statusCode: "RESULTS_PUBLISHED",
             nowUtc: nowUtc,
             resultsPublishedAt: nowUtc.AddHours(-1),
-            appealCloseAt: nowUtc.AddDays(2),
-            hasPrizeRewards: false);
+            appealCloseAt: nowUtc.AddDays(2));
 
         var decision = EvaluateTransition(candidate, nowUtc);
 
@@ -41,15 +39,14 @@ public class CompetitionStatusUpdateServiceP0Tests
     }
 
     [Fact]
-    public void EvaluateTransition_ResultsPublishedNoAppealWithRewards_TransitionsToAwarding()
+    public void EvaluateTransition_ResultsPublishedNoAppeal_TransitionsToAwarding()
     {
         var nowUtc = DateTime.UtcNow;
         var candidate = CreateCandidate(
             statusCode: "RESULTS_PUBLISHED",
             nowUtc: nowUtc,
             resultsPublishedAt: nowUtc.AddHours(-1),
-            appealCloseAt: null,
-            hasPrizeRewards: true);
+            appealCloseAt: null);
 
         var decision = EvaluateTransition(candidate, nowUtc);
 
@@ -58,38 +55,19 @@ public class CompetitionStatusUpdateServiceP0Tests
     }
 
     [Fact]
-    public void EvaluateTransition_ResultsPublishedNoAppealWithPositiveMonetary_TransitionsToAwarding()
+    public void EvaluateTransition_ResultsPublishedNoAppeal_UsesR5A()
     {
         var nowUtc = DateTime.UtcNow;
         var candidate = CreateCandidate(
             statusCode: "RESULTS_PUBLISHED",
             nowUtc: nowUtc,
             resultsPublishedAt: nowUtc.AddHours(-1),
-            appealCloseAt: null,
-            hasPrizeRewards: false,
-            hasPositiveMonetaryValue: true);
+            appealCloseAt: null);
 
         var decision = EvaluateTransition(candidate, nowUtc);
 
         GetDecisionValue(decision, "NextStatusCode").Should().Be("AWARDING");
         GetDecisionValue(decision, "RuleCode").Should().Be("R5A_RESULTS_PUBLISHED_TO_AWARDING_NO_APPEAL_WINDOW");
-    }
-
-    [Fact]
-    public void EvaluateTransition_ResultsPublishedNoAppealNoRewards_TransitionsToClosed()
-    {
-        var nowUtc = DateTime.UtcNow;
-        var candidate = CreateCandidate(
-            statusCode: "RESULTS_PUBLISHED",
-            nowUtc: nowUtc,
-            resultsPublishedAt: nowUtc.AddHours(-1),
-            appealCloseAt: null,
-            hasPrizeRewards: false);
-
-        var decision = EvaluateTransition(candidate, nowUtc);
-
-        GetDecisionValue(decision, "NextStatusCode").Should().Be("CLOSED");
-        GetDecisionValue(decision, "RuleCode").Should().Be("R5B_RESULTS_PUBLISHED_TO_CLOSED_NO_REWARDS_NO_APPEAL_WINDOW");
     }
 
     [Fact]
@@ -100,8 +78,7 @@ public class CompetitionStatusUpdateServiceP0Tests
             statusCode: "RESULTS_PUBLISHED",
             nowUtc: nowUtc,
             resultsPublishedAt: null,
-            appealCloseAt: null,
-            hasPrizeRewards: false);
+            appealCloseAt: null);
 
         var decision = EvaluateTransition(candidate, nowUtc);
 
@@ -117,8 +94,7 @@ public class CompetitionStatusUpdateServiceP0Tests
             statusCode: "RESULTS_PUBLISHED",
             nowUtc: nowUtc,
             resultsPublishedAt: nowUtc.AddHours(-1),
-            appealCloseAt: nowUtc.AddHours(-1),
-            hasPrizeRewards: true);
+            appealCloseAt: nowUtc.AddHours(-1));
 
         var decision = EvaluateTransition(candidate, nowUtc);
 
@@ -127,15 +103,14 @@ public class CompetitionStatusUpdateServiceP0Tests
     }
 
     [Fact]
-    public void EvaluateTransition_AppealOpenDeadlineReachedWithRewards_TransitionsToAwarding()
+    public void EvaluateTransition_AppealOpenDeadlineReached_TransitionsToAwarding()
     {
         var nowUtc = DateTime.UtcNow;
         var candidate = CreateCandidate(
             statusCode: "APPEAL_OPEN",
             nowUtc: nowUtc,
             resultsPublishedAt: nowUtc.AddDays(-2),
-            appealCloseAt: nowUtc.AddHours(-1),
-            hasPrizeRewards: true);
+            appealCloseAt: nowUtc.AddHours(-1));
 
         var decision = EvaluateTransition(candidate, nowUtc);
 
@@ -144,47 +119,26 @@ public class CompetitionStatusUpdateServiceP0Tests
     }
 
     [Fact]
-    public void EvaluateTransition_AppealOpenDeadlineReachedWithPositiveMonetary_TransitionsToAwarding()
+    public void EvaluateTransition_AppealOpenDeadlineReached_UsesR6()
     {
         var nowUtc = DateTime.UtcNow;
         var candidate = CreateCandidate(
             statusCode: "APPEAL_OPEN",
             nowUtc: nowUtc,
             resultsPublishedAt: nowUtc.AddDays(-2),
-            appealCloseAt: nowUtc.AddHours(-1),
-            hasPrizeRewards: false,
-            hasPositiveMonetaryValue: true);
+            appealCloseAt: nowUtc.AddHours(-1));
 
         var decision = EvaluateTransition(candidate, nowUtc);
 
         GetDecisionValue(decision, "NextStatusCode").Should().Be("AWARDING");
         GetDecisionValue(decision, "RuleCode").Should().Be("R6_APPEAL_OPEN_TO_AWARDING");
-    }
-
-    [Fact]
-    public void EvaluateTransition_AppealOpenDeadlineReachedNoRewards_TransitionsToClosed()
-    {
-        var nowUtc = DateTime.UtcNow;
-        var candidate = CreateCandidate(
-            statusCode: "APPEAL_OPEN",
-            nowUtc: nowUtc,
-            resultsPublishedAt: nowUtc.AddDays(-2),
-            appealCloseAt: nowUtc.AddHours(-1),
-            hasPrizeRewards: false);
-
-        var decision = EvaluateTransition(candidate, nowUtc);
-
-        GetDecisionValue(decision, "NextStatusCode").Should().Be("CLOSED");
-        GetDecisionValue(decision, "RuleCode").Should().Be("R6B_APPEAL_OPEN_TO_CLOSED_NO_REWARDS");
     }
 
     private static object CreateCandidate(
         string statusCode,
         DateTime nowUtc,
         DateTime? resultsPublishedAt,
-        DateTime? appealCloseAt,
-        bool hasPrizeRewards,
-        bool hasPositiveMonetaryValue = false)
+        DateTime? appealCloseAt)
     {
         var candidateType = typeof(CompetitionStatusUpdateService)
             .GetNestedType("CompetitionStatusCandidate", BindingFlags.NonPublic)!;
@@ -196,9 +150,7 @@ public class CompetitionStatusUpdateServiceP0Tests
             nowUtc.AddDays(-10), // SubmissionOpenAt
             nowUtc.AddDays(-5),  // SubmissionCloseAt
             resultsPublishedAt,
-            appealCloseAt,
-            hasPrizeRewards,
-            hasPositiveMonetaryValue)!;
+            appealCloseAt)!;
     }
 
     private static object EvaluateTransition(object candidate, DateTime nowUtc)

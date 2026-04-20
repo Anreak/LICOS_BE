@@ -19,9 +19,7 @@ public sealed class AdminCompetitionStatusDemoServiceP0Tests
             votingOpenAt: votingOpenAt,
             votingCloseAt: votingCloseAt,
             resultsPublishedAt: null,
-            appealCloseAt: null,
-            hasPrizeRewards: false,
-            hasPositiveMonetaryValue: false);
+            appealCloseAt: null);
 
         GetBool(plan, "IsSupported").Should().BeTrue();
         GetString(plan, "NextStatusCode").Should().Be("JUDGING");
@@ -42,9 +40,7 @@ public sealed class AdminCompetitionStatusDemoServiceP0Tests
             votingOpenAt: votingOpenAt,
             votingCloseAt: votingCloseAt,
             resultsPublishedAt: null,
-            appealCloseAt: null,
-            hasPrizeRewards: false,
-            hasPositiveMonetaryValue: false);
+            appealCloseAt: null);
 
         GetBool(plan, "IsSupported").Should().BeTrue();
         GetString(plan, "NextStatusCode").Should().Be("JUDGING");
@@ -65,9 +61,7 @@ public sealed class AdminCompetitionStatusDemoServiceP0Tests
             votingOpenAt: votingOpenAt,
             votingCloseAt: votingCloseAt,
             resultsPublishedAt: null,
-            appealCloseAt: null,
-            hasPrizeRewards: false,
-            hasPositiveMonetaryValue: false);
+            appealCloseAt: null);
 
         GetBool(plan, "IsSupported").Should().BeTrue();
         GetString(plan, "NextStatusCode").Should().Be("JUDGING");
@@ -84,16 +78,14 @@ public sealed class AdminCompetitionStatusDemoServiceP0Tests
             votingOpenAt: nowUtc.AddHours(2),
             votingCloseAt: nowUtc.AddHours(1),
             resultsPublishedAt: null,
-            appealCloseAt: null,
-            hasPrizeRewards: false,
-            hasPositiveMonetaryValue: false);
+            appealCloseAt: null);
 
         GetBool(plan, "IsSupported").Should().BeFalse();
         GetString(plan, "NextStatusCode").Should().BeNull();
     }
 
     [Fact]
-    public void BuildTransitionPlan_ResultsPublishedNoAppeal_WithPositiveMonetary_TransitionsToAwarding()
+    public void BuildTransitionPlan_ResultsPublishedNoAppeal_TransitionsToAwarding()
     {
         var nowUtc = DateTime.UtcNow;
         var plan = BuildTransitionPlan(
@@ -102,9 +94,7 @@ public sealed class AdminCompetitionStatusDemoServiceP0Tests
             votingOpenAt: null,
             votingCloseAt: null,
             resultsPublishedAt: nowUtc.AddHours(-1),
-            appealCloseAt: null,
-            hasPrizeRewards: false,
-            hasPositiveMonetaryValue: true);
+            appealCloseAt: null);
 
         GetBool(plan, "IsSupported").Should().BeTrue();
         GetString(plan, "NextStatusCode").Should().Be("AWARDING");
@@ -112,7 +102,7 @@ public sealed class AdminCompetitionStatusDemoServiceP0Tests
     }
 
     [Fact]
-    public void BuildTransitionPlan_AppealOpenReachedDeadline_WithPositiveMonetary_TransitionsToAwarding()
+    public void BuildTransitionPlan_AppealOpenReachedDeadline_TransitionsToAwarding()
     {
         var nowUtc = DateTime.UtcNow;
         var plan = BuildTransitionPlan(
@@ -121,9 +111,7 @@ public sealed class AdminCompetitionStatusDemoServiceP0Tests
             votingOpenAt: null,
             votingCloseAt: null,
             resultsPublishedAt: nowUtc.AddDays(-3),
-            appealCloseAt: nowUtc.AddHours(-1),
-            hasPrizeRewards: false,
-            hasPositiveMonetaryValue: true);
+            appealCloseAt: nowUtc.AddHours(-1));
 
         GetBool(plan, "IsSupported").Should().BeTrue();
         GetString(plan, "NextStatusCode").Should().Be("AWARDING");
@@ -136,9 +124,7 @@ public sealed class AdminCompetitionStatusDemoServiceP0Tests
         DateTime? votingOpenAt,
         DateTime? votingCloseAt,
         DateTime? resultsPublishedAt,
-        DateTime? appealCloseAt,
-        bool hasPrizeRewards,
-        bool hasPositiveMonetaryValue)
+        DateTime? appealCloseAt)
     {
         var method = typeof(AdminCompetitionStatusDemoService)
             .GetMethod("BuildTransitionPlan", BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -155,8 +141,6 @@ public sealed class AdminCompetitionStatusDemoServiceP0Tests
                 resultsPublishedAt,
                 appealCloseAt,
                 3,                     // appealReceptionDays
-                hasPrizeRewards,
-                hasPositiveMonetaryValue,
                 nowUtc
             ])!;
     }
