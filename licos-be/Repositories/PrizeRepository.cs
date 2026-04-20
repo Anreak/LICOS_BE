@@ -96,6 +96,19 @@ public class PrizeRepository : IPrizeRepository
         }
     }
 
+    public async Task ConfirmPrizeAwardsAsync(Guid competitionId, Guid awardedByUserId)
+    {
+        var awards = await _context.PrizeAwards
+            .Where(pa => pa.CompetitionId == competitionId)
+            .ToListAsync();
+
+        foreach (var award in awards)
+        {
+            award.IsAwarded = true;
+            award.AwardedByUserId = awardedByUserId;
+        }
+    }
+
     public async Task<PrizeAward?> GetPrizeAwardByIdAsync(Guid prizeAwardId)
     {
         return await _context.PrizeAwards

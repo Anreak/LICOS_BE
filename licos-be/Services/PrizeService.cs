@@ -480,7 +480,18 @@ public class PrizeService : IPrizeService
                 return new BaseResponse<bool> { Success = false, Message = "Cuộc thi này đã được xác nhận trao giải trước đó." };
             }
 
-            await _prizeRepo.UpdatePrizeAwardsMediaAsync(dto.CompetitionId, dto.MediaId, dto.AwardedByUserId);
+            // Only set IsAwarded + AwardedByUserId, keep individual MediaIds intact
+            await _prizeRepo.ConfirmPrizeAwardsAsync(dto.CompetitionId, dto.AwardedByUserId);
+
+            // Update Competition status to AWARDED and set AwardedAt
+            var competition = await _competitionRepo.GetByIdAsync(dto.CompetitionId);
+            if (competition != null)
+            {
+                competition.PreviousStatusCode = competition.StatusCode;
+                competition.StatusCode = "AWARDED";
+                competition.AwardedAt = DateTime.UtcNow;
+            }
+
             await _prizeRepo.SaveChangesAsync();
 
             _logger.LogInformation("Award confirmed for competition {CompetitionId} by user {UserId}", dto.CompetitionId, dto.AwardedByUserId);
