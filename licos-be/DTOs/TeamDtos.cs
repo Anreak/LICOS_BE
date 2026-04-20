@@ -31,6 +31,8 @@ public class TeamMemberDto
     public string? Email { get; set; }
     public string? AvatarUrl { get; set; }
     public bool IsLeader { get; set; }
+    public bool IsDisqualified { get; set; }
+    public bool IsWithdrawn { get; set; }
 
     public DateTime? JoinedAt { get; set; }
 }

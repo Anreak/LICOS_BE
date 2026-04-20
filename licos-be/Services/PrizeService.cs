@@ -343,12 +343,18 @@ public class PrizeService : IPrizeService
             return;
         }
 
-        // 2. Get Scores & Prizes
+        // 2. Get Scores & Prizes & Participants
         // Include everyone who has an official score (already submitted and graded)
         var scores = (await _officialScoreRepo.GetByCompetitionIdAsync(competitionId)).ToList();
-
         var prizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(competitionId);
         
+        // Fetch all participants for this competition to check their status
+        var participants = await _competitionRepo.GetParticipantSummariesAsync(competitionId, CancellationToken.None);
+        var approvedUserIds = participants
+            .Where(p => p.RegistrationStatusCode == Constants.ParticipantRegistrationStatus.Approved)
+            .Select(p => p.UserId)
+            .ToHashSet();
+
         var newAwards = new List<PrizeAward>();
 
         foreach (var prize in prizes)
@@ -372,6 +378,33 @@ public class PrizeService : IPrizeService
 
             foreach (var recipient in recipients)
             {
+                // 3. Filter out disqualified/withdrawn recipients
+                var sub = recipient.Submission;
+                if (sub == null)
+                {
+                    _logger.LogWarning("Score {OfficialScoreId} has missing Submission data. Skipping prize award.", recipient.OfficialScoreId);
+                    continue;
+                }
+
+                bool isEligible = false;
+                if (sub.TeamId.HasValue)
+                {
+                    // For teams, at least one member must be APPROVED in this competition
+                    var teamMembers = await _competitionRepo.GetActiveTeamMembersAsync(sub.TeamId.Value, CancellationToken.None);
+                    isEligible = teamMembers.Any(tm => approvedUserIds.Contains(tm.UserId));
+                }
+                else
+                {
+                    // For individuals, the owner must be APPROVED
+                    isEligible = approvedUserIds.Contains(sub.CreatedByUserId);
+                }
+
+                if (!isEligible)
+                {
+                    _logger.LogInformation("Recipient (Team/User) for Submission {SubmissionId} is not eligible (Disqualified or Withdrawn). Skipping award.", sub.SubmissionId);
+                    continue;
+                }
+
                 var award = new PrizeAward
                 {
                     PrizeAwardId = Guid.NewGuid(),
@@ -381,14 +414,6 @@ public class PrizeService : IPrizeService
                     AwardedAt = DateTime.UtcNow,
                     IsAwarded = false
                 };
-
-                // Link to Team (preferred) or User
-                var sub = recipient.Submission;
-                if (sub == null)
-                {
-                    _logger.LogWarning("Score {OfficialScoreId} has missing Submission data. Skipping prize award.", recipient.OfficialScoreId);
-                    continue;
-                }
 
                 if (sub.TeamId.HasValue)
                 {
