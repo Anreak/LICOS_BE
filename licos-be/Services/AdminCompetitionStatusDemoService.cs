@@ -70,7 +70,8 @@ public sealed class AdminCompetitionStatusDemoService(
                 ResultsPublishedAt = x.ResultsPublishedAt,
                 AppealCloseAt = x.AppealCloseAt,
                 AppealReceptionDays = x.AppealReceptionDays,
-                HasPrizeRewards = x.Prizes.Any(p => p.Rewards.Any())
+                HasPrizeRewards = x.Prizes.Any(p => p.Rewards.Any()),
+                HasPositiveMonetaryValue = x.Prizes.Any(p => p.MonetaryValue.HasValue && p.MonetaryValue.Value > 0m)
             })
             .ToListAsync(cancellationToken);
 
@@ -82,10 +83,13 @@ public sealed class AdminCompetitionStatusDemoService(
                     registrationOpenAt: row.RegistrationOpenAt,
                     submissionOpenAt: row.SubmissionOpenAt,
                     submissionCloseAt: row.SubmissionCloseAt,
+                    votingOpenAt: row.VotingOpenAt,
+                    votingCloseAt: row.VotingCloseAt,
                     resultsPublishedAt: row.ResultsPublishedAt,
                     appealCloseAt: row.AppealCloseAt,
                     appealReceptionDays: row.AppealReceptionDays,
                     hasPrizeRewards: row.HasPrizeRewards,
+                    hasPositiveMonetaryValue: row.HasPositiveMonetaryValue,
                     nowUtc: nowUtc);
 
                 return new AdminCompetitionStatusDemoItemDto
@@ -141,6 +145,10 @@ public sealed class AdminCompetitionStatusDemoService(
             .AsNoTracking()
             .Where(x => x.CompetitionId == competitionId)
             .AnyAsync(x => x.Rewards.Any(), cancellationToken);
+        var hasPositiveMonetaryValue = await _dbContext.Prizes
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId)
+            .AnyAsync(x => x.MonetaryValue.HasValue && x.MonetaryValue.Value > 0m, cancellationToken);
 
         var nowUtc = DateTime.UtcNow;
         var plan = BuildTransitionPlan(
@@ -148,10 +156,13 @@ public sealed class AdminCompetitionStatusDemoService(
             registrationOpenAt: competition.RegistrationOpenAt,
             submissionOpenAt: competition.SubmissionOpenAt,
             submissionCloseAt: competition.SubmissionCloseAt,
+            votingOpenAt: competition.VotingOpenAt,
+            votingCloseAt: competition.VotingCloseAt,
             resultsPublishedAt: competition.ResultsPublishedAt,
             appealCloseAt: competition.AppealCloseAt,
             appealReceptionDays: competition.AppealReceptionDays,
             hasPrizeRewards: hasPrizeRewards,
+            hasPositiveMonetaryValue: hasPositiveMonetaryValue,
             nowUtc: nowUtc);
 
         if (!plan.IsSupported)
@@ -332,10 +343,13 @@ public sealed class AdminCompetitionStatusDemoService(
         DateTime registrationOpenAt,
         DateTime submissionOpenAt,
         DateTime submissionCloseAt,
+        DateTime? votingOpenAt,
+        DateTime? votingCloseAt,
         DateTime? resultsPublishedAt,
         DateTime? appealCloseAt,
         int? appealReceptionDays,
         bool hasPrizeRewards,
+        bool hasPositiveMonetaryValue,
         DateTime nowUtc)
     {
         var status = string.IsNullOrWhiteSpace(statusCode)
@@ -376,6 +390,42 @@ public sealed class AdminCompetitionStatusDemoService(
                 BlockingMessage: null);
         }
 
+        if (status == StatusJudging)
+        {
+            if (!votingOpenAt.HasValue
+                || !votingCloseAt.HasValue
+                || votingOpenAt.Value >= votingCloseAt.Value)
+            {
+                return new TransitionPlan(
+                    IsSupported: false,
+                    RuleCode: null,
+                    NextStatusCode: null,
+                    ThresholdUtc: null,
+                    ShiftSeconds: 0,
+                    Message: "Trạng thái JUDGING chỉ hỗ trợ demo voting khi VotingOpenAt/VotingCloseAt hợp lệ.",
+                    BlockingMessage: null);
+            }
+
+            var threshold = nowUtc < votingOpenAt.Value
+                ? votingOpenAt.Value
+                : votingCloseAt.Value;
+            var shiftSeconds = CalculateShiftSeconds(nowUtc, threshold);
+            var message = nowUtc < votingOpenAt.Value
+                ? "Dịch mốc thời gian theo VotingOpenAt để mở giai đoạn voting trong JUDGING; scheduler vẫn không tự chuyển khỏi JUDGING."
+                : nowUtc < votingCloseAt.Value
+                    ? "Dịch mốc thời gian theo VotingCloseAt để kết thúc voting trong JUDGING; scheduler vẫn không tự chuyển khỏi JUDGING."
+                    : "Voting đã qua mốc VotingCloseAt; chạy scheduler chỉ đồng bộ trạng thái hiện tại theo rule JUDGING (không tự chuyển).";
+
+            return new TransitionPlan(
+                IsSupported: true,
+                RuleCode: "J1_JUDGING_VOTING_WINDOW_DEMO_SHIFT",
+                NextStatusCode: StatusJudging,
+                ThresholdUtc: threshold,
+                ShiftSeconds: shiftSeconds,
+                Message: message,
+                BlockingMessage: null);
+        }
+
         if (status == StatusResultsPublished)
         {
             if (!resultsPublishedAt.HasValue)
@@ -402,14 +452,15 @@ public sealed class AdminCompetitionStatusDemoService(
                     BlockingMessage: null);
             }
 
+            var hasAwardingAssets = hasPrizeRewards || hasPositiveMonetaryValue;
             var ruleCode = appealCloseAt.HasValue
                 ? "R4_RESULTS_PUBLISHED_TO_APPEAL_OPEN"
-                : (hasPrizeRewards
+                : (hasAwardingAssets
                     ? "R5A_RESULTS_PUBLISHED_TO_AWARDING_NO_APPEAL_WINDOW"
                     : "R5B_RESULTS_PUBLISHED_TO_CLOSED_NO_REWARDS_NO_APPEAL_WINDOW");
             var nextStatusCode = appealCloseAt.HasValue
                 ? StatusAppealOpen
-                : hasPrizeRewards
+                : hasAwardingAssets
                     ? StatusAwarding
                     : StatusClosed;
 
@@ -442,10 +493,11 @@ public sealed class AdminCompetitionStatusDemoService(
                 ? "Không thể cưỡng tiến APPEAL_OPEN vì AppealReceptionDays đang null; theo cấu hình demo chỉ được dịch ResultsPublishedAt/AppealCloseAt khi có AppealReceptionDays."
                 : null;
 
-            var ruleCode = hasPrizeRewards
+            var hasAwardingAssets = hasPrizeRewards || hasPositiveMonetaryValue;
+            var ruleCode = hasAwardingAssets
                 ? "R6_APPEAL_OPEN_TO_AWARDING"
                 : "R6B_APPEAL_OPEN_TO_CLOSED_NO_REWARDS";
-            var nextStatusCode = hasPrizeRewards ? StatusAwarding : StatusClosed;
+            var nextStatusCode = hasAwardingAssets ? StatusAwarding : StatusClosed;
 
             return new TransitionPlan(
                 IsSupported: true,
@@ -495,6 +547,7 @@ public sealed class AdminCompetitionStatusDemoService(
         public DateTime? AppealCloseAt { get; init; }
         public int? AppealReceptionDays { get; init; }
         public bool HasPrizeRewards { get; init; }
+        public bool HasPositiveMonetaryValue { get; init; }
     }
 
     private sealed record TransitionPlan(
