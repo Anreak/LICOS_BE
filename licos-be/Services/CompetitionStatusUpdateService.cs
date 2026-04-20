@@ -58,9 +58,7 @@ public sealed class CompetitionStatusUpdateService(
                 x.SubmissionCloseAt,
                 x.ResultsPublishedAt,
                 x.AppealCloseAt,
-                x.Prizes.Any(p => p.Rewards.Any()),
-                x.Prizes.Any(p => p.CertificateTemplateId != null || p.MonetaryValue > 0),
-                x.PrizeAwards.Any() && x.PrizeAwards.All(pa => pa.IsAwarded)))
+                x.Prizes.Any(p => p.Rewards.Any())))
             .ToListAsync(cancellationToken);
 
         var warningCount = 0;
@@ -231,29 +229,12 @@ public sealed class CompetitionStatusUpdateService(
                 {
                     _logger.LogInformation("Starting Awarding Workflow for Competition {CompetitionId}", transitionEvent.CompetitionId);
 
-                    // 1. Award Prizes (Creates PrizeAward records)
+                    // 1. Award Prizes
                     await _prizeService.AwardPrizesAsync(transitionEvent.CompetitionId);
 
-                    // 2. Generate Certificates (Generates IssuedCertificates)
+                    // 2. Generate Certificates
                     await _certificateService.GenerateBatchAsync(transitionEvent.CompetitionId);
 
-                    // 3. Selective Auto-Confirmation
-                    // Only auto-confirm if competition has NO physical rewards.
-                    // This keeps the manual confirmation flow intact for competitions with physical rewards.
-                    var hasPhysicalRewards = await _dbContext.Prizes
-                        .Where(p => p.CompetitionId == transitionEvent.CompetitionId)
-                        .AnyAsync(p => p.Rewards.Any(), cancellationToken);
-
-                    if (!hasPhysicalRewards)
-                    {
-                        await _dbContext.PrizeAwards
-                            .Where(pa => pa.CompetitionId == transitionEvent.CompetitionId)
-                            .ExecuteUpdateAsync(setter => setter
-                                .SetProperty(pa => pa.IsAwarded, true)
-                                .SetProperty(pa => pa.AwardedAt, nowUtc),
-                            cancellationToken);
-                        _logger.LogInformation("Auto-confirmed all awards for competition {CompetitionId} (No physical rewards).", transitionEvent.CompetitionId);
-                    }
 
                     _logger.LogInformation("Successfully completed Awarding Workflow for Competition {CompetitionId}", transitionEvent.CompetitionId);
                 }
@@ -290,7 +271,7 @@ public sealed class CompetitionStatusUpdateService(
 
             StatusAppealOpen => EvaluateAppealOpenTransition(candidate, nowUtc),
 
-            StatusAwarding => EvaluateAwardingTransition(candidate),
+            StatusAwarding => StatusTransitionDecision.NoTransition(),
 
             _ => StatusTransitionDecision.NoTransition()
         };
@@ -320,8 +301,7 @@ public sealed class CompetitionStatusUpdateService(
 
         if (!candidate.AppealCloseAt.HasValue)
         {
-            var hasAnyPrizes = candidate.HasPrizeRewards || candidate.HasAutoPrizes;
-            return hasAnyPrizes
+            return candidate.HasPrizeRewards
                 ? StatusTransitionDecision.Transition(StatusAwarding, "R5A_RESULTS_PUBLISHED_TO_AWARDING_NO_APPEAL_WINDOW")
                 : StatusTransitionDecision.Transition(StatusClosed, "R5B_RESULTS_PUBLISHED_TO_CLOSED_NO_REWARDS_NO_APPEAL_WINDOW");
         }
@@ -343,19 +323,9 @@ public sealed class CompetitionStatusUpdateService(
             return StatusTransitionDecision.NoTransition();
         }
 
-        var hasAnyPrizes = candidate.HasPrizeRewards || candidate.HasAutoPrizes;
-        return hasAnyPrizes
+        return candidate.HasPrizeRewards
             ? StatusTransitionDecision.Transition(StatusAwarding, "R6_APPEAL_OPEN_TO_AWARDING")
             : StatusTransitionDecision.Transition(StatusClosed, "R6B_APPEAL_OPEN_TO_CLOSED_NO_REWARDS");
-    }
-
-    private static StatusTransitionDecision EvaluateAwardingTransition(CompetitionStatusCandidate candidate)
-    {
-        // If all prizes are already awarded (confirmed), move to CLOSED.
-        // This is primarily for the automated awarding flow.
-        return candidate.IsAllAwarded
-            ? StatusTransitionDecision.Transition(StatusClosed, "R7_AWARDING_TO_CLOSED_AUTOMATED")
-            : StatusTransitionDecision.NoTransition();
     }
 
     private static bool HasInvalidAppealTimeline(DateTime resultsPublishedAt, DateTime? appealCloseAt)
@@ -405,9 +375,7 @@ public sealed class CompetitionStatusUpdateService(
         DateTime SubmissionCloseAt,
         DateTime? ResultsPublishedAt,
         DateTime? AppealCloseAt,
-        bool HasPrizeRewards,
-        bool HasAutoPrizes,
-        bool IsAllAwarded);
+        bool HasPrizeRewards);
 
     private sealed record CompetitionStatusChangedEvent(
         Guid CompetitionId,
