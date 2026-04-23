@@ -1004,15 +1004,24 @@ public sealed class CompetitionService(
             StatusCodes.Status409Conflict,
             cancellationToken);
 
+        var organizerJudgeAssignmentsForPersistence = NormalizeOrganizerJudgeAssignmentsForEvaluationMode(
+            normalized.EvaluationModeCode,
+            normalized.OrganizerJudgeUserIds);
+
         await ValidateOrganizerJudgeAssignmentsAsync(
             normalized.EvaluationModeCode,
-            normalized.OrganizerJudgeUserIds,
+            organizerJudgeAssignmentsForPersistence,
             cancellationToken);
 
         await EnsureTeamSizeRulesCanBeUpdatedAsync(
             competition,
             normalized,
             cancellationToken);
+
+        var isOrganizerJudgeAssignmentsChanged = RequiresOrganizerJudgeAssignments(normalized.EvaluationModeCode)
+            && !HaveSameOrganizerJudgeAssignments(
+                competition.CompetitionOrganizerJudges,
+                organizerJudgeAssignmentsForPersistence);
 
         var committedPrizeMonetaryTotal = await _competitionRepository.GetCommittedPrizeMonetaryTotalAsync(
             competitionId,
@@ -1021,9 +1030,7 @@ public sealed class CompetitionService(
             competition,
             normalized,
             isCriteriaChanged: false,
-            isOrganizerJudgeAssignmentsChanged: !HaveSameOrganizerJudgeAssignments(
-                competition.CompetitionOrganizerJudges,
-                normalized.OrganizerJudgeUserIds),
+            isOrganizerJudgeAssignmentsChanged,
             committedPrizeMonetaryTotal);
         if (policyViolation is not null)
         {
@@ -1044,9 +1051,7 @@ public sealed class CompetitionService(
             competition,
             normalized,
             isCriteriaChanged: false,
-            isOrganizerJudgeAssignmentsChanged: !HaveSameOrganizerJudgeAssignments(
-                competition.CompetitionOrganizerJudges,
-                normalized.OrganizerJudgeUserIds),
+            isOrganizerJudgeAssignmentsChanged,
             criteriaCount: null,
             activeCriteriaCount: null);
 
@@ -1080,7 +1085,7 @@ public sealed class CompetitionService(
         await SyncOrganizerJudgeAssignmentsAsync(
             competitionId,
             currentUserId,
-            normalized.OrganizerJudgeUserIds,
+            organizerJudgeAssignmentsForPersistence,
             cancellationToken);
 
         _competitionRepository.AddAuditLog(BuildAuditLog(
@@ -1135,9 +1140,13 @@ public sealed class CompetitionService(
             StatusCodes.Status409Conflict,
             cancellationToken);
 
+        var organizerJudgeAssignmentsForPersistence = NormalizeOrganizerJudgeAssignmentsForEvaluationMode(
+            normalized.EvaluationModeCode,
+            normalized.OrganizerJudgeUserIds);
+
         await ValidateOrganizerJudgeAssignmentsAsync(
             normalized.EvaluationModeCode,
-            normalized.OrganizerJudgeUserIds,
+            organizerJudgeAssignmentsForPersistence,
             cancellationToken);
 
         if (!TryNormalizeScoringCriteria(
@@ -1151,9 +1160,10 @@ public sealed class CompetitionService(
 
         var existingCriteria = await _competitionRepository.GetScoringCriteriaEntitiesAsync(competitionId, cancellationToken);
         var isCriteriaChanged = HasScoringCriteriaChanged(existingCriteria, normalizedCriteria);
-        var isOrganizerJudgeAssignmentsChanged = !HaveSameOrganizerJudgeAssignments(
-            competition.CompetitionOrganizerJudges,
-            normalized.OrganizerJudgeUserIds);
+        var isOrganizerJudgeAssignmentsChanged = RequiresOrganizerJudgeAssignments(normalized.EvaluationModeCode)
+            && !HaveSameOrganizerJudgeAssignments(
+                competition.CompetitionOrganizerJudges,
+                organizerJudgeAssignmentsForPersistence);
 
         await EnsureTeamSizeRulesCanBeUpdatedAsync(
             competition,
@@ -1257,7 +1267,7 @@ public sealed class CompetitionService(
             await SyncOrganizerJudgeAssignmentsAsync(
                 competitionId,
                 currentUserId,
-                normalized.OrganizerJudgeUserIds,
+                organizerJudgeAssignmentsForPersistence,
                 cancellationToken);
 
             _competitionRepository.AddAuditLog(BuildAuditLog(
@@ -1819,6 +1829,11 @@ public sealed class CompetitionService(
             return false;
         }
 
+        if (!RequiresOrganizerJudgeAssignments(evaluationModeCode))
+        {
+            organizerJudgeUserIds = [];
+        }
+
         if (fundingSourceCode is not FundingLab and not FundingSelfRaised)
         {
             validationError = "Nguồn tài trợ phải là LAB hoặc SELF_RAISED.";
@@ -2176,6 +2191,20 @@ public sealed class CompetitionService(
     {
         return string.Equals(evaluationModeCode, EvaluationOrganizerOnly, StringComparison.OrdinalIgnoreCase)
                || string.Equals(evaluationModeCode, EvaluationWeighted, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static IReadOnlyCollection<Guid> NormalizeOrganizerJudgeAssignmentsForEvaluationMode(
+        string? evaluationModeCode,
+        IReadOnlyCollection<Guid> organizerJudgeUserIds)
+    {
+        if (!RequiresOrganizerJudgeAssignments(evaluationModeCode))
+        {
+            return [];
+        }
+
+        return organizerJudgeUserIds
+            .Distinct()
+            .ToList();
     }
 
     private async Task EnsureTeamSizeRulesCanBeUpdatedAsync(
