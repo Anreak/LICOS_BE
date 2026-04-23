@@ -14,6 +14,7 @@ using licos_be.Interfaces.Services;
 using licos_be.DTOs;
 using Microsoft.Extensions.Configuration;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.IRepositories;
 
 namespace licos_be.Services;
 
@@ -25,6 +26,7 @@ public class CertificateService : ICertificateService
     private readonly ITeamRepository _teamRepo;
     private readonly IConfiguration _config;
     private readonly INotificationService _notificationService;
+    private readonly ICompetitionRepository _competitionRepo;
 
     public CertificateService(
         ICertificateRepository repo, 
@@ -32,7 +34,8 @@ public class CertificateService : ICertificateService
         IPrizeRepository prizeRepo,
         ITeamRepository teamRepo,
         IConfiguration config,
-        INotificationService notificationService)
+        INotificationService notificationService,
+        ICompetitionRepository competitionRepo)
     {
         _repo = repo;
         _mediaService = mediaService;
@@ -40,6 +43,7 @@ public class CertificateService : ICertificateService
         _teamRepo = teamRepo;
         _config = config;
         _notificationService = notificationService;
+        _competitionRepo = competitionRepo;
     }
 
     public async Task<CertificateTemplate?> GetTemplateAsync(Guid templateId)
@@ -306,6 +310,10 @@ public class CertificateService : ICertificateService
             await _repo.AddIssuedCertificatesBatchAsync(certificatesToIssue);
             await _repo.SaveChangesAsync();
 
+            // Get all participants for this competition to check status
+            var participants = await _competitionRepo.GetParticipantSummariesAsync(competitionId, CancellationToken.None);
+            var memberStatuses = participants.ToDictionary(p => p.UserId, p => p.RegistrationStatusCode);
+
             // Gửi thông báo
             var payloads = new List<(Guid userId, Dictionary<string, string> data)>();
             foreach (var cert in certificatesToIssue)
@@ -322,14 +330,22 @@ public class CertificateService : ICertificateService
 
                 if (cert.UserId.HasValue)
                 {
-                    payloads.Add((cert.UserId.Value, notiData));
+                    // For individual winners, they must be approved
+                    if (memberStatuses.TryGetValue(cert.UserId.Value, out var status) && status == ParticipantRegistrationStatus.Approved)
+                    {
+                        payloads.Add((cert.UserId.Value, notiData));
+                    }
                 }
                 else if (cert.TeamId.HasValue)
                 {
                     var members = await _teamRepo.GetTeamMembersByTeamIdAsync(cert.TeamId.Value);
                     foreach (var member in members)
                     {
-                        payloads.Add((member.UserId, notiData));
+                        // Only notify APPROVED members
+                        if (memberStatuses.TryGetValue(member.UserId, out var status) && status == ParticipantRegistrationStatus.Approved)
+                        {
+                            payloads.Add((member.UserId, notiData));
+                        }
                     }
                 }
             }
@@ -346,6 +362,31 @@ public class CertificateService : ICertificateService
         var issued = await _repo.GetIssuedCertificateByUuidAsync(certificateCode);
         if (issued == null) return null;
 
+        var participants = await _competitionRepo.GetParticipantSummariesAsync(issued.CompetitionId, CancellationToken.None);
+        var memberStatuses = participants.ToDictionary(p => p.UserId, p => p.RegistrationStatusCode);
+
+        // 1. Kiểm tra trạng thái của người nhận chính (nếu là cá nhân)
+        if (!issued.TeamId.HasValue && issued.UserId.HasValue)
+        {
+            if (!memberStatuses.TryGetValue(issued.UserId.Value, out var status) || status != ParticipantRegistrationStatus.Approved)
+                return null; // Chứng chỉ cá nhân bị vô hiệu hóa
+        }
+
+        var isTeam = issued.RecipientTypeCode == "TEAM" && issued.Team != null;
+        var teamMembers = isTeam 
+            ? issued.Team!.TeamMembers.ToList() 
+            : new List<TeamMember>();
+
+        // 2. Lọc danh sách thành viên: Chỉ hiển thị APPROVED
+        var filteredMembers = teamMembers
+            .Where(tm => memberStatuses.TryGetValue(tm.UserId, out var status) && status == ParticipantRegistrationStatus.Approved)
+            .Select(tm => new { tm.User.FullName, tm.User.Email })
+            .ToList();
+
+        // 3. Nếu là chứng chỉ đội nhưng không còn thành viên nào Approved (hiếm gặp nhưng có thể)
+        if (isTeam && !filteredMembers.Any())
+            return null;
+
         return new
         {
             issued.IssuedToName,
@@ -355,9 +396,7 @@ public class CertificateService : ICertificateService
             TemplateName = issued.CertificateTemplate.TemplateName,
             issued.FileUrl,
             issued.RecipientTypeCode,
-            TeamMembers = (issued.RecipientTypeCode == "TEAM" && issued.Team != null)
-                ? issued.Team.TeamMembers.Select(tm => new { tm.User.FullName, tm.User.Email }).ToList()
-                : null
+            TeamMembers = isTeam ? filteredMembers : null
         };
     }
 
@@ -428,7 +467,18 @@ public class CertificateService : ICertificateService
     public async Task<IEnumerable<IssuedCertificateDto>> GetIssuedCertificatesByUserIdAsync(Guid userId)
     {
         var certificates = await _repo.GetIssuedCertificatesByUserIdAsync(userId);
-        return certificates.Select(c => new IssuedCertificateDto
+        var filtered = new List<IssuedCertificate>();
+
+        foreach (var c in certificates)
+        {
+            var p = await _competitionRepo.GetParticipantAsync(c.CompetitionId, userId, CancellationToken.None);
+            if (p != null && p.RegistrationStatusCode == ParticipantRegistrationStatus.Approved)
+            {
+                filtered.Add(c);
+            }
+        }
+
+        return filtered.Select(c => new IssuedCertificateDto
         {
             IssuedCertificateId = c.IssuedCertificateId,
             CertificateCode = c.CertificateCode,
@@ -441,7 +491,18 @@ public class CertificateService : ICertificateService
     public async Task<IEnumerable<CertificateCardDto>> GetMyCertificatesAsync(Guid userId)
     {
         var certificates = await _repo.GetMyCertificatesByUserIdAsync(userId);
-        return certificates.Select(c => new CertificateCardDto
+        var filtered = new List<IssuedCertificate>();
+
+        foreach (var c in certificates)
+        {
+            var p = await _competitionRepo.GetParticipantAsync(c.CompetitionId, userId, CancellationToken.None);
+            if (p != null && p.RegistrationStatusCode == ParticipantRegistrationStatus.Approved)
+            {
+                filtered.Add(c);
+            }
+        }
+
+        return filtered.Select(c => new CertificateCardDto
         {
             CompetitionName = c.Competition.Title,
             CertificateType = c.PrizeAward?.Prize?.PrizeName ?? "Người tham gia",
@@ -470,15 +531,28 @@ public class CertificateService : ICertificateService
                 : false
         };
 
+        // Nếu là chứng chỉ cá nhân, kiểm tra xem người nhận có bị loại không
+        if (!cert.TeamId.HasValue && cert.UserId.HasValue)
+        {
+            var p = await _competitionRepo.GetParticipantAsync(cert.CompetitionId, cert.UserId.Value, CancellationToken.None);
+            if (p == null || p.RegistrationStatusCode != ParticipantRegistrationStatus.Approved)
+                return null;
+        }
+
         if (cert.TeamId.HasValue)
         {
+            var participants = await _competitionRepo.GetParticipantSummariesAsync(cert.CompetitionId, CancellationToken.None);
+            var memberStatuses = participants.ToDictionary(p => p.UserId, p => p.RegistrationStatusCode);
+
             var teamMembers = await _teamRepo.GetTeamMembersByTeamIdAsync(cert.TeamId.Value);
             dto.TeamDescription = cert.Team?.TeamDescription;
-            dto.TeamMembers = teamMembers.Select(tm => new CertificateTeamMemberDto
-            {
-                FullName = tm.User.FullName,
-                Role = tm.IsLeader ? "Trưởng nhóm" : "Thành viên"
-            }).ToList();
+            dto.TeamMembers = teamMembers
+                .Where(tm => memberStatuses.TryGetValue(tm.UserId, out var status) && status == ParticipantRegistrationStatus.Approved)
+                .Select(tm => new CertificateTeamMemberDto
+                {
+                    FullName = tm.User.FullName,
+                    Role = tm.IsLeader ? "Trưởng nhóm" : "Thành viên"
+                }).ToList();
         }
 
         return dto;
@@ -495,14 +569,23 @@ public class CertificateService : ICertificateService
 
         // 2. Individual owner check
         if (!issued.TeamId.HasValue && issued.UserId == userId)
-            return true;
+        {
+            var p = await _competitionRepo.GetParticipantAsync(issued.CompetitionId, userId, CancellationToken.None);
+            return p != null && p.RegistrationStatusCode == ParticipantRegistrationStatus.Approved;
+        }
 
         // 3. Team member check
         if (issued.TeamId.HasValue)
         {
-            var members = await _teamRepo.GetTeamMembersByTeamIdAsync(issued.TeamId.Value);
-            if (members.Any(m => m.UserId == userId))
-                return true;
+            var participants = await _competitionRepo.GetParticipantSummariesAsync(issued.CompetitionId, CancellationToken.None);
+            var memberStatuses = participants.ToDictionary(p => p.UserId, p => p.RegistrationStatusCode);
+
+            if (memberStatuses.TryGetValue(userId, out var status) && status == ParticipantRegistrationStatus.Approved)
+            {
+                var members = await _teamRepo.GetTeamMembersByTeamIdAsync(issued.TeamId.Value);
+                if (members.Any(m => m.UserId == userId))
+                    return true;
+            }
         }
 
         return false;

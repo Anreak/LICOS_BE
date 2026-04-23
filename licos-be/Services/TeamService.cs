@@ -61,7 +61,7 @@ public class TeamService : ITeamService
             throw new UnauthorizedAccessException("Bạn đã bị loại khỏi cuộc thi này và không thể truy cập các tính năng của đội.");
         }
 
-        var dto = MapToDto(team);
+        var dto = await MapToDtoAsync(team);
         dto.HasPendingInvite = hasPendingInvite;
         return dto;
     }
@@ -102,6 +102,13 @@ public class TeamService : ITeamService
         if (!isTeamNameUnique)
             throw new InvalidOperationException("Tên đội phải là duy nhất trong cuộc thi này.");
 
+
+        // Rule Enforcement: Check if user is disqualified
+        var existingParticipant = await _participantRepo.GetParticipantAsync(dto.CompetitionId, leaderId);
+        if (existingParticipant != null && existingParticipant.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
+        {
+            throw new InvalidOperationException("Bạn đã bị loại khỏi cuộc thi này và không thể tạo đội.");
+        }
 
         // Uniqueness check: User cannot be in another team for this competition
         var userTeams = await _teamRepo.GetTeamMembersByCompetitionAsync(leaderId, dto.CompetitionId);
@@ -208,7 +215,7 @@ public class TeamService : ITeamService
             }
         }
 
-        return MapToDto(team);
+        return await MapToDtoAsync(team);
     }
 
     public async Task UpdateTeamAsync(Guid leaderId, Guid teamId, TeamUpdateDto dto)
@@ -465,7 +472,9 @@ public class TeamService : ITeamService
             throw new InvalidOperationException("Không thể xóa thành viên trong cuộc thi cá nhân.");
 
         if (DateTime.UtcNow > team.Competition?.RegistrationCloseAt)
+        {
             throw new InvalidOperationException("Không thể xóa thành viên sau khi hết hạn đăng ký.");
+        }
 
         await _teamRepo.RemoveTeamMemberAsync(member);
 
@@ -475,30 +484,42 @@ public class TeamService : ITeamService
         }
 
         // Status Demotion
-        int acceptedCount = team.TeamMembers.Count(tm => tm.UserId != userId);
+        // Only count APPROVED or REGISTERED participants who are NOT disqualified
+        var participants = await _participantRepo.GetParticipantsByCompetitionAsync(team.CompetitionId);
+        int acceptedCount = team.TeamMembers
+            .Where(tm => tm.UserId != userId)
+            .Count(tm => {
+                var p = participants.FirstOrDefault(pc => pc.UserId == tm.UserId);
+                return p != null && p.RegistrationStatusCode != ParticipantRegistrationStatus.Disqualified && p.RegistrationStatusCode != ParticipantRegistrationStatus.Withdrawn;
+            });
+
         bool wasParticipating = team.Status == TeamStatusCode.Participating;
 
+        // RULE: Only demote if BEFORE registration deadline
         if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value)
         {
-            if (wasParticipating && team.CompetitionId != Guid.Empty)
+            if (DateTime.UtcNow <= team.Competition.RegistrationCloseAt)
             {
-                foreach (var tm in team.TeamMembers.Where(m => m.UserId != userId))
+                if (wasParticipating && team.CompetitionId != Guid.Empty)
                 {
-                    var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
-                    if (p != null)
+                    foreach (var tm in team.TeamMembers.Where(m => m.UserId != userId))
                     {
-                        p.RegistrationStatusCode = ParticipantRegistrationStatus.Registered;
-                        await _participantRepo.UpdateParticipantAsync(p);
+                        var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
+                        if (p != null)
+                        {
+                            p.RegistrationStatusCode = ParticipantRegistrationStatus.Registered;
+                            await _participantRepo.UpdateParticipantAsync(p);
+                        }
                     }
                 }
+                team.Status = TeamStatusCode.Draft; // Draft
+                team.QualifiedAt = null;
             }
-            team.Status = TeamStatusCode.Draft; // Draft
-            team.QualifiedAt = null;
         }
 
         await _teamRepo.SaveChangesAsync();
 
-        if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value && wasParticipating && team.CompetitionId != Guid.Empty)
+        if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value && wasParticipating && team.CompetitionId != Guid.Empty && DateTime.UtcNow <= team.Competition.RegistrationCloseAt)
         {
             await PromoteNextWaitlistedTeamAsync(team.CompetitionId);
         }
@@ -576,7 +597,12 @@ public class TeamService : ITeamService
             }
 
             // Status Promotion
-            int newAcceptedCount = team.TeamMembers.Count + 1; // +1 for the newly accepted member
+            var participants = await _participantRepo.GetParticipantsByCompetitionAsync(team.CompetitionId);
+            int newAcceptedCount = team.TeamMembers.Count(tm => {
+                 var p = participants.FirstOrDefault(pc => pc.UserId == tm.UserId);
+                 return p != null && p.RegistrationStatusCode != ParticipantRegistrationStatus.Disqualified && p.RegistrationStatusCode != ParticipantRegistrationStatus.Withdrawn;
+            }) + 1; // +1 for the newly accepted member
+
             if (team.Competition?.MinTeamMembers.HasValue == true && newAcceptedCount >= team.Competition.MinTeamMembers.Value)
             {
                 bool wasDraft = team.Status != TeamStatusCode.Participating && team.Status != TeamStatusCode.Waitlisted;
@@ -698,30 +724,41 @@ public class TeamService : ITeamService
         }
 
         // Status Demotion
-        int acceptedCount = team.TeamMembers.Count(tm => tm.UserId != userId);
+        var participants = await _participantRepo.GetParticipantsByCompetitionAsync(team.CompetitionId);
+        int acceptedCount = team.TeamMembers
+            .Where(tm => tm.UserId != userId)
+            .Count(tm => {
+                var p = participants.FirstOrDefault(pc => pc.UserId == tm.UserId);
+                return p != null && p.RegistrationStatusCode != ParticipantRegistrationStatus.Disqualified;
+            });
+            
         bool wasParticipating = team.Status == TeamStatusCode.Participating;
 
         if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value)
         {
-            if (wasParticipating && team.CompetitionId != Guid.Empty)
+            // RULE: Only demote if BEFORE registration deadline
+            if (DateTime.UtcNow <= team.Competition.RegistrationCloseAt)
             {
-                foreach (var tm in team.TeamMembers.Where(m => m.UserId != userId))
+                if (wasParticipating && team.CompetitionId != Guid.Empty)
                 {
-                    var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
-                    if (p != null)
+                    foreach (var tm in team.TeamMembers.Where(m => m.UserId != userId))
                     {
-                        p.RegistrationStatusCode = ParticipantRegistrationStatus.Registered;
-                        await _participantRepo.UpdateParticipantAsync(p);
+                        var p = await _participantRepo.GetParticipantAsync(team.CompetitionId, tm.UserId);
+                        if (p != null)
+                        {
+                            p.RegistrationStatusCode = ParticipantRegistrationStatus.Registered;
+                            await _participantRepo.UpdateParticipantAsync(p);
+                        }
                     }
                 }
+                team.Status = TeamStatusCode.Draft; // Draft
+                team.QualifiedAt = null;
             }
-            team.Status = TeamStatusCode.Draft; // Draft
-            team.QualifiedAt = null;
         }
 
         await _teamRepo.SaveChangesAsync();
 
-        if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value && wasParticipating && team.CompetitionId != Guid.Empty)
+        if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value && wasParticipating && team.CompetitionId != Guid.Empty && DateTime.UtcNow <= team.Competition.RegistrationCloseAt)
         {
             await PromoteNextWaitlistedTeamAsync(team.CompetitionId);
         }
@@ -862,8 +899,10 @@ public class TeamService : ITeamService
         }
     }
 
-    private TeamDto MapToDto(Team team)
+    private async Task<TeamDto> MapToDtoAsync(Team team)
     {
+        var participants = await _participantRepo.GetParticipantsByCompetitionAsync(team.CompetitionId);
+        
         return new TeamDto
         {
             TeamId = team.TeamId,
@@ -873,14 +912,19 @@ public class TeamService : ITeamService
             Status = team.Status, 
             MaxTeamSize = (int?)team.Competition?.MaxTeamMembers,
             RegistrationDeadline = team.Competition?.RegistrationCloseAt,
-            Members = team.TeamMembers.Select(tm => new TeamMemberDto
-            {
-                UserId = tm.UserId,
-                FullName = tm.User?.FullName ?? "Không xác định",
-                Email = tm.User?.Email,
-                AvatarUrl = tm.User?.AvatarUrl,
-                IsLeader = tm.IsLeader,
-                JoinedAt = tm.JoinedAt
+            Members = team.TeamMembers.Select(tm => {
+                var p = participants.FirstOrDefault(pc => pc.UserId == tm.UserId);
+                return new TeamMemberDto
+                {
+                    UserId = tm.UserId,
+                    FullName = tm.User?.FullName ?? "Không xác định",
+                    Email = tm.User?.Email,
+                    AvatarUrl = tm.User?.AvatarUrl,
+                    IsLeader = tm.IsLeader,
+                    IsDisqualified = p != null && p.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified,
+                    IsWithdrawn = p != null && p.RegistrationStatusCode == ParticipantRegistrationStatus.Withdrawn,
+                    JoinedAt = tm.JoinedAt
+                };
             }).ToList(),
             PendingInvites = team.TeamInvites != null ? team.TeamInvites
                 .Where(ti => ti.State == (byte)InviteState.Pending)

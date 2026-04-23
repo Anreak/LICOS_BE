@@ -78,8 +78,8 @@ public class PrizeService : IPrizeService
                 return new BaseResponse<PrizeDto> { Success = false, Message = "Hạng kết thúc phải lớn hơn hoặc bằng hạng bắt đầu." };
             }
 
-            var existingPrizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(dto.CompetitionId);
-            var winnerPrizeCount = existingPrizes.Count(p => p.RankFrom != null);
+            var existingPrizess = await _prizeRepo.GetPrizesByCompetitionIdAsync(dto.CompetitionId);
+            var winnerPrizeCount = existingPrizess.Count(p => p.RankFrom != null);
             if (winnerPrizeCount >= 10)
             {
                 return new BaseResponse<PrizeDto> { Success = false, Message = "Một cuộc thi không được có quá 10 giải thưởng cho người chiến thắng." };
@@ -104,14 +104,41 @@ public class PrizeService : IPrizeService
             }
         }
 
-        var _existingPrizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(dto.CompetitionId);
-        var _competition = await _competitionRepo.GetByIdAsync(dto.CompetitionId);
-        if (_competition != null)
+        var existingPrizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(dto.CompetitionId);
+        var competition = await _competitionRepo.GetByIdAsync(dto.CompetitionId);
+        if (competition != null)
         {
-            var winnerPrizes = _existingPrizes.Where(p => p.RankFrom != null).ToList();
-            decimal currentTotal = winnerPrizes.Sum(p => p.MonetaryValue ?? 0) + winnerPrizes.SelectMany(p => p.Rewards).Sum(r => r.Value * r.Quantity);
-            decimal newTotal = dto.RankFrom != null ? ((dto.MonetaryValue ?? 0) + (dto.Rewards?.Sum(r => r.Value) ?? 0)) : 0;
-            if (currentTotal + newTotal > _competition.TotalBudgetVnd)
+            decimal currentTotal = 0;
+            foreach (var p in existingPrizes)
+            {
+                decimal prizeBaseValue = (p.MonetaryValue ?? 0) + p.Rewards.Sum(r => r.Value * r.Quantity);
+                if (p.RankFrom != null)
+                {
+                    currentTotal += prizeBaseValue;
+                }
+                else
+                {
+                    currentTotal += prizeBaseValue * (competition.MaxTeams ?? 0);
+                }
+            }
+
+            decimal newPrizeBaseValue = (dto.MonetaryValue ?? 0) + (dto.Rewards?.Sum(r => r.Value) ?? 0);
+            decimal newTotal = 0;
+
+            if (dto.RankFrom != null)
+            {
+                newTotal = newPrizeBaseValue;
+            }
+            else
+            {
+                if (competition.MaxTeams == null || competition.MaxTeams <= 0)
+                {
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Vui lòng thiết lập số lượng đội tối đa (Max Teams) cho cuộc thi trước khi thêm giải thưởng cho người tham gia." };
+                }
+                newTotal = newPrizeBaseValue * competition.MaxTeams.Value;
+            }
+
+            if (currentTotal + newTotal > competition.TotalBudgetVnd)
             {
                 return new BaseResponse<PrizeDto> { Success = false, Message = "Tổng giá trị giải thưởng và phần thưởng không được vượt quá ngân sách cuộc thi." };
             }
@@ -205,9 +232,36 @@ public class PrizeService : IPrizeService
         var competition = await _competitionRepo.GetByIdAsync(prize.CompetitionId);
         if (competition != null)
         {
-            var winnerPrizes = existingPrizes.Where(p => p.RankFrom != null && p.PrizeId != prizeId).ToList();
-            decimal currentTotal = winnerPrizes.Sum(p => p.MonetaryValue ?? 0) + winnerPrizes.SelectMany(p => p.Rewards).Sum(r => r.Value * r.Quantity);
-            decimal newTotal = dto.RankFrom != null ? ((dto.MonetaryValue ?? 0) + (dto.Rewards?.Sum(r => r.Value) ?? 0)) : 0;
+            decimal currentTotal = 0;
+            foreach (var p in existingPrizes.Where(p => p.PrizeId != prizeId))
+            {
+                decimal prizeBaseValue = (p.MonetaryValue ?? 0) + p.Rewards.Sum(r => r.Value * r.Quantity);
+                if (p.RankFrom != null)
+                {
+                    currentTotal += prizeBaseValue;
+                }
+                else
+                {
+                    currentTotal += prizeBaseValue * (competition.MaxTeams ?? 0);
+                }
+            }
+
+            decimal newPrizeBaseValue = (dto.MonetaryValue ?? 0) + (dto.Rewards?.Sum(r => r.Value) ?? 0);
+            decimal newTotal = 0;
+
+            if (dto.RankFrom != null)
+            {
+                newTotal = newPrizeBaseValue;
+            }
+            else
+            {
+                if (competition.MaxTeams == null || competition.MaxTeams <= 0)
+                {
+                    return new BaseResponse<PrizeDto> { Success = false, Message = "Vui lòng thiết lập số lượng đội tối đa (Max Teams) cho cuộc thi trước khi thêm giải thưởng cho người tham gia." };
+                }
+                newTotal = newPrizeBaseValue * competition.MaxTeams.Value;
+            }
+
             if (currentTotal + newTotal > competition.TotalBudgetVnd)
             {
                 return new BaseResponse<PrizeDto> { Success = false, Message = "Tổng giá trị giải thưởng và phần thưởng không được vượt quá ngân sách cuộc thi." };
@@ -289,12 +343,18 @@ public class PrizeService : IPrizeService
             return;
         }
 
-        // 2. Get Scores & Prizes
+        // 2. Get Scores & Prizes & Participants
         // Include everyone who has an official score (already submitted and graded)
         var scores = (await _officialScoreRepo.GetByCompetitionIdAsync(competitionId)).ToList();
-
         var prizes = await _prizeRepo.GetPrizesByCompetitionIdAsync(competitionId);
         
+        // Fetch all participants for this competition to check their status
+        var participants = await _competitionRepo.GetParticipantSummariesAsync(competitionId, CancellationToken.None);
+        var approvedUserIds = participants
+            .Where(p => p.RegistrationStatusCode == Constants.ParticipantRegistrationStatus.Approved)
+            .Select(p => p.UserId)
+            .ToHashSet();
+
         var newAwards = new List<PrizeAward>();
 
         foreach (var prize in prizes)
@@ -318,6 +378,33 @@ public class PrizeService : IPrizeService
 
             foreach (var recipient in recipients)
             {
+                // 3. Filter out disqualified/withdrawn recipients
+                var sub = recipient.Submission;
+                if (sub == null)
+                {
+                    _logger.LogWarning("Score {OfficialScoreId} has missing Submission data. Skipping prize award.", recipient.OfficialScoreId);
+                    continue;
+                }
+
+                bool isEligible = false;
+                if (sub.TeamId.HasValue)
+                {
+                    // For teams, at least one member must be APPROVED in this competition
+                    var teamMembers = await _competitionRepo.GetActiveTeamMembersAsync(sub.TeamId.Value, CancellationToken.None);
+                    isEligible = teamMembers.Any(tm => approvedUserIds.Contains(tm.UserId));
+                }
+                else
+                {
+                    // For individuals, the owner must be APPROVED
+                    isEligible = approvedUserIds.Contains(sub.CreatedByUserId);
+                }
+
+                if (!isEligible)
+                {
+                    _logger.LogInformation("Recipient (Team/User) for Submission {SubmissionId} is not eligible (Disqualified or Withdrawn). Skipping award.", sub.SubmissionId);
+                    continue;
+                }
+
                 var award = new PrizeAward
                 {
                     PrizeAwardId = Guid.NewGuid(),
@@ -327,14 +414,6 @@ public class PrizeService : IPrizeService
                     AwardedAt = DateTime.UtcNow,
                     IsAwarded = false
                 };
-
-                // Link to Team (preferred) or User
-                var sub = recipient.Submission;
-                if (sub == null)
-                {
-                    _logger.LogWarning("Score {OfficialScoreId} has missing Submission data. Skipping prize award.", recipient.OfficialScoreId);
-                    continue;
-                }
 
                 if (sub.TeamId.HasValue)
                 {
@@ -401,7 +480,18 @@ public class PrizeService : IPrizeService
                 return new BaseResponse<bool> { Success = false, Message = "Cuộc thi này đã được xác nhận trao giải trước đó." };
             }
 
-            await _prizeRepo.UpdatePrizeAwardsMediaAsync(dto.CompetitionId, dto.MediaId, dto.AwardedByUserId);
+            // Only set IsAwarded + AwardedByUserId, keep individual MediaIds intact
+            await _prizeRepo.ConfirmPrizeAwardsAsync(dto.CompetitionId, dto.AwardedByUserId);
+
+            // Update Competition status to AWARDED and set AwardedAt
+            var competition = await _competitionRepo.GetByIdAsync(dto.CompetitionId);
+            if (competition != null)
+            {
+                competition.PreviousStatusCode = competition.StatusCode;
+                competition.StatusCode = "AWARDED";
+                competition.AwardedAt = DateTime.UtcNow;
+            }
+
             await _prizeRepo.SaveChangesAsync();
 
             _logger.LogInformation("Award confirmed for competition {CompetitionId} by user {UserId}", dto.CompetitionId, dto.AwardedByUserId);

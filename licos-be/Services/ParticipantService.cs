@@ -135,35 +135,42 @@ public class ParticipantService : IParticipantService
             },
             sendEmail: false
         );
-        // Remove from any teams as well in this competition
+        // Keep member in team but check for status demotion
         var teamMembers = await _teamRepo.GetTeamMembersByCompetitionAsync(userId, competitionId);
         foreach (var tm in teamMembers)
         {
-            // For now, we manually remove. A complete solution might need to check minimum members and demote team status,
-            // but we'll do basic removal here
-            await _teamRepo.RemoveTeamMemberAsync(tm);
-            
-            // Check status demotion
             var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(tm.TeamId);
             if (team != null)
             {
-                int acceptedCount = team.TeamMembers.Count(m => m.UserId != userId); // Count excluding the kicked user
-                if (team.Competition?.MinTeamMembers.HasValue == true && acceptedCount < team.Competition.MinTeamMembers.Value)
+                // Only count participants who are NOT disqualified
+                var participants = await _participantRepo.GetParticipantsByCompetitionAsync(competitionId);
+                int validMemberCount = team.TeamMembers.Count(m => {
+                    var p = participants.FirstOrDefault(pc => pc.UserId == m.UserId);
+                    // m.UserId == userId is the one being disqualified now, so we exclude them
+                    return m.UserId != userId && p != null && p.RegistrationStatusCode != ParticipantRegistrationStatus.Disqualified;
+                });
+
+                if (team.Competition?.MinTeamMembers.HasValue == true && validMemberCount < team.Competition.MinTeamMembers.Value)
                 {
-                    if (team.Status == TeamStatusCode.Participating)
+                    // RULE: Only demote if BEFORE registration deadline
+                    if (DateTime.UtcNow <= team.Competition.RegistrationCloseAt)
                     {
-                        foreach (var returningMember in team.TeamMembers.Where(m => m.UserId != userId))
+                        if (team.Status == TeamStatusCode.Participating)
                         {
-                            var mp = await _participantRepo.GetParticipantAsync(team.CompetitionId, returningMember.UserId);
-                            if (mp != null)
+                            foreach (var remainingMember in team.TeamMembers.Where(m => m.UserId != userId))
                             {
-                                mp.RegistrationStatusCode = ParticipantRegistrationStatus.Registered;
-                                await _participantRepo.UpdateParticipantAsync(mp);
+                                var mp = await _participantRepo.GetParticipantAsync(team.CompetitionId, remainingMember.UserId);
+                                if (mp != null && mp.RegistrationStatusCode != ParticipantRegistrationStatus.Disqualified)
+                                {
+                                    mp.RegistrationStatusCode = ParticipantRegistrationStatus.Registered;
+                                    await _participantRepo.UpdateParticipantAsync(mp);
+                                }
                             }
                         }
+                        team.Status = TeamStatusCode.Draft; // Draft
+                        team.QualifiedAt = null;
+                        await _teamRepo.UpdateTeamAsync(team);
                     }
-                    team.Status = TeamStatusCode.Draft; // Draft
-                    await _teamRepo.UpdateTeamAsync(team);
                 }
             }
         }
