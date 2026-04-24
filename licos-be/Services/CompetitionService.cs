@@ -1297,6 +1297,12 @@ public sealed class CompetitionService(
 
         if (string.Equals(competition.StatusCode, StatusDraft, StringComparison.OrdinalIgnoreCase))
         {
+            var organizerJudgeAssignments = competition.CompetitionOrganizerJudges.ToList();
+            if (organizerJudgeAssignments.Count > 0)
+            {
+                _competitionRepository.RemoveOrganizerJudgeAssignments(organizerJudgeAssignments);
+            }
+
             _competitionRepository.AddAuditLog(BuildAuditLog(
                 actorUserId: currentUserId,
                 actionCode: "COMPETITION_DRAFT_DELETED",
