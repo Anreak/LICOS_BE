@@ -190,17 +190,14 @@ if (app.Environment.IsDevelopment())
     using (var scope = app.Services.CreateScope())
     {
         var db = scope.ServiceProvider.GetRequiredService<LicosDbContext>();
-         //db.Database.EnsureDeleted();   // DA XOA: dong nay xoa toan bo DB moi lan chay!
+         db.Database.EnsureDeleted();   // DA XOA: dong nay xoa toan bo DB moi lan chay!
         var created = db.Database.EnsureCreated();  // Chi tao DB neu chua ton tai
 
 
-        if (created)
-        {
             Console.WriteLine("--> Commencing Database Seeding...");
             var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
             licos_be.Data.DatabaseSeeder.SeedAsync(db, config).Wait();
             Console.WriteLine("--> Database Seeding Completed Successfully.");
-        }
     }
 
     app.UseSwagger();
