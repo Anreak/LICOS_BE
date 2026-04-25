@@ -1005,7 +1005,11 @@ public class TeamService : ITeamService
 
                 await _teamRepo.SaveChangesAsync();
                 isPromoted = true;
+
+                // Notify team members about the promotion
+                await BroadcastTeamUpdatedAsync(oldestWaitlistedTeam.TeamId);
             }
+
             catch (DbUpdateConcurrencyException ex)
             {
                 retries--;

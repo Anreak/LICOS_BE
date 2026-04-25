@@ -474,7 +474,7 @@ public class SubmissionService : ISubmissionService
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Bạn không thể thích bài đăng của chính mình.");
+                "Bạn không thể bình chọn cho bài dự thi của chính mình.");
         }
 
         var normalizedAction = NormalizeVoteAction(dto?.Action);
@@ -790,7 +790,7 @@ public class SubmissionService : ISubmissionService
             {
                 50014 => "Chỉ những người dùng đang hoạt động mới có thể thích/bình chọn bài đăng.",
                 50015 => "Các hành động tương tự chỉ được phép thực hiện trước thời hạn bỏ phiếu.",
-                50016 => "Bạn không thể thích bài đăng của chính mình.",
+                50016 => "Bạn không thể bình chọn cho bài dự thi của chính mình.",
                 2601 or 2627 => "Bạn đã có một lượt thích tích cực cho bài đăng này.",
                 _ => string.Empty
             };
