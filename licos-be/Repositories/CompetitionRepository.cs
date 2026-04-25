@@ -296,7 +296,8 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 x.UserId,
                 x.TeamId,
                 x.IsLeader,
-                x.Team.TeamName
+                x.Team.TeamName,
+                TeamStatusCode = x.Team.Status
             })
             .ToListAsync(cancellationToken);
 
@@ -327,6 +328,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                     Notes = participant.Notes,
                     TeamId = membership?.TeamId,
                     TeamName = membership?.TeamName,
+                    TeamStatusCode = membership?.TeamStatusCode,
                     IsActiveTeamMember = membership is not null,
                     IsTeamLeader = membership?.IsLeader ?? false
                 };

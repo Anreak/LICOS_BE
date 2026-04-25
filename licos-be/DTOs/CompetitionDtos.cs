@@ -664,6 +664,8 @@ public sealed class CompetitionParticipantSummaryResponse
 
     public string? TeamName { get; init; }
 
+    public byte? TeamStatusCode { get; init; }
+
     public bool IsActiveTeamMember { get; init; }
 
     public bool IsTeamLeader { get; init; }
