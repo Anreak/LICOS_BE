@@ -656,11 +656,16 @@ public sealed class CompetitionService(
         var filteredGallery = mediaItems
             .Where(m => m.Type == MediaTypes.GalleryImage || m.Type == MediaTypes.GalleryVideo || m.Type == "image" || m.Type == "video")
             .ToList();
-
-        IReadOnlyCollection<CompetitionResultItemResponse> ranking = isResultsPublished
-            ? await _competitionRepository.GetRankingAsync(competitionId, cancellationToken)
-            : [];
-
+        IReadOnlyCollection<CompetitionResultItemResponse> ranking = null;
+        try
+        {
+            ranking = isResultsPublished
+                ? await _competitionRepository.GetRankingAsync(competitionId, cancellationToken)
+                : [];
+        }catch(Exception ex)
+        {
+            string a = ex.Message;
+        }
         competition.Prizes = prizes;
         competition.Gallery = filteredGallery;
         competition.IsResultsPublished = isResultsPublished;

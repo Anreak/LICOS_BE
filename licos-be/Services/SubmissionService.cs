@@ -72,6 +72,9 @@ public class SubmissionService : ISubmissionService
             if (!teamMember.IsLeader)
                 throw new UnauthorizedAccessException("Chỉ trưởng nhóm mới có thể nộp bài thay mặt nhóm.");
 
+            if (teamMember.Team.Status != TeamStatusCode.Participating)
+                throw new InvalidOperationException("Chỉ những đội đang chính thức tham gia (Participating) mới được phép nộp bài.");
+
             teamId = teamMember.TeamId;
             ownerTypeCode = "TEAM";
 
@@ -158,14 +161,18 @@ public class SubmissionService : ISubmissionService
             if (!submission.TeamId.HasValue)
                 throw new InvalidOperationException("Bài nộp của nhóm thiếu thông tin nhóm.");
 
-            var isLeader = await _db.TeamMembers
-                .AnyAsync(tm => tm.TeamId == submission.TeamId.Value
+            var teamMember = await _db.TeamMembers
+                .Include(tm => tm.Team)
+                .FirstOrDefaultAsync(tm => tm.TeamId == submission.TeamId.Value
                     && tm.UserId == userId
                     && tm.IsLeader
                     && tm.State);
 
-            if (!isLeader)
+            if (teamMember == null)
                 throw new UnauthorizedAccessException("Chỉ trưởng nhóm mới có thể cập nhật bài nộp của nhóm.");
+
+            if (teamMember.Team.Status != TeamStatusCode.Participating)
+                throw new InvalidOperationException("Chỉ những đội đang chính thức tham gia (Participating) mới được phép cập nhật bài nộp.");
         }
         else
         {
