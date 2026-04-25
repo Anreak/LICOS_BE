@@ -160,6 +160,7 @@ namespace licos_be.Services
             return string.Equals(statusCode, CompetitionStatusCode.StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
                    || string.Equals(statusCode, "APPEAL_OPEN", StringComparison.OrdinalIgnoreCase)
                    || string.Equals(statusCode, CompetitionStatusCode.Awarding, StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(statusCode, "AWARDED", StringComparison.OrdinalIgnoreCase)
                    || string.Equals(statusCode, CompetitionStatusCode.Closed, StringComparison.OrdinalIgnoreCase);
         }
     }
