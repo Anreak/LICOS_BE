@@ -507,7 +507,6 @@ public class NO_25_CompetitionServiceRemoveParticipantTests
         result.NewParticipantStatusCode.Should().Be("WITHDRAWN");
         result.TeamMemberDeactivated.Should().BeFalse();
         result.CaptainReassigned.Should().BeFalse();
-        result.TeamSubmissionDisqualified.Should().BeFalse();
         result.Participant.DisplayName.Should().Be(user.Email);
         result.Participant.RegistrationStatusCode.Should().Be("WITHDRAWN");
 
@@ -527,7 +526,7 @@ public class NO_25_CompetitionServiceRemoveParticipantTests
     }
 
     [Fact]
-    public async Task RemoveParticipantAsync_TeamLeaderWithValidReplacement_DisqualifiesTeamSubmissionAndReturnsResponse()
+    public async Task RemoveParticipantAsync_TeamLeaderWithValidReplacement_DoesNotChangeTeamSubmissionAndReturnsResponse()
     {
         // Arrange
         var competitionId = Guid.NewGuid();
@@ -563,8 +562,6 @@ public class NO_25_CompetitionServiceRemoveParticipantTests
         repositoryMock.Setup(x => x.GetActiveTeamMembersByUserAsync(competitionId, leaderUser.UserId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<TeamMember> { leaderMembership });
         repositoryMock.Setup(x => x.GetTeamMemberAsync(teamId, replacementCaptainUserId, It.IsAny<CancellationToken>())).ReturnsAsync(replacementMembership);
         repositoryMock.Setup(x => x.GetParticipantAsync(competitionId, replacementCaptainUserId, It.IsAny<CancellationToken>())).ReturnsAsync(replacementParticipant);
-        repositoryMock.Setup(x => x.CountActiveTeamMembersAsync(teamId, It.IsAny<CancellationToken>())).ReturnsAsync(1);
-        repositoryMock.Setup(x => x.GetTeamSubmissionAsync(competitionId, teamId, It.IsAny<CancellationToken>())).ReturnsAsync(teamSubmission);
         repositoryMock.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
         notificationServiceMock
@@ -595,13 +592,12 @@ public class NO_25_CompetitionServiceRemoveParticipantTests
         participant.WithdrawnAt.Should().BeNull();
         participant.DisqualifiedAt.Should().NotBeNull();
 
-        teamSubmission.StatusCode.Should().Be("DISQUALIFIED");
-        teamSubmission.UpdatedByUserId.Should().Be(currentUserId);
-        teamSubmission.DisqualifiedReason.Should().Contain("mức tối thiểu");
+        teamSubmission.StatusCode.Should().Be("SUBMITTED");
+        teamSubmission.UpdatedByUserId.Should().NotBe(currentUserId);
+        teamSubmission.DisqualifiedReason.Should().BeNull();
 
         result.TeamMemberDeactivated.Should().BeTrue();
         result.CaptainReassigned.Should().BeTrue();
-        result.TeamSubmissionDisqualified.Should().BeTrue();
         result.TeamId.Should().Be(teamId);
         result.TeamName.Should().Be("Alpha Team");
         result.Participant.DisplayName.Should().Be("Leader Name");

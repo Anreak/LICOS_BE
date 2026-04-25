@@ -690,8 +690,6 @@ public sealed class CompetitionParticipantRemoveResponse
 
     public bool CaptainReassigned { get; init; }
 
-    public bool TeamSubmissionDisqualified { get; init; }
-
     public Guid? TeamId { get; init; }
 
     public string? TeamName { get; init; }

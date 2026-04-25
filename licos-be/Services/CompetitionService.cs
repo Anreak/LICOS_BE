@@ -342,7 +342,6 @@ public sealed class CompetitionService(
         var now = DateTime.UtcNow;
         var teamMemberDeactivated = false;
         var captainReassigned = false;
-        var teamSubmissionDisqualified = false;
         Guid? affectedTeamId = null;
         string? affectedTeamName = null;
 
@@ -442,30 +441,8 @@ public sealed class CompetitionService(
                     ApplySubmissionRemovalStatus(participantSubmission, removalType, reason, now, currentUserId);
                 }
             }
-            else if (affectedTeamId.HasValue && competition.MinTeamMembers.HasValue)
-            {
-                var activeTeamMemberCount = await _competitionRepository.CountActiveTeamMembersAsync(
-                    affectedTeamId.Value,
-                    cancellationToken);
-
-                if (activeTeamMemberCount < competition.MinTeamMembers.Value)
-                {
-                    var teamSubmission = await _competitionRepository.GetTeamSubmissionAsync(
-                        competitionId,
-                        affectedTeamId.Value,
-                        cancellationToken);
-
-                    if (teamSubmission is not null
-                        && !string.Equals(teamSubmission.StatusCode, SubmissionStatusDisqualified, StringComparison.OrdinalIgnoreCase))
-                    {
-                        teamSubmission.StatusCode = SubmissionStatusDisqualified;
-                        teamSubmission.DisqualifiedReason = $"Việc loại bỏ thành viên nhóm khiến số lượng thành viên thấp hơn mức tối thiểu ({competition.MinTeamMembers.Value}).";
-                        teamSubmission.UpdatedByUserId = currentUserId;
-                        teamSubmission.UpdatedAt = now;
-                        teamSubmissionDisqualified = true;
-                    }
-                }
-            }
+            // TEAM mode: remove-participant deactivates membership only.
+            // Team-level submission status updates are handled by explicit team actions.
 
             _competitionRepository.AddAuditLog(BuildAuditLog(
                 actorUserId: currentUserId,
@@ -482,8 +459,7 @@ public sealed class CompetitionService(
                     TeamId = affectedTeamId,
                     TeamName = affectedTeamName,
                     TeamMemberDeactivated = teamMemberDeactivated,
-                    CaptainReassigned = captainReassigned,
-                    TeamSubmissionDisqualified = teamSubmissionDisqualified
+                    CaptainReassigned = captainReassigned
                 }));
 
             await _competitionRepository.SaveChangesAsync(cancellationToken);
@@ -547,7 +523,6 @@ public sealed class CompetitionService(
             NewParticipantStatusCode = removalType,
             TeamMemberDeactivated = teamMemberDeactivated,
             CaptainReassigned = captainReassigned,
-            TeamSubmissionDisqualified = teamSubmissionDisqualified,
             TeamId = affectedTeamId,
             TeamName = affectedTeamName
         };
@@ -1322,6 +1297,12 @@ public sealed class CompetitionService(
 
         if (string.Equals(competition.StatusCode, StatusDraft, StringComparison.OrdinalIgnoreCase))
         {
+            var organizerJudgeAssignments = competition.CompetitionOrganizerJudges.ToList();
+            if (organizerJudgeAssignments.Count > 0)
+            {
+                _competitionRepository.RemoveOrganizerJudgeAssignments(organizerJudgeAssignments);
+            }
+
             _competitionRepository.AddAuditLog(BuildAuditLog(
                 actorUserId: currentUserId,
                 actionCode: "COMPETITION_DRAFT_DELETED",

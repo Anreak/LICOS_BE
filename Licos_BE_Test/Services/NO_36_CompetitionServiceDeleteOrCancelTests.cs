@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Linq;
+using System.Text.Json;
 using FluentAssertions;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
@@ -79,6 +80,9 @@ public class NO_36_CompetitionServiceDeleteOrCancelTests
         // Assert
         result.IsDeleted.Should().BeTrue();
         result.Competition.Should().BeNull();
+        _competitionRepositoryMock.Verify(
+            x => x.RemoveOrganizerJudgeAssignments(It.IsAny<IEnumerable<CompetitionOrganizerJudge>>()),
+            Times.Never);
         _competitionRepositoryMock.Verify(x => x.RemoveCompetition(competition), Times.Once);
         _competitionRepositoryMock.Verify(x => x.SaveChangesAsync(cancellationToken), Times.Once);
         _competitionRepositoryMock.Verify(x => x.AddAuditLog(It.IsAny<AuditLog>()), Times.Once);
@@ -89,6 +93,56 @@ public class NO_36_CompetitionServiceDeleteOrCancelTests
         capturedAuditLog.CompetitionId.Should().BeNull();
         capturedAuditLog.EntityTypeCode.Should().Be("Competition");
         capturedAuditLog.DetailsJson.Should().Contain("DRAFT");
+    }
+
+    [Fact]
+    public async Task DeleteOrCancelAsync_WhenDraftHasOrganizerJudgeAssignments_RemovesAssignmentsBeforeDelete()
+    {
+        // Arrange
+        var competitionId = Guid.NewGuid();
+        var currentUserId = Guid.NewGuid();
+        var cancellationToken = new CancellationTokenSource().Token;
+        var competition = CreateCompetition(competitionId, "DRAFT", "NOT_REQUESTED");
+        competition.CompetitionOrganizerJudges =
+        [
+            new CompetitionOrganizerJudge
+            {
+                CompetitionOrganizerJudgeId = Guid.NewGuid(),
+                CompetitionId = competitionId,
+                OrganizerUserId = Guid.NewGuid(),
+                AssignedByUserId = currentUserId,
+                AssignedAt = DateTime.UtcNow
+            }
+        ];
+
+        var callSequence = new MockSequence();
+        _competitionRepositoryMock
+            .Setup(x => x.GetCompetitionAsync(competitionId, cancellationToken))
+            .ReturnsAsync(competition);
+        _competitionRepositoryMock
+            .InSequence(callSequence)
+            .Setup(x => x.RemoveOrganizerJudgeAssignments(
+                It.Is<IEnumerable<CompetitionOrganizerJudge>>(rows => rows.Count() == 1)));
+        _competitionRepositoryMock
+            .InSequence(callSequence)
+            .Setup(x => x.RemoveCompetition(competition));
+        _competitionRepositoryMock
+            .Setup(x => x.AddAuditLog(It.IsAny<AuditLog>()));
+        _competitionRepositoryMock
+            .Setup(x => x.SaveChangesAsync(cancellationToken))
+            .Returns(Task.CompletedTask);
+
+        // Act
+        var result = await _service.DeleteOrCancelAsync(competitionId, currentUserId, cancellationToken);
+
+        // Assert
+        result.IsDeleted.Should().BeTrue();
+        result.Competition.Should().BeNull();
+        _competitionRepositoryMock.Verify(
+            x => x.RemoveOrganizerJudgeAssignments(It.IsAny<IEnumerable<CompetitionOrganizerJudge>>()),
+            Times.Once);
+        _competitionRepositoryMock.Verify(x => x.RemoveCompetition(competition), Times.Once);
+        _competitionRepositoryMock.Verify(x => x.SaveChangesAsync(cancellationToken), Times.Once);
     }
 
     [Fact]
