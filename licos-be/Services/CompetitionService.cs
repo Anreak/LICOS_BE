@@ -518,6 +518,7 @@ public sealed class CompetitionService(
                 Notes = participant.Notes,
                 TeamId = affectedTeamId,
                 TeamName = affectedTeamName,
+                TeamStatusCode = null,
                 IsActiveTeamMember = false,
                 IsTeamLeader = false
             }),
@@ -3145,6 +3146,7 @@ public sealed class CompetitionService(
             Notes = summary.Notes,
             TeamId = summary.TeamId,
             TeamName = summary.TeamName,
+            TeamStatusCode = summary.TeamStatusCode,
             IsActiveTeamMember = summary.IsActiveTeamMember,
             IsTeamLeader = summary.IsTeamLeader
         };
