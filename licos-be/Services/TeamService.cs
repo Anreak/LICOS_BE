@@ -291,8 +291,16 @@ public class TeamService : ITeamService
             await _teamRepo.RemoveTeamMemberAsync(member);
         }
 
+        bool wasParticipating = team.Status == TeamStatusCode.Participating;
+        Guid? compId = team.CompetitionId;
+
         await _teamRepo.RemoveTeamAsync(team);
         await _teamRepo.SaveChangesAsync();
+
+        if (wasParticipating && compId.HasValue && compId.Value != Guid.Empty)
+        {
+            await PromoteNextWaitlistedTeamAsync(compId.Value);
+        }
 
         // 1. Notify original members (TEAM_KICKED) - triggers redirection to home for members
         var memberIds = team.TeamMembers
