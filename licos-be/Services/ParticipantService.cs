@@ -27,6 +27,8 @@ public class ParticipantService : IParticipantService
     {
         var comp = await _teamRepo.GetCompetitionByIdAsync(competitionId);
         if (comp == null) throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
+        if (comp.StatusCode == CompetitionStatusCode.Paused || comp.StatusCode == CompetitionStatusCode.Cancelled)
+            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
         if (comp.ParticipationModeCode == ParticipationMode.Team)
             throw new InvalidOperationException("Cuộc thi này chỉ dành cho đội nhóm.");
         if (DateTime.UtcNow > comp.RegistrationCloseAt)
@@ -62,6 +64,8 @@ public class ParticipantService : IParticipantService
     {
         var comp = await _teamRepo.GetCompetitionByIdAsync(competitionId);
         if (comp == null) throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
+        if (comp.StatusCode == CompetitionStatusCode.Paused || comp.StatusCode == CompetitionStatusCode.Cancelled)
+            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
         if (DateTime.UtcNow > comp.RegistrationCloseAt)
             throw new InvalidOperationException("Thời gian đăng ký đã kết thúc.");
 

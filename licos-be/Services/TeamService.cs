@@ -71,6 +71,9 @@ public class TeamService : ITeamService
         var competition = await _teamRepo.GetCompetitionByIdAsync(dto.CompetitionId);
         if (competition == null) throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
 
+        if (competition.StatusCode == CompetitionStatusCode.Paused || competition.StatusCode == CompetitionStatusCode.Cancelled)
+            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
+
         if (competition.ParticipationModeCode != ParticipationMode.Team)
         {
             throw new InvalidOperationException("Không thể tạo đội trong cuộc thi cá nhân.");
@@ -223,6 +226,9 @@ public class TeamService : ITeamService
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) throw new KeyNotFoundException("Không tìm thấy đội.");
 
+        if (team.Competition?.StatusCode == CompetitionStatusCode.Paused || team.Competition?.StatusCode == CompetitionStatusCode.Cancelled)
+            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
+
         var leader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (leader == null) throw new UnauthorizedAccessException("Chỉ trưởng đội mới có quyền cập nhật thông tin.");
 
@@ -268,6 +274,9 @@ public class TeamService : ITeamService
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) throw new KeyNotFoundException("Không tìm thấy đội.");
 
+        if (team.Competition?.StatusCode == CompetitionStatusCode.Paused || team.Competition?.StatusCode == CompetitionStatusCode.Cancelled)
+            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
+
         var leader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (leader == null) throw new UnauthorizedAccessException("Chỉ trưởng đội mới có quyền xóa đội.");
 
@@ -282,8 +291,16 @@ public class TeamService : ITeamService
             await _teamRepo.RemoveTeamMemberAsync(member);
         }
 
+        bool wasParticipating = team.Status == TeamStatusCode.Participating;
+        Guid? compId = team.CompetitionId;
+
         await _teamRepo.RemoveTeamAsync(team);
         await _teamRepo.SaveChangesAsync();
+
+        if (wasParticipating && compId.HasValue && compId.Value != Guid.Empty)
+        {
+            await PromoteNextWaitlistedTeamAsync(compId.Value);
+        }
 
         // 1. Notify original members (TEAM_KICKED) - triggers redirection to home for members
         var memberIds = team.TeamMembers
@@ -339,6 +356,9 @@ public class TeamService : ITeamService
 
         var competition = team.Competition;
         if (competition == null) throw new InvalidOperationException("Không tìm thấy cuộc thi.");
+
+        if (competition.StatusCode == CompetitionStatusCode.Paused || competition.StatusCode == CompetitionStatusCode.Cancelled)
+            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
 
         if (competition.ParticipationModeCode != ParticipationMode.Team)
             throw new InvalidOperationException("Không thể mời thành viên trong cuộc thi cá nhân.");
@@ -439,6 +459,9 @@ public class TeamService : ITeamService
     {
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) throw new KeyNotFoundException("Không tìm thấy đội.");
+
+        if (team.Competition?.StatusCode == CompetitionStatusCode.Paused || team.Competition?.StatusCode == CompetitionStatusCode.Cancelled)
+            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
 
         var leader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (leader == null) throw new UnauthorizedAccessException("Chỉ trưởng đội mới có quyền xóa thành viên.");
@@ -543,6 +566,9 @@ public class TeamService : ITeamService
             .Where(ti => ti.ReceiverId == userId && ti.State == (byte)InviteState.Pending)
             .FirstOrDefault();
         if (invite == null || (invite.State != (byte)InviteState.Pending)) throw new InvalidOperationException("Không tìm thấy lời mời đang chờ.");
+
+        if (team.Competition?.StatusCode == CompetitionStatusCode.Paused || team.Competition?.StatusCode == CompetitionStatusCode.Cancelled)
+            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
 
         if (dto.State == (byte)InviteState.Accepted) // Accept
         {
@@ -694,6 +720,9 @@ public class TeamService : ITeamService
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) throw new KeyNotFoundException("Không tìm thấy đội.");
 
+        if (team.Competition?.StatusCode == CompetitionStatusCode.Paused || team.Competition?.StatusCode == CompetitionStatusCode.Cancelled)
+            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
+
         var member = team.TeamMembers.FirstOrDefault(tm => tm.UserId == userId);
         if (member == null) throw new InvalidOperationException("Bạn không phải là thành viên chính thức của đội này.");
 
@@ -840,6 +869,9 @@ public class TeamService : ITeamService
     {
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) throw new KeyNotFoundException("Không tìm thấy đội.");
+
+        if (team.Competition?.StatusCode == CompetitionStatusCode.Paused || team.Competition?.StatusCode == CompetitionStatusCode.Cancelled)
+            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
 
         var currentLeader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (currentLeader == null) throw new UnauthorizedAccessException("Chỉ đội trưởng mới có quyền chuyển nhượng quyền đội trưởng.");

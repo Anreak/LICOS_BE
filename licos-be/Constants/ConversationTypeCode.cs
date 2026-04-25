@@ -4,5 +4,6 @@
     {
         public const string PRIVATE = "DIRECT";
         public const string GROUP = "GENERAL";
+        public const string APPEAL = "APPEAL";
     }
 }

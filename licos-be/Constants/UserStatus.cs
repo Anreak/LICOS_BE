@@ -5,7 +5,10 @@
 /// </summary>
 public static class UserStatus
 {
-    /// <summary>User is banned.</summary>
+    /// <summary>User account is active.</summary>
+    public const string Active = "ACTIVE";
+
+    /// <summary>User is pending approval.</summary>
     public const string Pending = "PENDING";
 
     /// <summary>User is banned from joining competition.</summary>

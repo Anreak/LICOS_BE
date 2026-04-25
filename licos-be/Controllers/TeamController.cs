@@ -36,17 +36,21 @@ public class TeamController : ControllerBase
     }
 
     [HttpGet("{id}")]
-    public async Task<IActionResult> GetTeam(Guid id)
+    public async Task<IActionResult> GetTeam(string id)
     {
         try
         {
-            var team = await _teamService.GetTeamAsync(CurrentUserId, id);
-            if (team == null) return NotFound();
+            if (!Guid.TryParse(id, out var parsedId))
+            {
+                return NotFound(new { message = "Không tìm thấy đội." });
+            }
+            var team = await _teamService.GetTeamAsync(CurrentUserId, parsedId);
+            if (team == null) return NotFound(new { message = "Không tìm thấy đội." });
             return Ok(team);
         }
         catch (UnauthorizedAccessException ex)
         {
-            return Forbid(ex.Message);
+            return StatusCode(403, new { message = ex.Message });
         }
     }
 
@@ -77,7 +81,7 @@ public class TeamController : ControllerBase
             return NoContent();
         }
         catch (KeyNotFoundException) { return NotFound(); }
-        catch (UnauthorizedAccessException ex) { return Forbid(ex.Message); }
+        catch (UnauthorizedAccessException ex) { return StatusCode(403, new { message = ex.Message }); }
         catch (DbUpdateConcurrencyException) { return Conflict("Thông tin đội đã bị thay đổi bởi người dùng khác. Vui lòng tải lại trang."); }
     }
 
@@ -90,7 +94,7 @@ public class TeamController : ControllerBase
             return NoContent();
         }
         catch (KeyNotFoundException) { return NotFound(); }
-        catch (UnauthorizedAccessException ex) { return Forbid(ex.Message); }
+        catch (UnauthorizedAccessException ex) { return StatusCode(403, new { message = ex.Message }); }
         catch (DbUpdateConcurrencyException) { return Conflict("Phát hiện xung đột khi xóa đội."); }
     }
 
@@ -103,7 +107,7 @@ public class TeamController : ControllerBase
             return Ok(new { message = "Lời mời gia nhập đội đã được gửi." });
         }
         catch (KeyNotFoundException) { return NotFound(); }
-        catch (UnauthorizedAccessException ex) { return Forbid(ex.Message); }
+        catch (UnauthorizedAccessException ex) { return StatusCode(403, new { message = ex.Message }); }
         catch (DbUpdateConcurrencyException ex) 
         { 
             if (ex.Message.Contains("từ chối") || ex.Message.Contains("Force=true")) return Conflict(ex.Message);
@@ -121,7 +125,7 @@ public class TeamController : ControllerBase
             return NoContent();
         }
         catch (KeyNotFoundException) { return NotFound(); }
-        catch (UnauthorizedAccessException ex) { return Forbid(ex.Message); }
+        catch (UnauthorizedAccessException ex) { return StatusCode(403, new { message = ex.Message }); }
         catch (InvalidOperationException ex) { return BadRequest(ex.Message); }
         catch (DbUpdateConcurrencyException) { return Conflict("Phát hiện xung đột khi xóa thành viên."); }
     }
@@ -161,7 +165,7 @@ public class TeamController : ControllerBase
             return NoContent();
         }
         catch (KeyNotFoundException) { return NotFound(); }
-        catch (UnauthorizedAccessException ex) { return Forbid(ex.Message); }
+        catch (UnauthorizedAccessException ex) { return StatusCode(403, new { message = ex.Message }); }
         catch (InvalidOperationException ex) { return BadRequest(ex.Message); }
         catch (DbUpdateConcurrencyException) { return Conflict("Phát hiện xung đột khi chuyển nhượng quyền trưởng đội."); }
     }

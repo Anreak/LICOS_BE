@@ -13,7 +13,8 @@ namespace licos_be.Services;
 public sealed class CompetitionService(
     ICompetitionRepository competitionRepository,
     INotificationService notificationService,
-    ILogger<CompetitionService> logger) : ICompetitionService
+    ILogger<CompetitionService> logger,
+    ITeamService teamService) : ICompetitionService
 {
     private const string StatusDraft = "DRAFT";
     private const string StatusPendingMentorReview = "PENDING_MENTOR_REVIEW";
@@ -88,6 +89,7 @@ public sealed class CompetitionService(
     private readonly ICompetitionRepository _competitionRepository = competitionRepository;
     private readonly INotificationService _notificationService = notificationService;
     private readonly ILogger<CompetitionService> _logger = logger;
+    private readonly ITeamService _teamService = teamService;
 
     public async Task<IReadOnlyCollection<CompetitionResponse>> ListAsync(
         Guid currentUserId,
@@ -657,11 +659,16 @@ public sealed class CompetitionService(
         var filteredGallery = mediaItems
             .Where(m => m.Type == MediaTypes.GalleryImage || m.Type == MediaTypes.GalleryVideo || m.Type == "image" || m.Type == "video")
             .ToList();
-
-        IReadOnlyCollection<CompetitionResultItemResponse> ranking = isResultsPublished
-            ? await _competitionRepository.GetRankingAsync(competitionId, cancellationToken)
-            : [];
-
+        IReadOnlyCollection<CompetitionResultItemResponse> ranking = null;
+        try
+        {
+            ranking = isResultsPublished
+                ? await _competitionRepository.GetRankingAsync(competitionId, cancellationToken)
+                : [];
+        }catch(Exception ex)
+        {
+            string a = ex.Message;
+        }
         competition.Prizes = prizes;
         competition.Gallery = filteredGallery;
         competition.IsResultsPublished = isResultsPublished;
@@ -3348,6 +3355,12 @@ public sealed class CompetitionService(
 
             await _competitionRepository.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+
+            // If a participating team was removed/suspended, promote the next team from waitlist
+            if (previousTeamStatus == TeamStatusCode.Participating && team.Status != TeamStatusCode.Participating)
+            {
+                await _teamService.PromoteNextWaitlistedTeamAsync(competitionId);
+            }
         }
         catch
         {

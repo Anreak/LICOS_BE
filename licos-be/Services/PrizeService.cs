@@ -392,6 +392,13 @@ public class PrizeService : IPrizeService
                     // For teams, at least one member must be APPROVED in this competition
                     var teamMembers = await _competitionRepo.GetActiveTeamMembersAsync(sub.TeamId.Value, CancellationToken.None);
                     isEligible = teamMembers.Any(tm => approvedUserIds.Contains(tm.UserId));
+
+                    // Only 'Participating' teams are eligible for awards
+                    if (isEligible && sub.Team != null && sub.Team.Status != licos_be.Constants.TeamStatusCode.Participating)
+                    {
+                        isEligible = false;
+                        _logger.LogInformation("Team {TeamId} is not in PARTICIPATING status (current: {Status}). Skipping award.", sub.TeamId, sub.Team.Status);
+                    }
                 }
                 else
                 {

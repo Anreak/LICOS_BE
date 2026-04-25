@@ -194,13 +194,10 @@ if (app.Environment.IsDevelopment())
         var created = db.Database.EnsureCreated();  // Chi tao DB neu chua ton tai
 
 
-        if (created)
-        {
-            Console.WriteLine("--> Commencing Database Seeding...");
-            var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-            licos_be.Data.DatabaseSeeder.SeedAsync(db, config).Wait();
-            Console.WriteLine("--> Database Seeding Completed Successfully.");
-        }
+            //Console.WriteLine("--> Commencing Database Seeding...");
+            //var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+            //licos_be.Data.DatabaseSeeder.SeedAsync(db, config).Wait();
+            //Console.WriteLine("--> Database Seeding Completed Successfully.");
     }
 
     app.UseSwagger();

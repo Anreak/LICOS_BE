@@ -96,7 +96,7 @@ public class TeamRepository : ITeamRepository
     public async Task<int> GetActiveTeamCountByCompetitionIdAsync(Guid competitionId)
     {
         return await _context.Teams
-            .CountAsync(t => t.CompetitionId == competitionId && t.Status != TeamStatusCode.Deleted);
+            .CountAsync(t => t.CompetitionId == competitionId && t.Status == TeamStatusCode.Participating);
     }
 
     public async Task<Competition?> GetCompetitionByIdAsync(Guid competitionId)
