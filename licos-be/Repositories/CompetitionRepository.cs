@@ -470,15 +470,25 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
     {
         return await _dbContext.Media
             .AsNoTracking()
-            .Where(x => x.CompetitionId == competitionId)
-            .OrderByDescending(x => x.UploadedAt)
-            .Select(x => new CompetitionMediaResponse
+            .Where(m => m.CompetitionId == competitionId)
+            .OrderByDescending(m => m.UploadedAt)
+            .Select(m => new CompetitionMediaResponse
             {
-                MediaId = x.MediaId,
-                Type = x.Type,
-                Url = x.Url,
-                UploadedAt = x.UploadedAt
+                MediaId = m.MediaId,
+                Url = m.Url,
+                Type = m.Type,
+                UploadedAt = m.UploadedAt ?? DateTime.UtcNow
             })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IEnumerable<Guid>> GetCompetitionMediaIdsAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Media
+            .Where(m => m.CompetitionId == competitionId)
+            .Select(m => m.MediaId)
             .ToListAsync(cancellationToken);
     }
 
@@ -866,6 +876,18 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
     public void AddAuditLog(AuditLog auditLog)
     {
         _dbContext.AuditLogs.Add(auditLog);
+    }
+
+    public async Task<IReadOnlyCollection<AuditLog>> GetAuditLogEntitiesAsync(Guid competitionId, CancellationToken cancellationToken)
+    {
+        return await _dbContext.AuditLogs
+            .Where(x => x.CompetitionId == competitionId)
+            .ToListAsync(cancellationToken);
+    }
+
+    public void RemoveAuditLogs(IEnumerable<AuditLog> auditLogs)
+    {
+        _dbContext.AuditLogs.RemoveRange(auditLogs);
     }
 
     public void AddOrganizerJudgeAssignments(IEnumerable<CompetitionOrganizerJudge> assignments)

@@ -14,7 +14,8 @@ public sealed class CompetitionService(
     ICompetitionRepository competitionRepository,
     INotificationService notificationService,
     ILogger<CompetitionService> logger,
-    ITeamService teamService) : ICompetitionService
+    ITeamService teamService,
+    IMediaService mediaService) : ICompetitionService
 {
     private const string StatusDraft = "DRAFT";
     private const string StatusPendingMentorReview = "PENDING_MENTOR_REVIEW";
@@ -90,6 +91,7 @@ public sealed class CompetitionService(
     private readonly INotificationService _notificationService = notificationService;
     private readonly ILogger<CompetitionService> _logger = logger;
     private readonly ITeamService _teamService = teamService;
+    private readonly IMediaService _mediaService = mediaService;
 
     public async Task<IReadOnlyCollection<CompetitionResponse>> ListAsync(
         Guid currentUserId,
@@ -1317,6 +1319,24 @@ public sealed class CompetitionService(
                 entityId: competition.CompetitionId,
                 competitionId: null,
                 details: new { competition.StatusCode }));
+
+            var mediaIds = await _competitionRepository.GetCompetitionMediaIdsAsync(competition.CompetitionId, cancellationToken);
+            if (mediaIds.Any())
+            {
+                await _mediaService.DeleteCompetitionMediaBatchAsync(mediaIds);
+            }
+
+            var scoringCriteria = await _competitionRepository.GetScoringCriteriaEntitiesAsync(competition.CompetitionId, cancellationToken);
+            if (scoringCriteria.Any())
+            {
+                _competitionRepository.RemoveScoringCriteria(scoringCriteria);
+            }
+
+            var auditLogs = await _competitionRepository.GetAuditLogEntitiesAsync(competition.CompetitionId, cancellationToken);
+            if (auditLogs.Any())
+            {
+                _competitionRepository.RemoveAuditLogs(auditLogs);
+            }
 
             _competitionRepository.RemoveCompetition(competition);
             await _competitionRepository.SaveChangesAsync(cancellationToken);

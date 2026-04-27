@@ -9,4 +9,5 @@ public interface IParticipantService
     Task<CompetitionParticipant?> EnrollTeamMemberAsync(Guid competitionId, Guid userId);
     Task UnenrollTeamMemberAsync(Guid competitionId, Guid userId);
     Task KickParticipantAsync(Guid competitionId, Guid userId);
+    Task PromoteNextWaitlistedParticipantAsync(Guid competitionId);
 }

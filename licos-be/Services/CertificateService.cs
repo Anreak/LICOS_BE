@@ -142,8 +142,8 @@ public class CertificateService : ICertificateService
                 await _mediaService.DeleteCompetitionMediaAsync(existing.BackgroundMediaId.Value);
             }
 
-            var stream = backgroundFile.OpenReadStream();
-            var uploadResult = await _mediaService.UploadImageStreamAsync(Guid.Empty, stream, backgroundFile.FileName, "CERT_BACKGROUND");
+            // Use the exact same method that works in CreateTemplateAsync
+            var uploadResult = await _mediaService.UploadMediaAsync(backgroundFile);
             existing.BackgroundMediaId = uploadResult.MediaId;
         }
 

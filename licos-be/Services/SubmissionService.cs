@@ -49,7 +49,7 @@ public class SubmissionService : ISubmissionService
             .FirstOrDefaultAsync(p =>
                 p.CompetitionId == dto.CompetitionId
                 && p.UserId == userId
-                && p.RegistrationStatusCode == "APPROVED")
+                && p.RegistrationStatusCode == ParticipantRegistrationStatus.Approved)
             ?? throw new InvalidOperationException("Bạn không phải là người tham gia tích cực trong cuộc thi này.");
 
         var isTeamCompetition = string.Equals(competition.ParticipationModeCode, "TEAM", StringComparison.OrdinalIgnoreCase);
