@@ -334,8 +334,19 @@ namespace licos_be.Services
             {
                 decimal rawTotal = 0;
                 decimal normalizedTotal = 0;
-                var oldItems = _context.JudgeScoreItems
-                    .Where(x => x.JudgeScoreSheetId == sheet.JudgeScoreSheetId);
+                var oldItems = await _context.JudgeScoreItems
+                    .Where(x => x.JudgeScoreSheetId == sheet.JudgeScoreSheetId)
+                    .ToListAsync();
+
+                var previousTotalScore = sheet.RawTotalScore;
+                var previousScoreByCriterion = oldItems
+                    .GroupBy(x => x.CriterionId)
+                    .ToDictionary(g => g.Key, g => g.Last().RawScore);
+
+                var hasScoreChanged = request.Scores.Any(s =>
+                    !s.RawScore.HasValue ||
+                    !previousScoreByCriterion.TryGetValue(s.CriterionId, out var previousScore) ||
+                    previousScore != s.RawScore.Value);
 
                 _context.JudgeScoreItems.RemoveRange(oldItems);
 
@@ -368,7 +379,6 @@ namespace licos_be.Services
 
                 await _context.JudgeScoreItems.AddRangeAsync(newItems);
 
-                var previousTotalScore = sheet.RawTotalScore;
                 sheet.RawTotalScore = rawTotal;
                 sheet.NormalizedScore = normalizedTotal;
                 sheet.UpdatedAt = DateTime.UtcNow;
@@ -380,23 +390,38 @@ namespace licos_be.Services
 
                 await transaction.CommitAsync();
 
-                // UC-48: Notify participant if competition published & score changed
-                bool isPublished = competition.StatusCode == "RESULTS_PUBLISHED";
-
-                if (isPublished && previousTotalScore != rawTotal)
+                if (hasScoreChanged)
                 {
-                    var participant = await _userRepository.GetUserByIdAsync(submission.CreatedByUserId);
                     var updatedBy = await _userRepository.GetUserByIdAsync(judgeId);
+                    var receiverIds = new List<Guid>();
 
-                    if (participant != null)
+                    if (submission.TeamId.HasValue)
                     {
-                        var payloads = new List<(Guid userId, Dictionary<string, string> data)>
+                        receiverIds = await _context.TeamMembers
+                            .Where(x => x.TeamId == submission.TeamId.Value && x.State)
+                            .Select(x => x.UserId)
+                            .Distinct()
+                            .ToListAsync();
+                    }
+
+                    if (receiverIds.Count == 0)
                     {
-                        (
-                            participant.UserId,
+                        receiverIds.Add(submission.CreatedByUserId);
+                    }
+
+                    var payloads = new List<(Guid userId, Dictionary<string, string> data)>();
+
+                    foreach (var receiverId in receiverIds.Distinct())
+                    {
+                        var receiver = await _userRepository.GetUserByIdAsync(receiverId);
+                        if (receiver == null)
+                            continue;
+
+                        payloads.Add((
+                            receiver.UserId,
                             new Dictionary<string, string>
                             {
-                                ["UserName"] = participant.FullName ?? "Người dùng",
+                                ["UserName"] = receiver.FullName ?? "Người dùng",
                                 ["CompetitionName"] = competition.Title,
                                 ["SubmissionId"] = submission.SubmissionId.ToString(),
                                 ["PreviousScore"] = previousTotalScore.ToString("0.##"),
@@ -404,16 +429,18 @@ namespace licos_be.Services
                                 ["UpdatedBy"] = updatedBy?.FullName ?? "Giám khảo",
                                 ["UpdatedAt"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm UTC"),
                                 ["title"] = "Điểm số đã được cập nhật",
-                                ["message"] = $"Điểm số của bạn cho {competition.Title} đã được cập nhật từ {previousTotalScore:0.##} lên {rawTotal:0.##}."
+                                ["message"] = $"Điểm số của bạn cho {competition.Title} đã được cập nhật."
                             }
-                        )
-                    };
+                        ));
+                    }
 
+                    if (payloads.Count > 0)
+                    {
                         await _notificationService.NotifyBulkAsync(payloads, NotificationTypes.ScoreChanged);
                     }
-                }
 
-                    return "Cập nhật thành công & bảng xếp hạng đã được tính lại";
+                }
+                return "Cập nhật thành công & bảng xếp hạng đã được tính lại";
             }
             catch
             {
@@ -437,8 +464,13 @@ namespace licos_be.Services
                     Competition = c,
                     BestScore = _context.OfficialScores
                         .Where(os => os.CompetitionId == c.CompetitionId
-                                  && os.Submission.CreatedByUserId == userId
-                                  && os.IsPublished)
+                                  && os.IsPublished
+                                  && (
+                                      os.Submission.CreatedByUserId == userId
+                                      || (os.Submission.TeamId != null
+                                          && os.Submission.Team.TeamMembers.Any(tm =>
+                                              tm.UserId == userId && tm.State))
+                                  ))
                         .OrderByDescending(os => os.FinalScore)
                         .Select(os => new
                         {

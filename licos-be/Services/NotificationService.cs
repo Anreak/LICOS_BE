@@ -265,27 +265,35 @@ public class NotificationService : INotificationService
     {
         var now = DateTime.UtcNow;
         var upperLimit = now.Add(reminderWindow);
+        var lowerBound = now.AddMinutes(-10);
 
         var competitions = await _context.Competitions
-            .Where(c => c.RegistrationOpenAt > now && c.RegistrationOpenAt <= upperLimit)
-            .Include(c => c.CompetitionParticipants)
-                .ThenInclude(p => p.User)
+            .Where(c => c.RegistrationOpenAt >= lowerBound && c.RegistrationOpenAt <= upperLimit)
             .ToListAsync();
+
+        Console.WriteLine($"[CompetitionReminder] now={now:yyyy-MM-dd HH:mm:ss} UTC, upper={upperLimit:yyyy-MM-dd HH:mm:ss} UTC, competitions={competitions.Count}");
 
         foreach (var competition in competitions)
         {
-            var participants = competition.CompetitionParticipants;
+            var associatedUsers = await _context.Users
+                .Where(u => u.Status == UserStatus.Active)
+                .GroupBy(u => u.UserId)
+                .Select(g => g.First())
+                .ToListAsync();
 
-            if (participants == null || !participants.Any())
+            Console.WriteLine($"[CompetitionReminder] competitionId={competition.CompetitionId}, title={competition.Title}, registrationOpenAt={competition.RegistrationOpenAt:yyyy-MM-dd HH:mm:ss} UTC, systemUsers={associatedUsers.Count}");
+            if (!associatedUsers.Any())
+            {
+                Console.WriteLine($"[CompetitionReminder] skip competitionId={competition.CompetitionId}: no active system users");
                 continue;
+            }
 
-            var userIds = participants
-                .Select(p => p.UserId)
+            var userIds = associatedUsers
+                .Select(u => u.UserId)
                 .Distinct()
                 .ToList();
 
-            // TYPE UNIQUE THEO COMPETITION
-            var type = $"CR:{competition.CompetitionId.ToString().Substring(0, 8)}";
+            var type = $"CR:{competition.CompetitionId:N}";
 
             var sentUserIds = await _context.Notifications
                 .Where(n =>
@@ -296,30 +304,37 @@ public class NotificationService : INotificationService
 
             var sentSet = sentUserIds.ToHashSet();
 
-            var usersToSend = participants
-                .Where(p => !sentSet.Contains(p.UserId))
+            var usersToSend = associatedUsers
+                .Where(u => !sentSet.Contains(u.UserId))
                 .ToList();
 
+            Console.WriteLine($"[CompetitionReminder] competitionId={competition.CompetitionId}, sentUserIds={sentUserIds.Count}, usersToSend={usersToSend.Count}");
+
             if (!usersToSend.Any())
-                continue;
-
-            var payloads = usersToSend.Select(p =>
             {
-                var user = p.User;
+                Console.WriteLine($"[CompetitionReminder] skip competitionId={competition.CompetitionId}: all users already reminded");
+                continue;
+            }
 
-                return (
-                    user.UserId,
-                    new Dictionary<string, string>
-                    {
-                        ["UserName"] = user.FullName ?? "Người dùng",
-                        ["CompetitionName"] = competition.Title,
-                        ["StartTime"] = competition.RegistrationOpenAt.ToString("yyyy-MM-dd HH:mm UTC"),
-                        ["title"] = "Nhắc nhở cuộc thi",
-                        ["message"] = $"Cuộc thi {competition.Title} sẽ mở đăng ký vào {competition.RegistrationOpenAt:yyyy-MM-dd HH:mm} UTC.",
-                        ["CompetitionId"] = competition.CompetitionId.ToString()
-                    }
-                );
-            }).ToList();
+            var vietnamTime = TimeZoneInfo.ConvertTimeFromUtc(
+                competition.RegistrationOpenAt,
+                TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time")
+            );
+
+
+            var payloads = usersToSend.Select(user => (
+                user.UserId,
+                new Dictionary<string, string>
+                {
+
+                    ["UserName"] = user.FullName ?? "Người dùng",
+                    ["CompetitionName"] = competition.Title,
+                    ["StartTime"] = vietnamTime.ToString("yyyy-MM-dd HH:mm"),
+                    ["title"] = "Nhắc nhở cuộc thi",
+                    ["message"] = $"Cuộc thi {competition.Title} sẽ mở đăng ký vào {vietnamTime:yyyy-MM-dd HH:mm} (GMT+7).",
+                    ["CompetitionId"] = competition.CompetitionId.ToString()
+                }
+            )).ToList();
 
             await NotifyBulkAsync(payloads, type);
         }
@@ -366,34 +381,38 @@ public class NotificationService : INotificationService
         );
     }
 
-    // UC-47: Send Submission Deadline Reminders
+    // UC-47: Send Submission deadline reminders
     public async Task SendSubmissionDeadlineRemindersAsync(TimeSpan reminderWindow)
     {
         var now = DateTime.UtcNow;
         var upperLimit = now.Add(reminderWindow);
 
-        // Load competitions + participants + teams + members 
-        var competitions = await _context.Competitions
+            var competitions = await _context.Competitions
             .Where(c => c.SubmissionCloseAt > now && c.SubmissionCloseAt <= upperLimit)
             .Include(c => c.CompetitionParticipants)
                 .ThenInclude(p => p.User)
             .Include(c => c.Teams)
+                .ThenInclude(t => t.TeamMembers.Where(tm => tm.State))
+                    .ThenInclude(tm => tm.User)
             .ToListAsync();
 
-        var reminders = new List<(Guid userId, string userName, string competitionName, DateTime deadline)>();
+        Console.WriteLine($"[SubmissionReminder] now={now:yyyy-MM-dd HH:mm:ss} UTC, upper={upperLimit:yyyy-MM-dd HH:mm:ss} UTC, competitions={competitions.Count}");
 
         foreach (var competition in competitions)
         {
+            var reminderType = $"SDR:{competition.CompetitionId:N}";
+            var reminders = new List<(Guid userId, string userName)>();
+
             if (competition.ParticipationModeCode == "INDIVIDUAL")
             {
-                // select participants not submit
                 var participantsNotSubmitted = competition.CompetitionParticipants
-                .Where(p => !_context.Submissions
-                    .Any(s => s.CompetitionId == competition.CompetitionId && s.ParticipantId == p.ParticipantId))
-                .Select(p => (p.User.UserId, p.User.FullName))
-                .ToList();
+                    .Where(p => IsReminderEligibleStatus(p.RegistrationStatusCode))
+                    .Where(p => !_context.Submissions
+                        .Any(s => s.CompetitionId == competition.CompetitionId && s.ParticipantId == p.ParticipantId))
+                    .Select(p => (p.User.UserId, p.User.FullName ?? "Người dùng"))
+                    .ToList();
 
-                reminders.AddRange(participantsNotSubmitted.Select(p => (p.UserId, p.FullName, competition.Title, competition.SubmissionCloseAt)));
+                reminders.AddRange(participantsNotSubmitted);
             }
             else if (competition.ParticipationModeCode == "TEAM")
             {
@@ -405,40 +424,80 @@ public class NotificationService : INotificationService
                     if (!hasSubmitted)
                     {
                         var teamMembers = team.TeamMembers
-                           .Select(tm => (tm.User.UserId, tm.User.FullName))
-                           .ToList();
-                        reminders.AddRange(teamMembers.Select(tm => (tm.UserId, tm.FullName, competition.Title, competition.SubmissionCloseAt)));
+                            .Where(tm => tm.State)
+                            .Select(tm => (tm.User.UserId, tm.User.FullName ?? "Người dùng"))
+                            .ToList();
+
+                        reminders.AddRange(teamMembers);
                     }
                 }
             }
-        }
 
-        // Send reminders, tranh gui nhieu lan cho cung 1 user
-        foreach (var r in reminders.DistinctBy(r => r.userId))
-        {
-            await SendReminder(r.userId, r.userName, r.competitionName, r.deadline);
+            Console.WriteLine($"[SubmissionReminder] competitionId={competition.CompetitionId}, title={competition.Title}, submissionCloseAt={competition.SubmissionCloseAt:yyyy-MM-dd HH:mm:ss} UTC, reminders={reminders.Count}");
+
+            if (!reminders.Any())
+            {
+                Console.WriteLine($"[SubmissionReminder] skip competitionId={competition.CompetitionId}: no pending recipients");
+                continue;
+            }
+
+            var userIds = reminders
+                .Select(r => r.userId)
+                .Distinct()
+                .ToList();
+
+            var sentUserIds = await _context.Notifications
+                .Where(n => userIds.Contains(n.ReceiverId) && n.Type == reminderType)
+                .Select(n => n.ReceiverId)
+                .ToListAsync();
+
+            var sentSet = sentUserIds.ToHashSet();
+
+            Console.WriteLine($"[SubmissionReminder] competitionId={competition.CompetitionId}, sentUserIds={sentUserIds.Count}, pendingToSend={reminders.DistinctBy(r => r.userId).Count(r => !sentSet.Contains(r.userId))}");
+
+            foreach (var reminder in reminders
+                .DistinctBy(r => r.userId)
+                .Where(r => !sentSet.Contains(r.userId)))
+            {
+                await SendReminder(
+                    reminder.userId,
+                    reminder.userName,
+                    competition.Title,
+                    competition.SubmissionCloseAt,
+                    reminderType);
+            }
         }
     }
 
-    public virtual async Task SendReminder(Guid userId, string userName, string competitionName, DateTime deadline)
+    public virtual async Task SendReminder(Guid userId, string userName, string competitionName, DateTime deadline, string? notificationType = null)
     {
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time");
+
+        var localDeadline = TimeZoneInfo.ConvertTimeFromUtc(deadline, timeZone);
+
         var data = new Dictionary<string, string>
         {
             ["UserName"] = userName,
             ["CompetitionName"] = competitionName,
-            ["Deadline"] = deadline.ToString("yyyy-MM-dd HH:mm UTC"),
+            ["Deadline"] = localDeadline.ToString("yyyy-MM-dd HH:mm"),
             ["title"] = "Nhắc nhở hạn nộp bài",
-            ["message"] = $"Xin chào {userName}, hạn nộp bài cho cuộc thi {competitionName} là {deadline:yyyy-MM-dd HH:mm} UTC."
+            ["message"] = $"Xin chào {userName}, hạn nộp bài cho cuộc thi {competitionName} là {localDeadline:yyyy-MM-dd HH:mm} (GMT+7)."
         };
 
         try
         {
-            await NotifyAsync(userId, NotificationTypes.SubmissionDeadlineReminder, data);
+            await NotifyAsync(userId, notificationType ?? NotificationTypes.SubmissionDeadlineReminder, data);
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Lỗi nhắc nhở cho người dùng {userId}: {ex.Message}");
         }
+    }
+
+    private static bool IsReminderEligibleStatus(string? registrationStatusCode)
+    {
+        return registrationStatusCode == ParticipantRegistrationStatus.Approved
+               || registrationStatusCode == ParticipantRegistrationStatus.Registered;
     }
 
     // Notification Invite Team

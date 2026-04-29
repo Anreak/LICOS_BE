@@ -121,6 +121,9 @@ namespace licos_be.Services
             if (type.StartsWith("CC:"))
                 return NotificationTypes.CompetitionCancelled;
 
+            if (type.StartsWith("SDR:"))
+                return NotificationTypes.SubmissionDeadlineReminder;
+
             // Kiểu đầy đủ (trường hợp dùng trực tiếp constant)
             if (type.StartsWith(NotificationTypes.CompetitionReminder))
                 return NotificationTypes.CompetitionReminder;

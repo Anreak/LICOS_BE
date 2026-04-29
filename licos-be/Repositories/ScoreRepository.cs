@@ -175,7 +175,9 @@ namespace licos_be.Repositories
             // 1. Submission
             var submission = await _context.Submissions
                 .Where(s => s.CompetitionId == competitionId &&
-                            s.CreatedByUserId == userId)
+                            (s.CreatedByUserId == userId
+                             || (s.TeamId != null
+                                 && s.Team.TeamMembers.Any(tm => tm.UserId == userId && tm.State))))
                 .Select(s => new { s.SubmissionId, s.Title, AppealCloseAt = s.Competition.AppealCloseAt })
                 .FirstOrDefaultAsync();
 
