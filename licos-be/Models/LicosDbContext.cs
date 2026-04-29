@@ -118,6 +118,9 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.UpdatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.OldFinalScore)
+                .HasColumnType("decimal(9, 2)")
+                .HasDefaultValue(0m);
             entity.Property(e => e.FinalResolvedScore)
                 .HasColumnType("decimal(9, 2)");
             entity.Property(e => e.TotalJudgesRequired)
