@@ -17,6 +17,7 @@ namespace licos_be.Repositories
 
         public async Task<List<SubmissionListDto>> GetSubmissionList(Guid competitionId, Guid organizerUserId)
         {
+
             var submissions = await _context.Submissions
                 .Where(s => s.CompetitionId == competitionId)
                 .Select(s => new SubmissionListDto
@@ -41,17 +42,15 @@ namespace licos_be.Repositories
                         .Select(v => v.VersionLabel)
                         .FirstOrDefault(),
 
-                    //CurrentScore = s.JudgeScoreSheets
-                    //    .OrderByDescending(x => x.UpdatedAt)
-                    //    .Select(x => (decimal?)x.NormalizedScore)
-                    //    .FirstOrDefault()
-
                     // Current Score => lấy điểm của judge được assign chấm
                     CurrentScore = s.JudgeScoreSheets
                         .Where(js => js.JudgeUserId == organizerUserId && js.IsFinalized)
                         .OrderByDescending(js => js.UpdatedAt)
                         .Select(js => (decimal?)js.NormalizedScore)
                         .FirstOrDefault(),
+
+                    IsAssignedToJudge = _context.CompetitionOrganizerJudges
+                        .Any(j => j.CompetitionId == competitionId && j.OrganizerUserId == organizerUserId),
 
                     TotalJudgesRequired = _context.CompetitionOrganizerJudges
                         .Count(j => j.CompetitionId == competitionId),
