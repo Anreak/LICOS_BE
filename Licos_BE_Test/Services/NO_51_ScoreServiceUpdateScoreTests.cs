@@ -145,9 +145,9 @@ public class NO_51_ScoreServiceUpdateScoreTests
     }
 
     [Fact]
-    public async Task UpdateScoreAsync_PublishedAndScoreChanged_UpdatesScoresAndSendsNotification()
+    public async Task UpdateScoreAsync_ScoreChanged_UpdatesScoresAndSendsNotification()
     {
-        var setup = CreateSetup(competitionStatus: CompetitionStatusCode.StatusResultsPublished, previousRawTotal: 10m);
+        var setup = CreateSetup(previousRawTotal: 10m);
         setup.UserRepositoryMock
             .Setup(x => x.GetUserByIdAsync(setup.Submission.CreatedByUserId))
             .ReturnsAsync(setup.Participant);
@@ -182,9 +182,31 @@ public class NO_51_ScoreServiceUpdateScoreTests
     }
 
     [Fact]
-    public async Task UpdateScoreAsync_PublishedAndScoreUnchanged_DoesNotSendNotification()
+    public async Task UpdateScoreAsync_TeamSubmission_SendsNotificationToAllActiveMembers()
     {
-        var setup = CreateSetup(competitionStatus: CompetitionStatusCode.StatusResultsPublished, previousRawTotal: 17m);
+        var setup = CreateSetup(isTeamSubmission: true, previousRawTotal: 10m);
+
+        var result = await setup.Service.UpdateScoreAsync(setup.Submission.SubmissionId, setup.JudgeId, setup.Request);
+
+        result.Should().Be("Cập nhật thành công & bảng xếp hạng đã được tính lại");
+        setup.NotificationServiceMock.Verify(x => x.NotifyBulkAsync(
+                It.Is<List<(Guid userId, Dictionary<string, string> data)>>(payloads =>
+                    payloads.Count == 2 &&
+                    payloads.Any(p => p.userId == setup.Participant.UserId) &&
+                    payloads.Any(p => p.userId == setup.TeamMember!.UserId)),
+                NotificationTypes.ScoreChanged,
+                It.IsAny<bool>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateScoreAsync_ScoreUnchanged_DoesNotSendNotification()
+    {
+        var setup = CreateSetup(previousRawTotal: 10m);
+        setup.Request.Scores[0].RawScore = 5m;
+        setup.Request.Scores[0].Comment = "Same 1";
+        setup.Request.Scores[1].RawScore = 5m;
+        setup.Request.Scores[1].Comment = "Same 2";
 
         var result = await setup.Service.UpdateScoreAsync(setup.Submission.SubmissionId, setup.JudgeId, setup.Request);
 
@@ -210,7 +232,8 @@ public class NO_51_ScoreServiceUpdateScoreTests
         string competitionStatus = CompetitionStatusCode.Judging,
         decimal previousRawTotal = 10m,
         bool includeOfficialScore = true,
-        bool includeJudgeAssignment = true)
+        bool includeJudgeAssignment = true,
+        bool isTeamSubmission = false)
     {
         var options = new DbContextOptionsBuilder<LicosDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString(), b => b.EnableNullChecks(false))
@@ -224,6 +247,8 @@ public class NO_51_ScoreServiceUpdateScoreTests
         var judgeId = Guid.Parse("33333333-3333-3333-3333-333333333333");
         var participantId = Guid.Parse("44444444-4444-4444-4444-444444444444");
         var updatedById = Guid.Parse("55555555-5555-5555-5555-555555555555");
+        var teamId = Guid.Parse("12121212-1212-1212-1212-121212121212");
+        var teamMemberId = Guid.Parse("13131313-1313-1313-1313-131313131313");
         var criterionId1 = Guid.Parse("66666666-6666-6666-6666-666666666666");
         var criterionId2 = Guid.Parse("77777777-7777-7777-7777-777777777777");
         var sheetId = Guid.Parse("88888888-8888-8888-8888-888888888888");
@@ -235,7 +260,7 @@ public class NO_51_ScoreServiceUpdateScoreTests
             Title = "Sample competition",
             SubmissionDriveUrl = "https://example.com",
             StatusCode = competitionStatus,
-            ParticipationModeCode = "INDIVIDUAL",
+            ParticipationModeCode = isTeamSubmission ? "TEAM" : "INDIVIDUAL",
             EvaluationModeCode = EvaluationMode.ORGANIZER_ONLY,
             FundingSourceCode = "PRIVATE",
             OrganizerWeightPct = 100m,
@@ -257,7 +282,8 @@ public class NO_51_ScoreServiceUpdateScoreTests
         {
             SubmissionId = submissionId,
             CompetitionId = competitionId,
-            OwnerTypeCode = "INDIVIDUAL",
+            TeamId = isTeamSubmission ? teamId : null,
+            OwnerTypeCode = isTeamSubmission ? "TEAM" : "INDIVIDUAL",
             Title = "Submission A",
             StatusCode = SubmissionStatus.Submitted,
             LastVersionNumber = 1,
@@ -288,6 +314,60 @@ public class NO_51_ScoreServiceUpdateScoreTests
             CreatedAt = DateTime.UtcNow.AddDays(-30),
             RowVersion = [1]
         };
+
+        var teamMember = new User
+        {
+            UserId = teamMemberId,
+            Email = "member@example.com",
+            FullName = "Thành viên đội",
+            Status = "ACTIVE",
+            IsContactPublic = true,
+            CreatedAt = DateTime.UtcNow.AddDays(-30),
+            RowVersion = [1]
+        };
+
+        var team = isTeamSubmission
+            ? new Team
+            {
+                TeamId = teamId,
+                CompetitionId = competitionId,
+                TeamName = "Team A",
+                Status = 1,
+                CreatedAt = DateTime.UtcNow.AddDays(-6),
+                UpdatedAt = DateTime.UtcNow.AddDays(-1),
+                RowVersion = [1]
+            }
+            : null;
+
+        var teamMembers = isTeamSubmission
+            ? new List<TeamMember>
+            {
+                new()
+                {
+                    TeamId = teamId,
+                    UserId = participantId,
+                    State = true,
+                    IsLeader = true,
+                    JoinedAt = DateTime.UtcNow.AddDays(-6)
+                },
+                new()
+                {
+                    TeamId = teamId,
+                    UserId = teamMemberId,
+                    State = true,
+                    IsLeader = false,
+                    JoinedAt = DateTime.UtcNow.AddDays(-5)
+                },
+                new()
+                {
+                    TeamId = teamId,
+                    UserId = Guid.Parse("14141414-1414-1414-1414-141414141414"),
+                    State = false,
+                    IsLeader = false,
+                    JoinedAt = DateTime.UtcNow.AddDays(-4)
+                }
+            }
+            : new List<TeamMember>();
 
         var competitionJudges = new List<CompetitionOrganizerJudge>();
         if (includeJudgeAssignment)
@@ -388,6 +468,12 @@ public class NO_51_ScoreServiceUpdateScoreTests
         context.Submissions.Add(submission);
         context.Users.Add(participant);
         context.Users.Add(updatedBy);
+        context.Users.Add(teamMember);
+        if (team != null)
+        {
+            context.Teams.Add(team);
+        }
+        context.TeamMembers.AddRange(teamMembers);
         context.CompetitionOrganizerJudges.AddRange(competitionJudges);
         context.ScoringCriteria.AddRange(criteria);
         context.JudgeScoreSheets.Add(sheet);
@@ -425,7 +511,11 @@ public class NO_51_ScoreServiceUpdateScoreTests
         var userRepositoryMock = new Mock<IUserRepository>();
         userRepositoryMock
             .Setup(x => x.GetUserByIdAsync(It.IsAny<Guid>()))
-            .ReturnsAsync((Guid id) => id == participant.UserId ? participant : id == updatedBy.UserId ? updatedBy : null);
+            .ReturnsAsync((Guid id) =>
+                id == participant.UserId ? participant :
+                id == updatedBy.UserId ? updatedBy :
+                id == teamMember.UserId ? teamMember :
+                null);
 
         var service = new ScoreService(
             context,
@@ -443,6 +533,7 @@ public class NO_51_ScoreServiceUpdateScoreTests
             Submission = submission,
             Sheet = sheet,
             Participant = participant,
+            TeamMember = isTeamSubmission ? teamMember : null,
             UpdatedBy = updatedBy,
             JudgeId = judgeId,
             NotificationServiceMock = notificationServiceMock,
@@ -460,6 +551,7 @@ public class NO_51_ScoreServiceUpdateScoreTests
         public required Submission Submission { get; init; }
         public required JudgeScoreSheet Sheet { get; init; }
         public required User Participant { get; init; }
+        public User? TeamMember { get; init; }
         public required User UpdatedBy { get; init; }
         public required Guid JudgeId { get; init; }
         public required Mock<INotificationService> NotificationServiceMock { get; init; }

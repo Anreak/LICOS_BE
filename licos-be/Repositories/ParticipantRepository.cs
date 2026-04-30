@@ -1,3 +1,4 @@
+using licos_be.Constants;
 using licos_be.Interfaces.Repositories;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
@@ -49,6 +50,20 @@ public class ParticipantRepository : IParticipantRepository
     {
         _context.CompetitionParticipants.Remove(participant);
         await Task.CompletedTask;
+    }
+
+    public async Task<int> CountApprovedParticipantsAsync(Guid competitionId)
+    {
+        return await _context.CompetitionParticipants
+            .CountAsync(p => p.CompetitionId == competitionId && p.RegistrationStatusCode == ParticipantRegistrationStatus.Approved);
+    }
+
+    public async Task<CompetitionParticipant?> GetNextWaitlistedParticipantAsync(Guid competitionId)
+    {
+        return await _context.CompetitionParticipants
+            .Where(p => p.CompetitionId == competitionId && p.RegistrationStatusCode == ParticipantRegistrationStatus.Registered)
+            .OrderBy(p => p.RegisteredAt)
+            .FirstOrDefaultAsync();
     }
 
     public async Task SaveChangesAsync()

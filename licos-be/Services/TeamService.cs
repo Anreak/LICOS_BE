@@ -71,27 +71,11 @@ public class TeamService : ITeamService
         var competition = await _teamRepo.GetCompetitionByIdAsync(dto.CompetitionId);
         if (competition == null) throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
 
-        if (competition.StatusCode == CompetitionStatusCode.Paused || competition.StatusCode == CompetitionStatusCode.Cancelled)
-            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
+        if (!IsRegistrationPhaseActive(competition))
+            throw new InvalidOperationException("Cuộc thi hiện không trong giai đoạn đăng ký.");
 
         if (competition.ParticipationModeCode != ParticipationMode.Team)
-        {
-            throw new InvalidOperationException("Không thể tạo đội trong cuộc thi cá nhân.");
-        }
-
-        if (string.IsNullOrWhiteSpace(dto.TeamName))
-        {
-            throw new InvalidOperationException("Tên đội không được để trống.");
-        }
-
-        if (dto.TeamName.Length > 150)
-            throw new InvalidOperationException("Tên đội không được vượt quá 150 ký tự.");
-
-        if (dto.Description?.Length > 1000)
-            throw new InvalidOperationException("Mô tả không được vượt quá 1000 ký tự.");
-
-        if (DateTime.UtcNow > competition.RegistrationCloseAt)
-            throw new InvalidOperationException("Đã hết hạn đăng ký.");
+            throw new InvalidOperationException("Cuộc thi này không dành cho đấu đội.");
 
         var leaderUser = await _userRepo.GetUserByIdAsync(leaderId);
         if (leaderUser != null && leaderUser.Status == UserStatus.Prohibited)
@@ -226,17 +210,11 @@ public class TeamService : ITeamService
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) throw new KeyNotFoundException("Không tìm thấy đội.");
 
-        if (team.Competition?.StatusCode == CompetitionStatusCode.Paused || team.Competition?.StatusCode == CompetitionStatusCode.Cancelled)
-            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
+        if (!IsRegistrationPhaseActive(team.Competition))
+            throw new InvalidOperationException("Thông tin đội chỉ có thể cập nhật trong giai đoạn đăng ký.");
 
         var leader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
-        if (leader == null) throw new UnauthorizedAccessException("Chỉ trưởng đội mới có quyền cập nhật thông tin.");
-
-        if (team.Competition?.ParticipationModeCode != ParticipationMode.Team)
-            throw new InvalidOperationException("Không thể cập nhật thông tin đội trong cuộc thi cá nhân.");
-
-        if (DateTime.UtcNow > team.Competition?.RegistrationCloseAt)
-            throw new InvalidOperationException("Không thể cập nhật thông tin đội sau khi hết hạn đăng ký.");
+        if (leader == null) throw new UnauthorizedAccessException("Chỉ trưởng đội mới có quyền cập nhật thông tin đội.");
 
         if (dto.TeamName != null)
         {
@@ -274,14 +252,13 @@ public class TeamService : ITeamService
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) throw new KeyNotFoundException("Không tìm thấy đội.");
 
-        if (team.Competition?.StatusCode == CompetitionStatusCode.Paused || team.Competition?.StatusCode == CompetitionStatusCode.Cancelled)
-            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
+        if (!IsRegistrationPhaseActive(team.Competition))
+            throw new InvalidOperationException("Đội thi chỉ có thể xóa trong giai đoạn đăng ký.");
 
         var leader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (leader == null) throw new UnauthorizedAccessException("Chỉ trưởng đội mới có quyền xóa đội.");
 
-        if (DateTime.UtcNow > team.Competition?.RegistrationCloseAt)
-            throw new InvalidOperationException("Không thể xóa đội sau khi hết hạn đăng ký.");        // Hard-delete team
+        // Hard-delete team
         foreach (var member in team.TeamMembers.ToList())
         {
             if (team.CompetitionId != Guid.Empty)
@@ -351,20 +328,11 @@ public class TeamService : ITeamService
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) throw new KeyNotFoundException("Không tìm thấy đội.");
 
+        if (!IsRegistrationPhaseActive(team.Competition))
+            throw new InvalidOperationException("Chỉ có thể mời thành viên trong giai đoạn đăng ký.");
+
         var leader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (leader == null) throw new UnauthorizedAccessException("Chỉ trưởng đội mới có quyền mời thành viên.");
-
-        var competition = team.Competition;
-        if (competition == null) throw new InvalidOperationException("Không tìm thấy cuộc thi.");
-
-        if (competition.StatusCode == CompetitionStatusCode.Paused || competition.StatusCode == CompetitionStatusCode.Cancelled)
-            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
-
-        if (competition.ParticipationModeCode != ParticipationMode.Team)
-            throw new InvalidOperationException("Không thể mời thành viên trong cuộc thi cá nhân.");
-
-        if (DateTime.UtcNow > competition.RegistrationCloseAt)
-            throw new InvalidOperationException("Đã hết hạn đăng ký.");
 
         // Rule Enforcement: Check if target user is disqualified
         var targetParticipant = await _participantRepo.GetParticipantAsync(team.CompetitionId, dto.UserId);
@@ -375,7 +343,7 @@ public class TeamService : ITeamService
 
         // Strict Slot rule: Pending and Accepted count
         int currentSlots = team.TeamMembers.Count + team.TeamInvites.Count(ti => ti.State == (byte)InviteState.Pending);
-        if (competition.MaxTeamMembers.HasValue && currentSlots >= competition.MaxTeamMembers.Value)
+        if (team.Competition?.MaxTeamMembers.HasValue == true && currentSlots >= team.Competition.MaxTeamMembers.Value)
             throw new InvalidOperationException("Danh sách đội đã đầy (bao gồm các lời mời đang chờ).");
 
         // Uniqueness check: User already in a team for this competition
@@ -432,23 +400,11 @@ public class TeamService : ITeamService
         // Optimistic Concurrency: Force update RowVersion
         _teamRepo.MarkTeamRowVersionAsModified(team);
 
-        // Notification
-        //var notification = new Notification
-        //{
-        //    ReceiverId = dto.UserId,
-        //    Title = "Team Invitation",
-        //    Message = $"You have been invited to join team '{team.TeamName}' for competition '{competition.Title}'.",
-        //    Type = "TeamInvite",
-        //    IsRead = false,
-        //    CreatedAt = DateTime.UtcNow
-        //};
-        //await _notificationRepo.AddNotificationAsync(notification);
-
         await _notificationService.NotifyTeamInviteAsync(
             dto.UserId,
             targetUser.FullName ?? "User",
             team.TeamName,
-            competition.Title
+            team.Competition?.Title ?? "Competition"
         );
 
         await _teamRepo.SaveChangesAsync();
@@ -460,25 +416,25 @@ public class TeamService : ITeamService
         var team = await _teamRepo.GetTeamWithMembersAndCompetitionAsync(teamId);
         if (team == null) throw new KeyNotFoundException("Không tìm thấy đội.");
 
-        if (team.Competition?.StatusCode == CompetitionStatusCode.Paused || team.Competition?.StatusCode == CompetitionStatusCode.Cancelled)
-            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
-
         var leader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
-        if (leader == null) throw new UnauthorizedAccessException("Chỉ trưởng đội mới có quyền xóa thành viên.");
+        if (leader == null) throw new UnauthorizedAccessException("Chỉ trưởng đội mới có quyền xóa thành viên hoặc hủy lời mời.");
 
-        if (userId == leaderId) throw new InvalidOperationException("Trưởng đội không thể tự xóa chính mình.");
+        if (!IsRegistrationPhaseActive(team.Competition))
+            throw new InvalidOperationException("Chỉ có thể thay đổi thành viên trong giai đoạn đăng ký.");
 
         var member = team.TeamMembers.FirstOrDefault(tm => tm.UserId == userId);
+        
         if (member == null)
         {
-            var pendingInvite = team.TeamInvites.FirstOrDefault(ti => ti.ReceiverId == userId && ti.State == (byte)InviteState.Pending);
-            if (pendingInvite != null)
+            // UC-18: If not a member, check if there's a pending invite to cancel
+            var invite = team.TeamInvites.FirstOrDefault(ti => ti.ReceiverId == userId && ti.State == (byte)InviteState.Pending);
+            if (invite != null)
             {
-                pendingInvite.State = (byte)InviteState.Voided;
-                await _teamRepo.UpdateTeamInviteAsync(pendingInvite);
+                invite.State = (byte)InviteState.Voided;
+                await _teamRepo.UpdateTeamInviteAsync(invite);
                 await _teamRepo.SaveChangesAsync();
 
-                // Trigger redirection for the invited user (Real-time only, no DB insert)
+                // Notify the user that their invite was canceled
                 await _notificationService.SendToUser(userId, new { 
                     Type = "TEAM_INVITE_CANCELED", 
                     CompetitionId = team.CompetitionId,
@@ -488,15 +444,7 @@ public class TeamService : ITeamService
                 await BroadcastTeamUpdatedAsync(teamId, leaderId, userId);
                 return;
             }
-            throw new KeyNotFoundException("Không tìm thấy thành viên hoặc lời mời đang chờ trong đội.");
-        }
-
-        if (team.Competition?.ParticipationModeCode != ParticipationMode.Team)
-            throw new InvalidOperationException("Không thể xóa thành viên trong cuộc thi cá nhân.");
-
-        if (DateTime.UtcNow > team.Competition?.RegistrationCloseAt)
-        {
-            throw new InvalidOperationException("Không thể xóa thành viên sau khi hết hạn đăng ký.");
+            throw new KeyNotFoundException("Không tìm thấy thành viên hoặc lời mời hợp lệ để xóa.");
         }
 
         await _teamRepo.RemoveTeamMemberAsync(member);
@@ -567,13 +515,11 @@ public class TeamService : ITeamService
             .FirstOrDefault();
         if (invite == null || (invite.State != (byte)InviteState.Pending)) throw new InvalidOperationException("Không tìm thấy lời mời đang chờ.");
 
-        if (team.Competition?.StatusCode == CompetitionStatusCode.Paused || team.Competition?.StatusCode == CompetitionStatusCode.Cancelled)
-            throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
+        if (!IsRegistrationPhaseActive(team.Competition))
+            throw new InvalidOperationException("Thao tác này chỉ có thể thực hiện khi cuộc thi đang mở đăng ký.");
 
         if (dto.State == (byte)InviteState.Accepted) // Accept
         {
-            if (DateTime.UtcNow > team.Competition?.RegistrationCloseAt)
-                throw new InvalidOperationException("Hạn đăng ký đã kết thúc.");
 
             // Rule Enforcement: Check if user is disqualified
             var participant = await _participantRepo.GetParticipantAsync(team.CompetitionId, userId);
@@ -722,6 +668,9 @@ public class TeamService : ITeamService
 
         if (team.Competition?.StatusCode == CompetitionStatusCode.Paused || team.Competition?.StatusCode == CompetitionStatusCode.Cancelled)
             throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
+
+        if (!IsRegistrationPhaseActive(team.Competition))
+            throw new InvalidOperationException("Thao tác này chỉ có thể thực hiện khi cuộc thi đang mở đăng ký.");
 
         var member = team.TeamMembers.FirstOrDefault(tm => tm.UserId == userId);
         if (member == null) throw new InvalidOperationException("Bạn không phải là thành viên chính thức của đội này.");
@@ -873,6 +822,9 @@ public class TeamService : ITeamService
         if (team.Competition?.StatusCode == CompetitionStatusCode.Paused || team.Competition?.StatusCode == CompetitionStatusCode.Cancelled)
             throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
 
+        if (!IsRegistrationPhaseActive(team.Competition))
+            throw new InvalidOperationException("Thao tác này chỉ có thể thực hiện khi cuộc thi đang mở đăng ký.");
+
         var currentLeader = team.TeamMembers.FirstOrDefault(tm => tm.UserId == leaderId && tm.IsLeader == true);
         if (currentLeader == null) throw new UnauthorizedAccessException("Chỉ đội trưởng mới có quyền chuyển nhượng quyền đội trưởng.");
 
@@ -981,6 +933,16 @@ public class TeamService : ITeamService
                 var competition = await _teamRepo.GetCompetitionByIdAsync(competitionId);
                 if (competition == null || !competition.MaxTeams.HasValue) return;
 
+                // Only promote if the competition is still in the registration phase
+                var now = DateTime.UtcNow;
+                if (competition.StatusCode != CompetitionStatusCode.RegistrationOpen ||
+                    now < competition.RegistrationOpenAt ||
+                    now > competition.RegistrationCloseAt)
+                {
+                    return;
+                }
+
+
                 var currentActiveTeamCount = await _teamRepo.GetActiveTeamCountByCompetitionIdAsync(competitionId);
                 if (currentActiveTeamCount >= competition.MaxTeams.Value) return;
 
@@ -1005,7 +967,11 @@ public class TeamService : ITeamService
 
                 await _teamRepo.SaveChangesAsync();
                 isPromoted = true;
+
+                // Notify team members about the promotion
+                await BroadcastTeamUpdatedAsync(oldestWaitlistedTeam.TeamId);
             }
+
             catch (DbUpdateConcurrencyException ex)
             {
                 retries--;
@@ -1015,6 +981,16 @@ public class TeamService : ITeamService
                 _teamRepo.ClearTracking();
             }
         }
+    }
+
+    private bool IsRegistrationPhaseActive(Competition? competition)
+    {
+        if (competition == null) return false;
+        
+        var now = DateTime.UtcNow;
+        return competition.StatusCode == CompetitionStatusCode.RegistrationOpen &&
+               now >= competition.RegistrationOpenAt &&
+               now <= competition.RegistrationCloseAt;
     }
 }
 

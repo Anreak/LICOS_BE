@@ -3,6 +3,7 @@ using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace licos_be.Services;
 
@@ -29,10 +30,12 @@ public class ParticipantService : IParticipantService
         if (comp == null) throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
         if (comp.StatusCode == CompetitionStatusCode.Paused || comp.StatusCode == CompetitionStatusCode.Cancelled)
             throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
+
+        if (!IsRegistrationPhaseActive(comp))
+            throw new InvalidOperationException("Cuộc thi hiện không trong giai đoạn đăng ký.");
+
         if (comp.ParticipationModeCode == ParticipationMode.Team)
-            throw new InvalidOperationException("Cuộc thi này chỉ dành cho đội nhóm.");
-        if (DateTime.UtcNow > comp.RegistrationCloseAt)
-            throw new InvalidOperationException("Thời gian đăng ký đã kết thúc.");
+            throw new InvalidOperationException("Cuộc thi này dành cho đấu đội, vui lòng đăng ký theo đội.");
 
         var user = await _userRepo.GetUserByIdAsync(userId);
         if (user != null && user.Status == UserStatus.Prohibited)
@@ -46,18 +49,63 @@ public class ParticipantService : IParticipantService
             throw new InvalidOperationException("Đã đăng ký tham gia.");
         }
 
-        var participant = new CompetitionParticipant
+        var retryCount = 0;
+        while (retryCount < 3)
         {
-            CompetitionId = competitionId,
-            UserId = userId,
-            RegistrationStatusCode = ParticipantRegistrationStatus.Approved,
-            RegisteredAt = DateTime.UtcNow
-        };
-        await _participantRepo.AddParticipantAsync(participant);
-        await _participantRepo.SaveChangesAsync();
+            try
+            {
+                var currentApprovedCount = await _participantRepo.CountApprovedParticipantsAsync(competitionId);
+                var status = ParticipantRegistrationStatus.Approved;
 
-        // ADD CHAT JOIN
-        await _chatService.AutoJoinCompetitionChatAsync(competitionId, userId);
+                if (comp.MaxTeams.HasValue && currentApprovedCount >= comp.MaxTeams.Value)
+                {
+                    status = ParticipantRegistrationStatus.Registered; // Waitlisted
+                }
+
+                var participant = new CompetitionParticipant
+                {
+                    CompetitionId = competitionId,
+                    UserId = userId,
+                    RegistrationStatusCode = status,
+                    RegisteredAt = DateTime.UtcNow
+                };
+
+                await _participantRepo.AddParticipantAsync(participant);
+
+                // Mark competition as modified to trigger concurrency check
+                _teamRepo.MarkCompetitionRowVersionAsModified(comp);
+
+                await _participantRepo.SaveChangesAsync();
+
+                if (status == ParticipantRegistrationStatus.Approved)
+                {
+                    await _chatService.AutoJoinCompetitionChatAsync(competitionId, userId);
+                }
+                else
+                {
+                    await _notificationService.NotifyAsync(
+                        userId,
+                        "WAITLISTED",
+                        new Dictionary<string, string>
+                        {
+                            ["title"] = "Đã vào danh sách chờ",
+                            ["message"] = $"Cuộc thi '{comp.Title}' đã đủ số lượng người tham gia. Bạn đã được đưa vào danh sách chờ."
+                        },
+                        sendEmail: false
+                    );
+                }
+
+                return;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                retryCount++;
+                if (retryCount >= 3) throw;
+                // Refresh competition data
+                comp = await _teamRepo.GetCompetitionByIdAsync(competitionId);
+                if (comp == null) throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
+            }
+        }
     }
 
     public async Task UnregisterIndividualAsync(Guid competitionId, Guid userId)
@@ -66,8 +114,9 @@ public class ParticipantService : IParticipantService
         if (comp == null) throw new KeyNotFoundException("Không tìm thấy cuộc thi.");
         if (comp.StatusCode == CompetitionStatusCode.Paused || comp.StatusCode == CompetitionStatusCode.Cancelled)
             throw new InvalidOperationException("Cuộc thi hiện tại không cho phép thực hiện thao tác này.");
-        if (DateTime.UtcNow > comp.RegistrationCloseAt)
-            throw new InvalidOperationException("Thời gian đăng ký đã kết thúc.");
+
+        if (!IsRegistrationPhaseActive(comp))
+            throw new InvalidOperationException("Thao tác này chỉ có thể thực hiện trong giai đoạn đăng ký.");
 
         var existing = await _participantRepo.GetParticipantAsync(competitionId, userId);
         if (existing == null) throw new KeyNotFoundException("Bạn chưa đăng ký tham gia cuộc thi này.");
@@ -77,6 +126,12 @@ public class ParticipantService : IParticipantService
 
         await _participantRepo.RemoveParticipantAsync(existing);
         await _participantRepo.SaveChangesAsync();
+
+        // If the removed participant was Approved, try to promote the next one
+        if (existing.RegistrationStatusCode == ParticipantRegistrationStatus.Approved)
+        {
+            await PromoteNextWaitlistedParticipantAsync(competitionId);
+        }
     }
 
     public async Task<CompetitionParticipant?> EnrollTeamMemberAsync(Guid competitionId, Guid userId)
@@ -180,5 +235,43 @@ public class ParticipantService : IParticipantService
         }
 
         await _participantRepo.SaveChangesAsync();
+
+        // If the kicked participant was Approved, try to promote the next one
+        if (existing.RegistrationStatusCode == ParticipantRegistrationStatus.Approved)
+        {
+            await PromoteNextWaitlistedParticipantAsync(competitionId);
+        }
+    }
+
+    public async Task PromoteNextWaitlistedParticipantAsync(Guid competitionId)
+    {
+        var nextParticipant = await _participantRepo.GetNextWaitlistedParticipantAsync(competitionId);
+        if (nextParticipant == null) return;
+
+        nextParticipant.RegistrationStatusCode = ParticipantRegistrationStatus.Approved;
+        await _participantRepo.UpdateParticipantAsync(nextParticipant);
+        await _participantRepo.SaveChangesAsync();
+
+        // Join chat and notify
+        await _chatService.AutoJoinCompetitionChatAsync(competitionId, nextParticipant.UserId);
+        await _notificationService.NotifyAsync(
+            nextParticipant.UserId,
+            "PROMOTED_FROM_WAITLIST",
+            new Dictionary<string, string>
+            {
+                ["title"] = "Đã được chấp nhận tham gia",
+                ["message"] = "Bạn đã được chuyển từ danh sách chờ sang danh sách tham gia chính thức."
+            },
+            sendEmail: true
+        );
+    }
+
+    private bool IsRegistrationPhaseActive(Competition? comp)
+    {
+        if (comp == null) return false;
+        var now = DateTime.UtcNow;
+        return comp.StatusCode == CompetitionStatusCode.RegistrationOpen &&
+               now >= comp.RegistrationOpenAt &&
+               now <= comp.RegistrationCloseAt;
     }
 }

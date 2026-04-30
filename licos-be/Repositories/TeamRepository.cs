@@ -182,10 +182,12 @@ public class TeamRepository : ITeamRepository
     public async Task<Team?> GetOldestWaitlistedTeamAsync(Guid competitionId)
     {
         return await _context.Teams
+            .Include(t => t.TeamMembers)
             .Where(t => t.CompetitionId == competitionId && t.Status == TeamStatusCode.Waitlisted)
             .OrderBy(t => t.QualifiedAt)
             .FirstOrDefaultAsync();
     }
+
 
     public async Task SaveChangesAsync()
     {

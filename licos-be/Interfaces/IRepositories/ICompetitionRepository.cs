@@ -1,4 +1,4 @@
-﻿using licos_be.DTOs;
+using licos_be.DTOs;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -59,6 +59,10 @@ public interface ICompetitionRepository
         CancellationToken cancellationToken);
 
     Task<IReadOnlyCollection<CompetitionMediaResponse>> GetMediaAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IEnumerable<Guid>> GetCompetitionMediaIdsAsync(
         Guid competitionId,
         CancellationToken cancellationToken);
 
@@ -185,6 +189,8 @@ public interface ICompetitionRepository
     void RemoveScoringCriteria(IEnumerable<ScoringCriterion> criteria);
 
     void AddAuditLog(AuditLog auditLog);
+    Task<IReadOnlyCollection<AuditLog>> GetAuditLogEntitiesAsync(Guid competitionId, CancellationToken cancellationToken);
+    void RemoveAuditLogs(IEnumerable<AuditLog> auditLogs);
 
     void AddOrganizerJudgeAssignments(IEnumerable<CompetitionOrganizerJudge> assignments);
 

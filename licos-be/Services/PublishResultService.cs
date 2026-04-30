@@ -12,15 +12,18 @@ namespace licos_be.Services
     {
         private readonly LicosDbContext _context;
         private readonly IScoreFinalizationRepository _scoreFinalizationRepository;
+        private readonly INotificationService _notificationService;
         private readonly ILogger<PublishResultService> _logger;
 
         public PublishResultService(
             LicosDbContext context,
             IScoreFinalizationRepository scoreFinalizationRepository,
+            INotificationService notificationService,
             ILogger<PublishResultService> logger)
         {
             _context = context;
             _scoreFinalizationRepository = scoreFinalizationRepository;
+            _notificationService = notificationService;
             _logger = logger;
         }
 
@@ -80,6 +83,60 @@ namespace licos_be.Services
             await _context.SaveChangesAsync();
 
             await transaction.CommitAsync();
+
+            try
+            {
+                var submissions = await _context.Submissions
+                    .Where(x => x.CompetitionId == competitionId)
+                    .Include(x => x.CreatedByUser)
+                    .Include(x => x.Team)
+                        .ThenInclude(t => t.TeamMembers.Where(tm => tm.State))
+                            .ThenInclude(tm => tm.User)
+                    .ToListAsync();
+
+                var payloads = new List<(Guid userId, Dictionary<string, string> data)>();
+
+                foreach (var submission in submissions)
+                {
+                    var receivers = submission.TeamId.HasValue
+                        ? submission.Team?.TeamMembers
+                            .Where(x => x.State)
+                            .Select(x => x.User)
+                            .Where(x => x != null)
+                            .Cast<User>()
+                            .ToList()
+                        : submission.CreatedByUser != null
+                            ? new List<User> { submission.CreatedByUser }
+                            : new List<User>();
+
+                    foreach (var receiver in receivers
+                        .GroupBy(x => x.UserId)
+                        .Select(x => x.First()))
+                    {
+                        payloads.Add((
+                            receiver.UserId,
+                            new Dictionary<string, string>
+                            {
+                                ["UserName"] = receiver.FullName ?? "Người dùng",
+                                ["CompetitionName"] = competition.Title,
+                                ["CompetitionId"] = competitionId.ToString(),
+                                ["title"] = "Kết quả cuộc thi đã được công bố",
+                                ["message"] = $"Kết quả cuộc thi {competition.Title} đã được công bố."
+                            }
+                        ));
+                    }
+                }
+
+                if (payloads.Count > 0)
+                {
+                    await _notificationService.NotifyBulkAsync(payloads, NotificationTypes.CompetitionResult);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "Failed to send publish-result notifications for competition {CompetitionId}", competitionId);
+            }
         }       
         // =========================
         // PUBLIC (User)
@@ -160,6 +217,7 @@ namespace licos_be.Services
             return string.Equals(statusCode, CompetitionStatusCode.StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
                    || string.Equals(statusCode, "APPEAL_OPEN", StringComparison.OrdinalIgnoreCase)
                    || string.Equals(statusCode, CompetitionStatusCode.Awarding, StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(statusCode, "AWARDED", StringComparison.OrdinalIgnoreCase)
                    || string.Equals(statusCode, CompetitionStatusCode.Closed, StringComparison.OrdinalIgnoreCase);
         }
     }

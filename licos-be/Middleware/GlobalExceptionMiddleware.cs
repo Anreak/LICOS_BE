@@ -33,9 +33,20 @@ namespace licos_be.Middleware
         private static Task HandleExceptionAsync(HttpContext context, Exception exception)
         {
             context.Response.ContentType = "application/json";
-            
-            // Trả về BadRequest (400) cho hầu hết các lỗi logic để mạch API hoạt động
-            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+
+            if (exception is licos_be.Interfaces.Services.CompetitionServiceException cse)
+            {
+                context.Response.StatusCode = cse.StatusCode;
+            }
+            else if (exception is UnauthorizedAccessException)
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            }
+            else
+            {
+                // Trả về BadRequest (400) cho hầu hết các lỗi logic để mạch API hoạt động
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            }
 
             var response = new 
             {

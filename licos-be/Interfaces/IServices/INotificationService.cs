@@ -41,7 +41,7 @@ namespace licos_be.Interfaces.IServices
 
         // UC-47: Submission deadline reminders
         Task SendSubmissionDeadlineRemindersAsync(TimeSpan reminderWindow);
-        Task SendReminder(Guid userId, string userName, string competitionName, DateTime deadline);
+        Task SendReminder(Guid userId, string userName, string competitionName, DateTime deadline, string? notificationType = null);
 
         // Invite Team
         Task NotifyTeamInviteAsync(Guid userId, string userName, string teamName, string competitionName);
