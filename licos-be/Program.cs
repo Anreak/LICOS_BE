@@ -9,13 +9,23 @@ using licos_be.Models;
 using licos_be.Repositories;
 using licos_be.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using System.Net;
 using System.Text;
 using QuestPDF.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownProxies.Add(IPAddress.Loopback);
+    options.KnownProxies.Add(IPAddress.IPv6Loopback);
+});
 
 // QuestPDF License
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
@@ -185,13 +195,15 @@ builder.Services.AddScoped<IProfileService, ProfileService>();
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     using (var scope = app.Services.CreateScope())
     {
-        var db = scope.ServiceProvider.GetRequiredService<LicosDbContext>();
+        //var db = scope.ServiceProvider.GetRequiredService<LicosDbContext>();
          //db.Database.EnsureDeleted();   // DA XOA: dong nay xoa toan bo DB moi lan chay!
-        var created = db.Database.EnsureCreated();  // Chi tao DB neu chua ton tai
+        //var created = db.Database.EnsureCreated();  // Chi tao DB neu chua ton tai
 
 
             //Console.WriteLine("--> Commencing Database Seeding...");
