@@ -54,7 +54,7 @@ public class AdminService : IAdminService
             var userId = Guid.NewGuid();
             _db.Users.Add(new User
             {
-                UserId = userId, Email = email, FullName = email,
+                UserId = userId, Email = email, FullName = "User",
                 AvatarUrl = null, Status = "ACTIVE", CreatedAt = now, GoogleSub = null,
             });
             _db.UserSystemRoles.Add(new UserSystemRole
@@ -410,7 +410,7 @@ public class AdminService : IAdminService
                 var userId = Guid.NewGuid();
                 _db.Users.Add(new User
                 {
-                    UserId = userId, Email = email, FullName = email,
+                    UserId = userId, Email = email, FullName = "User",
                     AvatarUrl = null, Status = "ACTIVE", CreatedAt = now, GoogleSub = null,
                 });
                 if (roleMap.ContainsKey(role))

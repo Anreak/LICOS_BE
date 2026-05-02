@@ -48,11 +48,27 @@ public class SubmissionService : ISubmissionService
         var participant = await _db.CompetitionParticipants
             .FirstOrDefaultAsync(p =>
                 p.CompetitionId == dto.CompetitionId
-                && p.UserId == userId
-                && p.RegistrationStatusCode == ParticipantRegistrationStatus.Approved)
-            ?? throw new InvalidOperationException("Bạn không phải là người tham gia tích cực trong cuộc thi này.");
+                && p.UserId == userId);
+
+        if (participant == null)
+            throw new InvalidOperationException("Bạn không phải là người tham gia trong cuộc thi này.");
 
         var isTeamCompetition = string.Equals(competition.ParticipationModeCode, "TEAM", StringComparison.OrdinalIgnoreCase);
+
+        if (participant.RegistrationStatusCode == ParticipantRegistrationStatus.Withdrawn)
+            throw new InvalidOperationException(
+                isTeamCompetition
+                    ? "Bạn đã rút khỏi cuộc thi. Không thể nộp bài cho đội."
+                    : "Bạn đã rút khỏi cuộc thi. Không thể nộp bài.");
+
+        if (participant.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
+            throw new InvalidOperationException(
+                isTeamCompetition
+                    ? "Bạn đã bị tước quyền tham gia. Không thể nộp bài cho đội."
+                    : "Bạn đã bị tước quyền tham gia. Không thể nộp bài.");
+
+        if (participant.RegistrationStatusCode != ParticipantRegistrationStatus.Approved)
+            throw new InvalidOperationException("Bạn không phải là người tham gia tích cực trong cuộc thi này.");
         Guid? teamId = null;
         string ownerTypeCode = "INDIVIDUAL";
 
@@ -180,12 +196,34 @@ public class SubmissionService : ISubmissionService
                 throw new UnauthorizedAccessException("Bạn không sở hữu nội dung đăng tải này.");
         }
 
-        // 3) Check deadline
+        // 3) Check participant status (prevent WITHDRAWN/DISQUALIFIED from updating)
+        var isTeamSubmission = string.Equals(submission.OwnerTypeCode, "TEAM", StringComparison.OrdinalIgnoreCase);
+        var updaterParticipant = await _db.CompetitionParticipants
+            .FirstOrDefaultAsync(p =>
+                p.CompetitionId == submission.CompetitionId
+                && p.UserId == userId);
+
+        if (updaterParticipant != null)
+        {
+            if (updaterParticipant.RegistrationStatusCode == ParticipantRegistrationStatus.Withdrawn)
+                throw new InvalidOperationException(
+                    isTeamSubmission
+                        ? "Bạn đã rút khỏi cuộc thi. Không thể cập nhật bài nộp cho đội."
+                        : "Bạn đã rút khỏi cuộc thi. Không thể cập nhật bài nộp.");
+
+            if (updaterParticipant.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified)
+                throw new InvalidOperationException(
+                    isTeamSubmission
+                        ? "Bạn đã bị tước quyền tham gia. Không thể cập nhật bài nộp cho đội."
+                        : "Bạn đã bị tước quyền tham gia. Không thể cập nhật bài nộp.");
+        }
+
+        // 4) Check deadline
         var now = DateTime.UtcNow;
         if (now > submission.Competition.SubmissionCloseAt)
             throw new InvalidOperationException("Hạn nộp bài đã hết.");
 
-        // 4) Create new version
+        // 5) Create new version
         var newVersionNumber = submission.LastVersionNumber + 1;
         var version = new SubmissionVersion
         {
@@ -205,7 +243,7 @@ public class SubmissionService : ISubmissionService
             CreatedAt = now,
         };
 
-        // 5) Update submission header
+        // 6) Update submission header
         submission.Title = dto.Title;
         submission.LastVersionNumber = newVersionNumber;
         submission.LatestSubmittedAt = now;
