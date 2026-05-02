@@ -1,4 +1,5 @@
 using System.Text.Json;
+using licos_be.Constants;
 using licos_be.Hubs;
 using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Services;
@@ -16,6 +17,8 @@ public sealed class CompetitionStatusUpdateService(
     INotificationService notificationService,
     ILogger<CompetitionStatusUpdateService> logger) : ICompetitionStatusUpdateService
 {
+    private const string StatusDraft = "DRAFT";
+    private const string StatusPendingMentorReview = "PENDING_MENTOR_REVIEW";
     private const string StatusRegistrationOpen = "REGISTRATION_OPEN";
     private const string StatusSubmissionOpen = "SUBMISSION_OPEN";
     private const string StatusJudging = "JUDGING";
@@ -23,6 +26,13 @@ public sealed class CompetitionStatusUpdateService(
     private const string StatusAppealOpen = "APPEAL_OPEN";
     private const string StatusAwarding = "AWARDING";
     private const string StatusClosed = "CLOSED";
+
+    private const string FundingLab = "LAB";
+    private const string MentorReviewPending = "PENDING";
+    private const string MentorReviewNotRequested = "NOT_REQUESTED";
+    private const string MentorReviewExpiredRuleCode = "R0_PENDING_MENTOR_REVIEW_EXPIRED_TO_DRAFT";
+    private const string MentorReviewExpiredNote =
+        "Yêu cầu mentor duyệt đã hết hạn do quá thời điểm mở đăng ký. Vui lòng cập nhật timeline và gửi lại yêu cầu duyệt.";
 
     private readonly LicosDbContext _dbContext = dbContext;
     private readonly IHubContext<NotificationHub> _hubContext = hubContext;
@@ -33,6 +43,7 @@ public sealed class CompetitionStatusUpdateService(
 
     private static readonly string[] AutoManagedStatuses =
     [
+        StatusPendingMentorReview,
         StatusRegistrationOpen,
         StatusSubmissionOpen,
         StatusJudging,
@@ -54,10 +65,16 @@ public sealed class CompetitionStatusUpdateService(
             .Select(x => new CompetitionStatusCandidate(
                 x.CompetitionId,
                 x.StatusCode,
+                x.FundingSourceCode,
+                x.MentorReviewStatusCode,
+                x.RegistrationOpenAt,
                 x.SubmissionOpenAt,
                 x.SubmissionCloseAt,
                 x.ResultsPublishedAt,
-                x.AppealCloseAt))
+                x.AppealCloseAt,
+                x.CreatedByUserId,
+                x.CompetitionCode,
+                x.Title))
             .ToListAsync(cancellationToken);
 
         var warningCount = 0;
@@ -124,6 +141,21 @@ public sealed class CompetitionStatusUpdateService(
                             .SetProperty(x => x.UpdatedAt, _ => nowUtc)
                             .SetProperty(x => x.UpdatedByUserId, _ => (Guid?)null),
                         cancellationToken)
+                    : decision.RuleCode == MentorReviewExpiredRuleCode
+                        ? await competitions.ExecuteUpdateAsync(
+                            setters => setters
+                                .SetProperty(x => x.StatusCode, _ => nextStatus)
+                                .SetProperty(x => x.PreviousStatusCode, _ => (string?)null)
+                                .SetProperty(x => x.PausedAt, _ => (DateTime?)null)
+                                .SetProperty(x => x.PausedByUserId, _ => (Guid?)null)
+                                .SetProperty(x => x.PauseReason, _ => (string?)null)
+                                .SetProperty(x => x.MentorReviewStatusCode, _ => MentorReviewNotRequested)
+                                .SetProperty(x => x.MentorReviewNote, _ => MentorReviewExpiredNote)
+                                .SetProperty(x => x.MentorReviewedAt, _ => (DateTime?)null)
+                                .SetProperty(x => x.MentorReviewedByUserId, _ => (Guid?)null)
+                                .SetProperty(x => x.UpdatedAt, _ => nowUtc)
+                                .SetProperty(x => x.UpdatedByUserId, _ => (Guid?)null),
+                            cancellationToken)
                     : await competitions.ExecuteUpdateAsync(
                         setters => setters
                             .SetProperty(x => x.StatusCode, _ => nextStatus)
@@ -159,7 +191,10 @@ public sealed class CompetitionStatusUpdateService(
                     currentStatus,
                     nextStatus,
                     decision.RuleCode,
-                    nowUtc));
+                    nowUtc,
+                    candidate.CreatedByUserId,
+                    candidate.CompetitionCode,
+                    candidate.Title));
                 details.Add(new CompetitionStatusUpdateDetail(
                     CompetitionId: candidate.CompetitionId,
                     PreviousStatusCode: currentStatus,
@@ -221,6 +256,29 @@ public sealed class CompetitionStatusUpdateService(
                     transitionEvent.NewStatusCode);
             }
 
+            if (transitionEvent.RuleCode == MentorReviewExpiredRuleCode)
+            {
+                try
+                {
+                    await _notificationService.NotifyAsync(
+                        transitionEvent.CreatedByUserId,
+                        NotificationTypes.SystemAlert,
+                        new Dictionary<string, string>
+                        {
+                            ["title"] = "Yêu cầu mentor duyệt đã hết hạn",
+                            ["message"] = $"Cuộc thi {transitionEvent.CompetitionCode} - {transitionEvent.CompetitionTitle} đã quá thời điểm mở đăng ký nhưng chưa được mentor duyệt. Vui lòng cập nhật timeline và gửi lại yêu cầu duyệt.",
+                            ["CompetitionName"] = transitionEvent.CompetitionTitle
+                        });
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to dispatch mentor review expired notification. CompetitionId={CompetitionId}",
+                        transitionEvent.CompetitionId);
+                }
+            }
+
             // --- AWARDING AUTOMATION (UC-Awarding) ---
             if (transitionEvent.NewStatusCode == StatusAwarding)
             {
@@ -256,6 +314,8 @@ public sealed class CompetitionStatusUpdateService(
     {
         return candidate.StatusCode switch
         {
+            StatusPendingMentorReview => EvaluatePendingMentorReviewTransition(candidate, nowUtc),
+
             StatusRegistrationOpen => nowUtc >= candidate.SubmissionOpenAt
                 ? StatusTransitionDecision.Transition(StatusSubmissionOpen, "R1_REGISTRATION_TO_SUBMISSION")
                 : StatusTransitionDecision.NoTransition(),
@@ -274,6 +334,23 @@ public sealed class CompetitionStatusUpdateService(
 
             _ => StatusTransitionDecision.NoTransition()
         };
+    }
+
+    private static StatusTransitionDecision EvaluatePendingMentorReviewTransition(CompetitionStatusCandidate candidate, DateTime nowUtc)
+    {
+        if (!string.Equals(candidate.FundingSourceCode, FundingLab, StringComparison.OrdinalIgnoreCase))
+        {
+            return StatusTransitionDecision.NoTransition();
+        }
+
+        if (!string.Equals(candidate.MentorReviewStatusCode, MentorReviewPending, StringComparison.OrdinalIgnoreCase))
+        {
+            return StatusTransitionDecision.NoTransition();
+        }
+
+        return nowUtc >= candidate.RegistrationOpenAt
+            ? StatusTransitionDecision.Transition(StatusDraft, MentorReviewExpiredRuleCode)
+            : StatusTransitionDecision.NoTransition();
     }
 
     private static StatusTransitionDecision EvaluateJudgingTransition()
@@ -366,17 +443,26 @@ public sealed class CompetitionStatusUpdateService(
     private sealed record CompetitionStatusCandidate(
         Guid CompetitionId,
         string StatusCode,
+        string FundingSourceCode,
+        string MentorReviewStatusCode,
+        DateTime RegistrationOpenAt,
         DateTime SubmissionOpenAt,
         DateTime SubmissionCloseAt,
         DateTime? ResultsPublishedAt,
-        DateTime? AppealCloseAt);
+        DateTime? AppealCloseAt,
+        Guid CreatedByUserId,
+        string CompetitionCode,
+        string Title);
 
     private sealed record CompetitionStatusChangedEvent(
         Guid CompetitionId,
         string PreviousStatusCode,
         string NewStatusCode,
         string RuleCode,
-        DateTime OccurredAtUtc);
+        DateTime OccurredAtUtc,
+        Guid CreatedByUserId,
+        string CompetitionCode,
+        string CompetitionTitle);
 
     private sealed record StatusTransitionDecision(
         string? NextStatusCode,

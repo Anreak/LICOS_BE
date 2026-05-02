@@ -7,6 +7,63 @@ namespace Licos_BE_Test.Services;
 public class CompetitionStatusUpdateServiceP0Tests
 {
     [Fact]
+    public void EvaluateTransition_PendingMentorReviewLabExpired_TransitionsToDraft()
+    {
+        var nowUtc = DateTime.UtcNow;
+        var candidate = CreateCandidate(
+            statusCode: "PENDING_MENTOR_REVIEW",
+            nowUtc: nowUtc,
+            resultsPublishedAt: null,
+            appealCloseAt: null,
+            fundingSourceCode: "LAB",
+            mentorReviewStatusCode: "PENDING",
+            registrationOpenAt: nowUtc.AddMinutes(-1));
+
+        var decision = EvaluateTransition(candidate, nowUtc);
+
+        GetDecisionValue(decision, "NextStatusCode").Should().Be("DRAFT");
+        GetDecisionValue(decision, "RuleCode").Should().Be("R0_PENDING_MENTOR_REVIEW_EXPIRED_TO_DRAFT");
+    }
+
+    [Fact]
+    public void EvaluateTransition_PendingMentorReviewLabNotExpired_NoTransition()
+    {
+        var nowUtc = DateTime.UtcNow;
+        var candidate = CreateCandidate(
+            statusCode: "PENDING_MENTOR_REVIEW",
+            nowUtc: nowUtc,
+            resultsPublishedAt: null,
+            appealCloseAt: null,
+            fundingSourceCode: "LAB",
+            mentorReviewStatusCode: "PENDING",
+            registrationOpenAt: nowUtc.AddMinutes(5));
+
+        var decision = EvaluateTransition(candidate, nowUtc);
+
+        GetDecisionValue(decision, "NextStatusCode").Should().BeNull();
+        GetDecisionValue(decision, "WarningCode").Should().BeNull();
+    }
+
+    [Fact]
+    public void EvaluateTransition_PendingMentorReviewSelfRaised_NoTransition()
+    {
+        var nowUtc = DateTime.UtcNow;
+        var candidate = CreateCandidate(
+            statusCode: "PENDING_MENTOR_REVIEW",
+            nowUtc: nowUtc,
+            resultsPublishedAt: null,
+            appealCloseAt: null,
+            fundingSourceCode: "SELF_RAISED",
+            mentorReviewStatusCode: "PENDING",
+            registrationOpenAt: nowUtc.AddMinutes(-1));
+
+        var decision = EvaluateTransition(candidate, nowUtc);
+
+        GetDecisionValue(decision, "NextStatusCode").Should().BeNull();
+        GetDecisionValue(decision, "WarningCode").Should().BeNull();
+    }
+
+    [Fact]
     public void EvaluateTransition_Judging_NoAutomaticTransition()
     {
         var nowUtc = DateTime.UtcNow;
@@ -138,7 +195,10 @@ public class CompetitionStatusUpdateServiceP0Tests
         string statusCode,
         DateTime nowUtc,
         DateTime? resultsPublishedAt,
-        DateTime? appealCloseAt)
+        DateTime? appealCloseAt,
+        string fundingSourceCode = "LAB",
+        string mentorReviewStatusCode = "PENDING",
+        DateTime? registrationOpenAt = null)
     {
         var candidateType = typeof(CompetitionStatusUpdateService)
             .GetNestedType("CompetitionStatusCandidate", BindingFlags.NonPublic)!;
@@ -147,10 +207,16 @@ public class CompetitionStatusUpdateServiceP0Tests
             candidateType,
             Guid.NewGuid(),
             statusCode,
+            fundingSourceCode,
+            mentorReviewStatusCode,
+            registrationOpenAt ?? nowUtc.AddDays(-20),
             nowUtc.AddDays(-10), // SubmissionOpenAt
             nowUtc.AddDays(-5),  // SubmissionCloseAt
             resultsPublishedAt,
-            appealCloseAt)!;
+            appealCloseAt,
+            Guid.NewGuid(),
+            "COMP-TEST",
+            "Competition Test")!;
     }
 
     private static object EvaluateTransition(object candidate, DateTime nowUtc)
