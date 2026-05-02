@@ -143,6 +143,34 @@ namespace licos_be.Services
             if (submission == null)
                 throw new Exception("Không tìm thấy bài dự thi");
 
+            var isBlocked = await _context.CompetitionParticipants
+                 .AnyAsync(p =>
+                     p.CompetitionId == submission.CompetitionId &&
+                     (
+                         p.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified ||
+                         p.RegistrationStatusCode == ParticipantRegistrationStatus.Withdrawn
+                     ) &&
+                     (
+                         // CASE 1: Individual
+                         p.UserId == submission.CreatedByUserId ||
+
+                         // CASE 2: Team → match qua TeamMembers
+                         (submission.TeamId != null &&
+                          _context.TeamMembers
+                             .Any(tm =>
+                                 tm.TeamId == submission.TeamId &&
+                                 tm.State &&
+                                 tm.UserId == p.UserId))
+                     )
+                 );
+
+            if (isBlocked)
+            {
+                throw new InvalidOperationException(
+                    "Bài thi thuộc đội đã bị loại hoặc đã rút khỏi cuộc thi, không thể chấm điểm"
+                );
+            }
+
             var competition = await _context.Competitions
                 .FirstOrDefaultAsync(x => x.CompetitionId == submission.CompetitionId);
 

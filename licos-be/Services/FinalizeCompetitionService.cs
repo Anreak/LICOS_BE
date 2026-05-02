@@ -37,7 +37,7 @@ namespace licos_be.Services
         }
 
         // =========================
-        // PREVIEW (FOR UI ONLY)
+        // PREVIEW 
         // =========================
         public async Task<FinalizeReportDto> GetFinalizeCompetitionPreviewAsync(Guid competitionId, Guid userId)
         {
@@ -53,9 +53,6 @@ namespace licos_be.Services
 
             var reasons = await ValidateFinalizeRulesAsync(competitionId, competition);
 
-            // =========================
-            // DATA
-            // =========================
             var totalParticipants = await _context.CompetitionParticipants
                 .CountAsync(x => x.CompetitionId == competitionId);
 
@@ -69,8 +66,8 @@ namespace licos_be.Services
                     x.DisqualifiedReason == null
                 );
 
-            var gradedSubmissions = await _context.JudgeScoreSheets
-                .Where(x => x.CompetitionId == competitionId && x.IsFinalized)
+            var gradedSubmissions = await _context.OfficialScores
+                .Where(x => x.CompetitionId == competitionId)
                 .Select(x => x.SubmissionId)
                 .Distinct()
                 .CountAsync();
@@ -85,9 +82,20 @@ namespace licos_be.Services
                 .CountAsync();
 
             var completionRate = totalSubmissions > 0
-                ? (double)gradedSubmissions / totalSubmissions * 100
+                ? (double)gradedSubmissions / validSubmissions * 100
                 : 0;
 
+            var withdrawnSubmissions = await _context.Submissions
+                .CountAsync(x =>
+                    x.CompetitionId == competitionId &&
+                    x.WithdrawnAt != null
+                );
+
+            var disqualifiedSubmissions = await _context.Submissions
+                .CountAsync(x =>
+                    x.CompetitionId == competitionId &&
+                    x.DisqualifiedReason != null
+                );
             // =========================
             // RETURN FULL DATA
             // =========================
@@ -112,13 +120,15 @@ namespace licos_be.Services
                 Submission = new SubmissionSummaryDto
                 {
                     TotalSubmissions = totalSubmissions,
-                    ValidSubmissions = validSubmissions
+                    ValidSubmissions = validSubmissions,
+                    WithdrawnSubmissions = withdrawnSubmissions,
+                    DisqualifiedSubmissions = disqualifiedSubmissions
                 },
 
                 Scoring = new ScoringSummaryDto
                 {
                     GradedSubmissions = gradedSubmissions,
-                    UngradedSubmissions = totalSubmissions - gradedSubmissions,
+                    UngradedSubmissions = validSubmissions - gradedSubmissions,
                     CompletionRate = completionRate
                 },
 

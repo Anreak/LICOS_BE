@@ -19,5 +19,7 @@
         public int TotalJudgesRequired { get; set; }
         public int TotalJudgesGraded { get; set; }
         public bool IsAssignedToJudge { get; set; }
+        public string? ParticipantStatusCode { get; set; }
+        public bool IsBlocked { get; set; }
     }
 }

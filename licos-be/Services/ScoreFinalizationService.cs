@@ -45,12 +45,8 @@ namespace licos_be.Services
                         || mode == EvaluationMode.LIKE_ONLY;
 
             // ===== SUBMISSIONS =====
-            var submissions = await _context.Submissions
-                .Where(x => x.CompetitionId == competitionId)
-                .Include(x => x.Team)
-                .Include(x => x.CompetitionParticipant)
-                    .ThenInclude(cp => cp.User)
-                .ToListAsync();
+            var submissions = await GetValidSubmissions(competitionId)
+                                    .ToListAsync();
 
             int totalSubmissions = submissions.Count;
 
@@ -147,7 +143,9 @@ namespace licos_be.Services
                 {
                     IsVotingClosed = isVotingClosed,
                     HasSubmissions = hasSubmissions,
-                    AllGraded = allGraded
+                    AllGraded = allGraded,
+                    TotalSubmissions = totalSubmissions,
+                    GradedSubmissions = gradedCount
                 },
 
                 Preview = previewList
@@ -266,266 +264,7 @@ namespace licos_be.Services
         }
         // =========================
         // SCORE FINALIZE FLOW
-        // =========================
-
-        //public async Task<string> FinalizeScoreAndRankAsync(Guid competitionId, Guid userId)
-        //{
-        //    using var transaction = await _context.Database.BeginTransactionAsync();
-
-        //    try
-        //    {
-        //        // 1. GET COMPETITION
-        //        var competition = await _scoreFinalizationRepository.GetByIdAsync(competitionId);
-
-        //        if (competition == null)
-        //            throw new Exception("Không tìm thấy cuộc thi");
-
-        //        if (competition.StatusCode == CompetitionStatusCode.StatusSubmissionOpen)
-        //            throw new InvalidOperationException("Không thể chốt điểm khi cuộc thi vẫn đang mở");
-
-        //        if (competition.CreatedByUserId != userId)
-        //            throw new UnauthorizedAccessException("Không có quyền truy cập");
-
-        //        ValidateEvaluationMode(competition);
-
-        //        var now = DateTime.UtcNow;
-
-        //        if (IsLikeBasedMode(competition.EvaluationModeCode))
-        //        {
-        //            if (!competition.VotingCloseAt.HasValue)
-        //                throw new Exception("Thiếu thời gian kết thúc voting");
-
-        //            if (now < competition.VotingCloseAt.Value)
-        //                throw new Exception("Bình chọn chưa kết thúc");
-        //        }
-
-        //        // 2. LOAD SUBMISSIONS
-        //        var submissions = await _context.Submissions
-        //            .Where(x => x.CompetitionId == competitionId)
-        //            .ToListAsync();
-
-        //        if (!submissions.Any())
-        //            throw new Exception("Không có bài dự thi");
-
-        //        var totalSubmissions = submissions.Count;
-
-        //        // 3. JUDGE STATS
-        //        var judgeStats = await _context.JudgeScoreSheets
-        //            .Where(js => js.CompetitionId == competitionId && js.IsFinalized)
-        //            .GroupBy(js => js.JudgeUserId)
-        //            .Select(g => new
-        //            {
-        //                JudgeId = g.Key,
-        //                Count = g.Select(x => x.SubmissionId).Distinct().Count()
-        //            })
-        //            .ToDictionaryAsync(x => x.JudgeId, x => x.Count);
-
-        //        // 4. SPLIT VALID / INVALID JUDGES
-        //        var validJudgeIds = judgeStats
-        //            .Where(j => j.Value == totalSubmissions)
-        //            .Select(j => j.Key)
-        //            .ToList();
-
-        //        var invalidJudgeIds = judgeStats
-        //            .Where(j => j.Value < totalSubmissions)
-        //            .Select(j => j.Key)
-        //            .ToList();
-
-        //        // 5. CLEAN INVALID DATA 
-        //        if (invalidJudgeIds.Any())
-        //        {
-        //            var sheetIds = await _context.JudgeScoreSheets
-        //                .Where(x => x.CompetitionId == competitionId &&
-        //                            invalidJudgeIds.Contains(x.JudgeUserId))
-        //                .Select(x => x.JudgeScoreSheetId)
-        //                .ToListAsync();
-
-        //            // DELETE ITEMS FIRST
-        //            var items = await _context.JudgeScoreItems
-        //                .Where(x => sheetIds.Contains(x.JudgeScoreSheetId))
-        //                .ToListAsync();
-
-        //            _context.JudgeScoreItems.RemoveRange(items);
-
-        //            // DELETE SHEETS
-        //            var sheets = await _context.JudgeScoreSheets
-        //                .Where(x => sheetIds.Contains(x.JudgeScoreSheetId))
-        //                .ToListAsync();
-
-        //            _context.JudgeScoreSheets.RemoveRange(sheets);
-
-        //            // DELETE JUDGES LAST
-        //            var judges = await _context.CompetitionOrganizerJudges
-        //                .Where(x => x.CompetitionId == competitionId &&
-        //                            invalidJudgeIds.Contains(x.OrganizerUserId))
-        //                .ToListAsync();
-
-        //            _context.CompetitionOrganizerJudges.RemoveRange(judges);
-
-        //            // ONLY ONE SAVE
-        //            await _context.SaveChangesAsync();
-        //        }
-
-        //        // 6. RELOAD VALID JUDGE SCORES ONLY
-        //        var judgeScoreLookup = await _context.JudgeScoreSheets
-        //            .Where(js =>
-        //                js.CompetitionId == competitionId &&
-        //                js.IsFinalized &&
-        //                validJudgeIds.Contains(js.JudgeUserId))
-        //            .GroupBy(js => js.SubmissionId)
-        //            .Select(g => new
-        //            {
-        //                SubmissionId = g.Key,
-        //                AvgRaw = g.Average(x => x.RawTotalScore),
-        //                AvgScore = g.Average(x => x.NormalizedScore)
-        //            })
-        //            .ToDictionaryAsync(x => x.SubmissionId);
-
-        //        // 7. LOAD LIKES
-
-        //        var likeDict = await _context.SubmissionLikes
-        //            .Where(l => l.CompetitionId == competitionId && l.IsActive)
-        //            .GroupBy(l => l.SubmissionId)
-        //            .Select(g => new
-        //            {
-        //                SubmissionId = g.Key,
-        //                Count = g.Count()
-        //            })
-        //            .ToDictionaryAsync(x => x.SubmissionId, x => x.Count);
-
-        //        var maxLike = likeDict.Any() ? likeDict.Values.Max() : 0;
-
-        //        // 8.. LOAD LATEST VERSION 
-        //        var latestVersions = await _context.SubmissionVersions
-        //             .GroupBy(v => v.SubmissionId)
-        //             .Select(g => new
-        //             {
-        //                 SubmissionId = g.Key,
-        //                 LatestVersionId = g
-        //                     .OrderByDescending(v => v.CreatedAt)
-        //                     .Select(v => v.SubmissionVersionId)
-        //                     .FirstOrDefault()
-        //             })
-        //             .ToDictionaryAsync(x => x.SubmissionId, x => x.LatestVersionId);
-
-        //        var submissionTimeLookup = submissions
-        //            .ToDictionary(s => s.SubmissionId, s => s.CreatedAt);
-
-
-        //        // 9. OFFICIAL SCORES
-        //        var scores = await _context.OfficialScores
-        //            .Where(x => x.CompetitionId == competitionId)
-        //            .ToListAsync();
-
-        //        if (scores.Any(x => x.IsPublished))
-        //            throw new Exception("Cuộc thi đã được publish");
-
-        //        if (!scores.Any())
-        //        {
-        //            scores = submissions.Select(s =>
-        //            {
-        //                if (!latestVersions.ContainsKey(s.SubmissionId) || latestVersions[s.SubmissionId] == Guid.Empty)
-        //                    throw new Exception($"Bài nộp {s.SubmissionId} không có phiên bản nào.");
-
-        //                var judgeData = judgeScoreLookup.ContainsKey(s.SubmissionId)
-        //                 ? judgeScoreLookup[s.SubmissionId]
-        //                 : null;
-
-        //                return new OfficialScore
-        //                {
-        //                    OfficialScoreId = Guid.NewGuid(),
-        //                    CompetitionId = competitionId,
-        //                    SubmissionId = s.SubmissionId,
-        //                    ScoredVersionId = latestVersions[s.SubmissionId],
-
-        //                    OrganizerRawScore = judgeData?.AvgRaw ?? 0,
-        //                    OrganizerNormalizedScore = judgeData?.AvgScore ?? 0,
-
-        //                    LikeCount = 0,
-        //                    LikeNormalizedScore = 0,
-        //                    FinalScore = 0,
-
-        //                    IsPublished = false,
-        //                    CreatedAt = DateTime.UtcNow,
-        //                    UpdatedAt = DateTime.UtcNow,
-        //                    UpdatedByUserId = userId
-        //                };
-        //            }).ToList();
-
-        //            await _context.OfficialScores.AddRangeAsync(scores);
-        //        }
-
-        //        // 10. CALCULATE FINAL SCORE
-        //        foreach (var score in scores)
-        //        {
-        //            if (!judgeScoreLookup.ContainsKey(score.SubmissionId))
-        //                throw new Exception($"Thiếu dữ liệu điểm giám khảo cho bài nộp {score.SubmissionId}");
-
-        //            var judgeData = judgeScoreLookup[score.SubmissionId];
-        //            var likeCount = likeDict.GetValueOrDefault(score.SubmissionId, 0);
-
-        //            score.LikeCount = likeCount;
-
-        //            score.LikeNormalizedScore = maxLike == 0
-        //                ? 0
-        //                : (decimal)likeCount / maxLike * 100;
-
-        //            score.OrganizerRawScore = judgeData.AvgRaw;
-        //            score.OrganizerNormalizedScore = judgeData.AvgScore;
-
-        //            score.FinalScore = CalculateFinalScore(
-        //                competition.EvaluationModeCode,
-        //                score.OrganizerNormalizedScore,
-        //                score.LikeNormalizedScore,
-        //                competition.OrganizerWeightPct,
-        //                competition.LikeWeightPct
-        //            );
-
-        //            score.FinalizedAt = DateTime.UtcNow;
-        //            score.FinalizedByUserId = userId;
-        //            score.UpdatedAt = DateTime.UtcNow;
-        //            score.UpdatedByUserId = userId;
-        //        }
-
-        //        // 11. RANKING
-        //        var ranked = scores
-        //            .OrderByDescending(x => x.FinalScore)
-        //            .ThenByDescending(x => x.OrganizerNormalizedScore)
-        //            .ThenByDescending(x => x.LikeCount)
-        //            .ThenBy(x => submissionTimeLookup[x.SubmissionId])
-        //            .ToList();
-
-        //        int rank = 1;
-
-        //        for (int i = 0; i < ranked.Count; i++)
-        //        {
-        //            if (i > 0 && ranked[i].FinalScore < ranked[i - 1].FinalScore)
-        //                rank = i + 1;
-
-        //            ranked[i].RankNumber = rank;
-        //        }
-
-        //        // 12. UPDATE COMPETITION
-        //        competition.UpdatedAt = DateTime.UtcNow;
-        //        _context.Competitions.Update(competition);
-
-        //        // 13. SAVE + COMMIT
-        //        await _context.SaveChangesAsync();
-        //        await transaction.CommitAsync();
-
-        //        return "Chốt điểm và xếp hạng thành công.";
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        await transaction.RollbackAsync();
-
-        //        var message = ex.InnerException?.InnerException?.Message
-        //                      ?? ex.InnerException?.Message
-        //                      ?? ex.Message;
-
-        //        throw new Exception(message);
-        //    }
-        //}
+        // =========================     
         public async Task<string> FinalizeScoreAndRankAsync(Guid competitionId, Guid userId)
         {
             using var transaction = await _context.Database.BeginTransactionAsync();
@@ -564,15 +303,28 @@ namespace licos_be.Services
                 }
 
                 // ===== 3. SUBMISSIONS =====
-                var submissions = await _context.Submissions
-                    .Where(x => x.CompetitionId == competitionId)
+                var submissions = await GetValidSubmissions(competitionId)
                     .ToListAsync();
 
                 if (!submissions.Any())
                     throw new Exception("Không có bài dự thi");
 
-                int totalSubmissions = submissions.Count;
+                var validSubmissionIds = submissions.Select(x => x.SubmissionId).ToList();
+                int totalSubmissions = validSubmissionIds.Count;
 
+                if (useJudge)
+                {
+                    var gradedSubmissionCount = await _context.JudgeScoreSheets
+                        .Where(x => x.CompetitionId == competitionId
+                                    && x.IsFinalized
+                                    && validSubmissionIds.Contains(x.SubmissionId))
+                        .Select(x => x.SubmissionId)
+                        .Distinct()
+                        .CountAsync();
+
+                    if (gradedSubmissionCount != totalSubmissions)
+                        throw new Exception("Còn bài chưa được chấm");
+                }
                 // ===== 4. JUDGE =====
                 var judgeLookup = new Dictionary<Guid, (decimal AvgRaw, decimal AvgScore)>();
 
@@ -586,7 +338,7 @@ namespace licos_be.Services
 
                     // Thống kê số bài mỗi judge đã chấm (chỉ tính finalized)
                     var judgeStats = await _context.JudgeScoreSheets
-                        .Where(x => x.CompetitionId == competitionId && x.IsFinalized)
+                        .Where(x => x.CompetitionId == competitionId && x.IsFinalized && validSubmissionIds.Contains(x.SubmissionId))
                         .GroupBy(x => x.JudgeUserId)
                         .Select(g => new
                         {
@@ -648,12 +400,13 @@ namespace licos_be.Services
 
                         await _context.SaveChangesAsync();
                     }
-
+                    // lấy score của submission hợp lệ
                     judgeLookup = await _context.JudgeScoreSheets
                         .Where(x =>
                             x.CompetitionId == competitionId &&
                             x.IsFinalized &&
-                            validJudges.Contains(x.JudgeUserId))
+                            validJudges.Contains(x.JudgeUserId) &&
+                            validSubmissionIds.Contains(x.SubmissionId))
                         .GroupBy(x => x.SubmissionId)
                         .Select(g => new
                         {
@@ -706,7 +459,11 @@ namespace licos_be.Services
                     .ToListAsync();
 
                 if (scores.Any(x => x.IsPublished))
-                    throw new Exception("Đã publish");
+                    throw new Exception("Đã công bố");
+
+                scores = scores
+                    .Where(s => validSubmissionIds.Contains(s.SubmissionId))
+                    .ToList();
 
                 if (!scores.Any())
                 {
@@ -730,15 +487,21 @@ namespace licos_be.Services
 
                     if (useJudge)
                     {
-                        if (!judgeLookup.ContainsKey(score.SubmissionId))
-                            throw new Exception($"Thiếu judge score: {score.SubmissionId}");
+                        if (judgeLookup.ContainsKey(score.SubmissionId))
+                        {
 
-                        var j = judgeLookup[score.SubmissionId];
+                            var j = judgeLookup[score.SubmissionId];
 
-                        score.OrganizerRawScore = j.AvgRaw;
-                        score.OrganizerNormalizedScore = j.AvgScore;
+                            score.OrganizerRawScore = j.AvgRaw;
+                            score.OrganizerNormalizedScore = j.AvgScore;
 
-                        organizerScore = j.AvgScore;
+                            organizerScore = j.AvgScore;
+                        }
+                        else
+                        {
+                            score.OrganizerRawScore = 0;
+                            score.OrganizerNormalizedScore = 0;
+                        }
                     }
 
                     if (useLike)
@@ -785,7 +548,7 @@ namespace licos_be.Services
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
 
-                return "Finalize thành công";
+                return "Hoàn tất điểm thành công";
             }
             catch (Exception ex)
             {
@@ -842,6 +605,39 @@ namespace licos_be.Services
 
                 _ => throw new Exception("Chế độ đánh giá không hợp lệ")
             };
+        }
+
+        private IQueryable<Submission> GetValidSubmissions(Guid competitionId)
+        {
+            return _context.Submissions
+                .Include(s => s.Team)
+                .Include(s => s.CompetitionParticipant)
+                    .ThenInclude(p => p.User)
+
+                .Where(s => s.CompetitionId == competitionId)
+
+                .Where(s =>
+                    s.StatusCode != SubmissionStatus.Disqualified &&
+                    s.StatusCode != SubmissionStatus.Withdrawn
+                )
+
+                .Where(s =>
+                    s.TeamId != null
+                    ? !_context.CompetitionParticipants
+                        .Where(p => p.CompetitionId == competitionId &&
+                                    s.Team.TeamMembers
+                                        .Where(tm => tm.State)
+                                        .Select(tm => tm.UserId)
+                                        .Contains(p.UserId))
+                        .Any(p =>
+                            p.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified ||
+                            p.RegistrationStatusCode == ParticipantRegistrationStatus.Withdrawn)
+                    :
+                    (
+                        s.CompetitionParticipant!.RegistrationStatusCode != ParticipantRegistrationStatus.Disqualified &&
+                        s.CompetitionParticipant!.RegistrationStatusCode != ParticipantRegistrationStatus.Withdrawn
+                    )
+                );
         }
     }
 }
