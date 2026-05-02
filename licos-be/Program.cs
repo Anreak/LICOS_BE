@@ -125,6 +125,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ISubmissionService, SubmissionService>();
 builder.Services.AddScoped<IAppealCaseService, licos_be.Services.AppealCaseService>();
 builder.Services.AddScoped<IAdminCompetitionStatusDemoService, AdminCompetitionStatusDemoService>();
+builder.Services.AddScoped<IAdminService, AdminService>();
 
 builder.Services.AddScoped<ITeamRepository, TeamRepository>();
 builder.Services.AddScoped<ICompetitionRepository, CompetitionRepository>();
