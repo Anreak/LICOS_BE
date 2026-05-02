@@ -254,6 +254,9 @@ namespace licos_be.Services
             if (competition == null)
                 throw new Exception("Không tìm thấy cuộc thi");
 
+            if (competition.StatusCode == CompetitionStatusCode.Closed)
+                throw new InvalidOperationException("Cuộc thi đã đóng");
+
             var organizerId = competition.CreatedByUserId;
 
             // A5 - Unauthorized
@@ -267,13 +270,21 @@ namespace licos_be.Services
             if (existing != null)
                 return existing.ConversationId;
 
-            // A1 - Create new conversation
+            var member = await _chatRepository.GetUserByIdAsync(memberId);
+            var organizer = await _chatRepository.GetUserByIdAsync(organizerId);
+
+            var memberName = member?.FullName ?? member?.Email ?? "User";
+            var organizerName = organizer?.FullName ?? organizer?.Email ?? "Organizer";
+
             var conversation = new Conversation
             {
                 ConversationId = Guid.NewGuid(),
                 CompetitionId = competitionId,
-                ConversationTypeCode = ConversationTypeCode.PRIVATE,
-                Title = "Trò chuyện với ban tổ chức",
+                ConversationTypeCode = ConversationTypeCode.PRIVATE, 
+                Title = $"{memberName} - {organizerName}",
+
+                InitiatorUserId = memberId, 
+
                 CreatedByUserId = memberId,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
@@ -301,11 +312,25 @@ namespace licos_be.Services
                 JoinedAt = DateTime.UtcNow
             });
 
-            await _chatRepository.SaveChangesAsync();
+            try
+            {
+                await _chatRepository.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                // nếu 2 request cùng tạo → lấy lại cái đã tồn tại
+                var retry = await _chatRepository
+                    .GetPrivateChatAsync(competitionId, memberId, organizerId);
+
+                if (retry != null)
+                    return retry.ConversationId;
+
+                throw;
+            }
 
             return conversation.ConversationId;
         }
-     
+
         public async Task AutoJoinCompetitionChatAsync(Guid competitionId, Guid userId)
         {
 

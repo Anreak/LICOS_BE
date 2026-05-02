@@ -45,6 +45,8 @@ public sealed class CompetitionService(
     private const string MentorReviewPending = "PENDING";
     private const string MentorReviewApproved = "APPROVED";
     private const string MentorReviewRejected = "REJECTED";
+    private const string MentorReviewExpiredMessage =
+        "Yêu cầu mentor duyệt đã hết hạn do quá thời điểm mở đăng ký. Organizer cần cập nhật timeline và gửi yêu cầu duyệt lại.";
 
     private const string TeamSizeRuleLockedAfterSubmissionOpenCode = "TEAM_SIZE_RULE_LOCKED_AFTER_SUBMISSION_OPEN";
     private const string TeamSizeRuleTighteningConflictCode = "TEAM_SIZE_RULE_TIGHTENING_CONFLICT";
@@ -1514,6 +1516,13 @@ public sealed class CompetitionService(
         }
 
         var now = DateTime.UtcNow;
+        if (IsExpiredLabMentorReviewRequest(competition, now))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                MentorReviewExpiredMessage);
+        }
+
         var isLabFunded = string.Equals(competition.FundingSourceCode, FundingLab, StringComparison.OrdinalIgnoreCase);
         var previousStatus = competition.StatusCode;
         if (isLabFunded)
@@ -1584,6 +1593,13 @@ public sealed class CompetitionService(
         }
 
         var now = DateTime.UtcNow;
+        if (IsExpiredLabMentorReviewRequest(competition, now))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                MentorReviewExpiredMessage);
+        }
+
         var isSelfRaised = string.Equals(competition.FundingSourceCode, FundingSelfRaised, StringComparison.OrdinalIgnoreCase);
         var previousStatus = competition.StatusCode;
         if (isSelfRaised)
@@ -3006,6 +3022,21 @@ public sealed class CompetitionService(
     private static bool IsMentorReviewableStatus(string? statusCode)
     {
         return MentorReviewableStatuses.Contains(statusCode ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static bool IsExpiredLabMentorReviewRequest(Competition competition, DateTime nowUtc)
+    {
+        if (!string.Equals(competition.StatusCode, StatusPendingMentorReview, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!string.Equals(competition.FundingSourceCode, FundingLab, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return nowUtc >= competition.RegistrationOpenAt;
     }
 
     private static string ResolveOrganizerDashboardGroup(string? statusCode)

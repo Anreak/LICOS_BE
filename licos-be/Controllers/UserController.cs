@@ -66,14 +66,17 @@ public class UserController : ControllerBase
         {
             var profile = await _profileService.GetProfileAsync(targetId);
             
-            // Privacy check: If the caller is not the owner and profile is not public
+            // Privacy check: If the caller is not the owner, hide contact info if not public
             var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var currentUserRole = User.FindFirstValue(ClaimTypes.Role);
+            var currentUserRoles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
             
-            if (targetId.ToString() != currentUserIdStr && currentUserRole != "ADMIN" && currentUserRole != "ORGANIZER")
+            bool isOwner = targetId.ToString() == currentUserIdStr;
+            bool isPrivileged = currentUserRoles.Contains("ADMIN") || currentUserRoles.Contains("ORGANIZER");
+            
+            // If not the owner and not a privileged role, sanitize private contact info
+            if (!isOwner && !isPrivileged && !profile.IsContactPublic)
             {
-                if (!profile.IsContactPublic)
-                    return StatusCode(403, new { message = "Hồ sơ này là riêng tư." });
+                profile = profile with { Email = null!, Contact = null };
             }
             
             return Ok(profile);

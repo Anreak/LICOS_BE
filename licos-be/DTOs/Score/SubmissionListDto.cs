@@ -18,5 +18,6 @@
 
         public int TotalJudgesRequired { get; set; }
         public int TotalJudgesGraded { get; set; }
+        public bool IsAssignedToJudge { get; set; }
     }
 }

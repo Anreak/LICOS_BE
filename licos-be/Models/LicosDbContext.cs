@@ -118,6 +118,9 @@ public partial class LicosDbContext : DbContext
             entity.Property(e => e.UpdatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.OldFinalScore)
+                .HasColumnType("decimal(9, 2)")
+                .HasDefaultValue(0m);
             entity.Property(e => e.FinalResolvedScore)
                 .HasColumnType("decimal(9, 2)");
             entity.Property(e => e.TotalJudgesRequired)
@@ -915,6 +918,10 @@ public partial class LicosDbContext : DbContext
             entity.HasOne(d => d.UpdatedByUser).WithMany(p => p.PublicPostUpdatedByUsers)
                 .HasForeignKey(d => d.UpdatedByUserId)
                 .HasConstraintName("FK_PublicPosts_UpdatedByUser");
+
+            entity.HasOne(d => d.CoverMedia).WithMany(p => p.PublicPosts)
+                .HasForeignKey(d => d.CoverMediaId)
+                .HasConstraintName("FK_PublicPosts_Media_CoverMediaId");
         });
 
         modelBuilder.Entity<ScoringCriterion>(entity =>
