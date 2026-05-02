@@ -1,0 +1,73 @@
+name: Build and Deploy BE
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-licos-be-main
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare image metadata
+        id: prep
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner_lc="${GITHUB_REPOSITORY_OWNER,,}"
+          image_repo="ghcr.io/${owner_lc}/licos-be"
+          image_sha="${image_repo}:sha-${GITHUB_SHA}"
+          image_main="${image_repo}:main"
+          echo "owner_lc=${owner_lc}" >> "$GITHUB_OUTPUT"
+          echo "image_repo=${image_repo}" >> "$GITHUB_OUTPUT"
+          echo "image_sha=${image_sha}" >> "$GITHUB_OUTPUT"
+          echo "image_main=${image_main}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./licos-be/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.prep.outputs.image_main }}
+            ${{ steps.prep.outputs.image_sha }}
+
+      - name: Deploy BE on server
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          IMAGE_REF: ${{ steps.prep.outputs.image_sha }}
+          GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
+          GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          port: ${{ secrets.SERVER_PORT }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: IMAGE_REF,GHCR_USERNAME,GHCR_PULL_TOKEN
+          script_stop: true
+          script: |
+            bash /opt/licos/deploy-be.sh "$IMAGE_REF" "$GHCR_USERNAME" "$GHCR_PULL_TOKEN"

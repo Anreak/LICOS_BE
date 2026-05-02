@@ -3,6 +3,7 @@ using licos_be.Constants;
 using licos_be.DTOs;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
 using Microsoft.AspNetCore.Http;
@@ -12,6 +13,7 @@ namespace licos_be.Services;
 
 public sealed class CompetitionService(
     ICompetitionRepository competitionRepository,
+    IParticipantRepository participantRepository,
     INotificationService notificationService,
     ILogger<CompetitionService> logger,
     ITeamService teamService,
@@ -43,6 +45,8 @@ public sealed class CompetitionService(
     private const string MentorReviewPending = "PENDING";
     private const string MentorReviewApproved = "APPROVED";
     private const string MentorReviewRejected = "REJECTED";
+    private const string MentorReviewExpiredMessage =
+        "Yêu cầu mentor duyệt đã hết hạn do quá thời điểm mở đăng ký. Organizer cần cập nhật timeline và gửi yêu cầu duyệt lại.";
 
     private const string TeamSizeRuleLockedAfterSubmissionOpenCode = "TEAM_SIZE_RULE_LOCKED_AFTER_SUBMISSION_OPEN";
     private const string TeamSizeRuleTighteningConflictCode = "TEAM_SIZE_RULE_TIGHTENING_CONFLICT";
@@ -88,6 +92,7 @@ public sealed class CompetitionService(
     ];
 
     private readonly ICompetitionRepository _competitionRepository = competitionRepository;
+    private readonly IParticipantRepository _participantRepository = participantRepository;
     private readonly INotificationService _notificationService = notificationService;
     private readonly ILogger<CompetitionService> _logger = logger;
     private readonly ITeamService _teamService = teamService;
@@ -653,6 +658,12 @@ public sealed class CompetitionService(
         if (!IsVisibleToAuthUser(competition.StatusCode))
         {
             throw new CompetitionServiceException(StatusCodes.Status403Forbidden);
+        }
+
+        if (string.Equals(competition.ParticipationModeCode, ParticipationIndividual, StringComparison.OrdinalIgnoreCase))
+        {
+            competition.ApprovedCount = await _participantRepository.CountApprovedParticipantsAsync(competitionId);
+            competition.RegisteredCount = await _participantRepository.CountTotalRegisteredParticipantsAsync(competitionId);
         }
 
         var isResultsPublished = IsResultsVisibleForAuthUser(competition.StatusCode);
@@ -1505,6 +1516,13 @@ public sealed class CompetitionService(
         }
 
         var now = DateTime.UtcNow;
+        if (IsExpiredLabMentorReviewRequest(competition, now))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                MentorReviewExpiredMessage);
+        }
+
         var isLabFunded = string.Equals(competition.FundingSourceCode, FundingLab, StringComparison.OrdinalIgnoreCase);
         var previousStatus = competition.StatusCode;
         if (isLabFunded)
@@ -1575,6 +1593,13 @@ public sealed class CompetitionService(
         }
 
         var now = DateTime.UtcNow;
+        if (IsExpiredLabMentorReviewRequest(competition, now))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                MentorReviewExpiredMessage);
+        }
+
         var isSelfRaised = string.Equals(competition.FundingSourceCode, FundingSelfRaised, StringComparison.OrdinalIgnoreCase);
         var previousStatus = competition.StatusCode;
         if (isSelfRaised)
@@ -2997,6 +3022,21 @@ public sealed class CompetitionService(
     private static bool IsMentorReviewableStatus(string? statusCode)
     {
         return MentorReviewableStatuses.Contains(statusCode ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static bool IsExpiredLabMentorReviewRequest(Competition competition, DateTime nowUtc)
+    {
+        if (!string.Equals(competition.StatusCode, StatusPendingMentorReview, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!string.Equals(competition.FundingSourceCode, FundingLab, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return nowUtc >= competition.RegistrationOpenAt;
     }
 
     private static string ResolveOrganizerDashboardGroup(string? statusCode)

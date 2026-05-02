@@ -10,6 +10,7 @@ public interface IParticipantRepository
     Task UpdateParticipantAsync(CompetitionParticipant participant);
     Task RemoveParticipantAsync(CompetitionParticipant participant);
     Task<int> CountApprovedParticipantsAsync(Guid competitionId);
+    Task<int> CountTotalRegisteredParticipantsAsync(Guid competitionId);
     Task<CompetitionParticipant?> GetNextWaitlistedParticipantAsync(Guid competitionId);
     Task SaveChangesAsync();
 }

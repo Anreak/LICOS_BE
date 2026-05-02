@@ -100,6 +100,40 @@ public class NO_48_CompetitionServiceMentorApproveTests
     }
 
     [Fact]
+    public async Task MentorApproveAsync_WhenLabPendingReviewExpired_ThrowsConflict()
+    {
+        // Arrange
+        var service = CreateService(out var competitionRepositoryMock, out _);
+        var competitionId = Guid.NewGuid();
+        var currentUserId = Guid.NewGuid();
+        var cancellationToken = new CancellationTokenSource().Token;
+        var competition = CreateCompetition(
+            competitionId,
+            statusCode: "PENDING_MENTOR_REVIEW",
+            fundingSourceCode: "LAB",
+            mentorReviewStatusCode: "PENDING");
+        competition.RegistrationOpenAt = DateTime.UtcNow.AddMinutes(-1);
+
+        competitionRepositoryMock
+            .Setup(x => x.GetCompetitionAsync(competitionId, cancellationToken))
+            .ReturnsAsync(competition);
+
+        // Act
+        Func<Task> act = async () => await service.MentorApproveAsync(
+            competitionId,
+            currentUserId,
+            note: "Approved",
+            cancellationToken);
+
+        // Assert
+        var exception = await act.Should().ThrowAsync<CompetitionServiceException>();
+        exception.Which.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        exception.Which.Message.Should().Contain("Yêu cầu mentor duyệt đã hết hạn");
+        competitionRepositoryMock.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        competitionRepositoryMock.Verify(x => x.AddAuditLog(It.IsAny<AuditLog>()), Times.Never);
+    }
+
+    [Fact]
     public async Task MentorApproveAsync_WhenCompetitionIsLabFunded_ResetsPauseStateAndWritesAuditLog()
     {
         // Arrange
@@ -254,11 +288,15 @@ public class NO_48_CompetitionServiceMentorApproveTests
         competitionRepositoryMock = new Mock<ICompetitionRepository>();
         notificationServiceMock = new Mock<INotificationService>();
         var loggerMock = new Mock<ILogger<CompetitionService>>();
+        var teamServiceMock = new Mock<ITeamService>();
+        var mediaServiceMock = new Mock<IMediaService>();
 
         return new CompetitionService(
             competitionRepositoryMock.Object,
             notificationServiceMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            teamServiceMock.Object,
+            mediaServiceMock.Object);
     }
 
     private static Competition CreateCompetition(
