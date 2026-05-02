@@ -29,6 +29,12 @@ namespace licos_be.Repositories
                 {
                     ConversationId = c.ConversationId,
                     Title = c.Title,
+                    TitleDisplayName = c.ConversationTypeCode == ConversationTypeCode.PRIVATE
+                        ? c.ConversationParticipants
+                            .Where(p => p.UserId != userId)
+                            .Select(p => p.User.FullName)
+                            .FirstOrDefault()
+                        : c.Title,
 
                     LastMessage = c.Messages
                         .OrderByDescending(m => m.SentAt)

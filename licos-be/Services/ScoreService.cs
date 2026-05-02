@@ -500,6 +500,7 @@ namespace licos_be.Services
             return await _scoreRepository.GetMyCompetitionScore(competitionId, userId);
         }
 
+
         // =====================================================
         // PRIVATE: RECALCULATE OFFICIAL SCORES
         // =====================================================
