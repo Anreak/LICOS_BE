@@ -58,6 +58,14 @@ public class ParticipantRepository : IParticipantRepository
             .CountAsync(p => p.CompetitionId == competitionId && p.RegistrationStatusCode == ParticipantRegistrationStatus.Approved);
     }
 
+    public async Task<int> CountTotalRegisteredParticipantsAsync(Guid competitionId)
+    {
+        return await _context.CompetitionParticipants
+            .CountAsync(p => p.CompetitionId == competitionId 
+                && p.RegistrationStatusCode != ParticipantRegistrationStatus.Withdrawn
+                && p.RegistrationStatusCode != ParticipantRegistrationStatus.Disqualified);
+    }
+
     public async Task<CompetitionParticipant?> GetNextWaitlistedParticipantAsync(Guid competitionId)
     {
         return await _context.CompetitionParticipants

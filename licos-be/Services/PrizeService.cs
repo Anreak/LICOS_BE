@@ -520,12 +520,19 @@ public class PrizeService : IPrizeService
             return (false, "Không tìm thấy cuộc thi.");
         }
 
-        if (competition.RegistrationOpenAt != null && DateTime.UtcNow >= competition.RegistrationOpenAt)
+        // Cho phép sửa nếu đang ở giai đoạn chuẩn bị (Draft hoặc chờ Mentor duyệt)
+        if (competition.StatusCode == "DRAFT" || competition.StatusCode == "PENDING_MENTOR_REVIEW")
         {
-            return (false, "Không thể chỉnh sửa hoặc thêm giải thưởng sau khi cuộc thi đã mở đăng ký.");
+            return (true, string.Empty);
         }
 
-        return (true, string.Empty);
+        // Nếu đã ở trạng thái Mở đăng ký, chỉ cho phép sửa nếu chưa tới giờ mở chính thức
+        if (competition.StatusCode == "REGISTRATION_OPEN" && competition.RegistrationOpenAt != null && DateTime.UtcNow < competition.RegistrationOpenAt)
+        {
+            return (true, string.Empty);
+        }
+
+        return (false, "Hệ thống đã khóa tính năng quản lý giải thưởng cho cuộc thi này.");
     }
 
     public async Task<IEnumerable<ParticipantSubmissionDto>> GetParticipantsFromOfficialScoreAsync(Guid competitionId)

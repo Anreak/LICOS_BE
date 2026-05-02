@@ -513,6 +513,8 @@ public sealed class AuthCompetitionDetailResponse
     public byte? MaxTeamMembers { get; init; }
 
     public int? MaxTeams { get; init; }
+    public int? ApprovedCount { get; set; }
+    public int? RegisteredCount { get; set; }
 
     public DateTime RegistrationOpenAt { get; init; }
 
