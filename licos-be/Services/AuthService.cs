@@ -101,8 +101,10 @@ public class AuthService : IAuthService
             throw new UnauthorizedAccessException("Tài khoản Google không khớp với danh tính đã được phê duyệt.");
         }
 
-        // 5) Sync profile
-        if (string.IsNullOrWhiteSpace(user.FullName))
+        // 5) Sync profile – also replace the default "User" placeholder
+        //    set by admin whitelist/import so the real Google name is used.
+        if (string.IsNullOrWhiteSpace(user.FullName)
+            || string.Equals(user.FullName, "User", StringComparison.Ordinal))
         {
             if (!string.IsNullOrWhiteSpace(g.Name))
                 user.FullName = g.Name!;
