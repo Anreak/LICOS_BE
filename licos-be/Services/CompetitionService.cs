@@ -26,6 +26,7 @@ public sealed class CompetitionService(
     private const string StatusResultsPublished = "RESULTS_PUBLISHED";
     private const string StatusAppealOpen = "APPEAL_OPEN";
     private const string StatusAwarding = "AWARDING";
+    private const string StatusAwarded = "AWARDED";
     private const string StatusClosed = "CLOSED";
     private const string StatusCancelled = "CANCELLED";
 
@@ -2671,6 +2672,7 @@ public sealed class CompetitionService(
                || string.Equals(effectiveStatus, StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusAwarding, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(effectiveStatus, StatusAwarded, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusClosed, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusCancelled, StringComparison.OrdinalIgnoreCase);
     }
@@ -2682,6 +2684,7 @@ public sealed class CompetitionService(
                || string.Equals(effectiveStatus, StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusAwarding, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(effectiveStatus, StatusAwarded, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusClosed, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusCancelled, StringComparison.OrdinalIgnoreCase);
     }
@@ -2692,7 +2695,8 @@ public sealed class CompetitionService(
                || string.Equals(effectiveStatus, StatusJudging, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)
-               || string.Equals(effectiveStatus, StatusAwarding, StringComparison.OrdinalIgnoreCase);
+               || string.Equals(effectiveStatus, StatusAwarding, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(effectiveStatus, StatusAwarded, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsSubmissionOpenOrLater(string effectiveStatus)
@@ -2702,6 +2706,7 @@ public sealed class CompetitionService(
                || string.Equals(effectiveStatus, StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusAwarding, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(effectiveStatus, StatusAwarded, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusClosed, StringComparison.OrdinalIgnoreCase)
                || string.Equals(effectiveStatus, StatusCancelled, StringComparison.OrdinalIgnoreCase);
     }
@@ -3049,12 +3054,13 @@ public sealed class CompetitionService(
     private static bool IsOrganizerDashboardOngoingStatus(string? statusCode)
     {
         return string.Equals(statusCode, StatusRegistrationOpen, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(statusCode, StatusSubmissionOpen, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(statusCode, StatusJudging, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(statusCode, StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(statusCode, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(statusCode, StatusAwarding, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(statusCode, StatusPaused, StringComparison.OrdinalIgnoreCase);
+               || string.Equals(statusCode, StatusSubmissionOpen, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(statusCode, StatusJudging, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(statusCode, StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(statusCode, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(statusCode, StatusAwarding, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(statusCode, StatusAwarded, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(statusCode, StatusPaused, StringComparison.OrdinalIgnoreCase);
     }
 
     private static int CalculateTimelineProgressPct(
@@ -3152,9 +3158,10 @@ public sealed class CompetitionService(
     private static bool IsResultsVisibleForAuthUser(string? statusCode)
     {
         return string.Equals(statusCode, StatusResultsPublished, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(statusCode, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(statusCode, StatusAwarding, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(statusCode, StatusClosed, StringComparison.OrdinalIgnoreCase);
+               || string.Equals(statusCode, StatusAppealOpen, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(statusCode, StatusAwarding, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(statusCode, StatusAwarded, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(statusCode, StatusClosed, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsEndedCompetition(string? statusCode, DateTime? closedAt, DateTime nowUtc)
