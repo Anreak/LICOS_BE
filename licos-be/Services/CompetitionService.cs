@@ -321,12 +321,11 @@ public sealed class CompetitionService(
             throw new CompetitionServiceException(StatusCodes.Status404NotFound);
         }
 
-        if (string.Equals(competition.StatusCode, StatusClosed, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(competition.StatusCode, StatusCancelled, StringComparison.OrdinalIgnoreCase))
+        if (IsParticipantTeamActionLockedStatus(competition.StatusCode, competition.PreviousStatusCode))
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Không thể loại bỏ người tham gia vì cuộc thi đã ĐÓNG hoặc bị HỦY.");
+                "Không thể loại bỏ người tham gia vì cuộc thi đã ở giai đoạn AWARDING trở đi.");
         }
 
         var participant = await _competitionRepository.GetParticipantByIdAsync(
@@ -3015,6 +3014,15 @@ public sealed class CompetitionService(
             || string.Equals(statusCode, StatusCancelled, StringComparison.OrdinalIgnoreCase);
     }
 
+    private static bool IsParticipantTeamActionLockedStatus(string? statusCode, string? previousStatusCode)
+    {
+        var effectiveStatus = GetEffectiveStatusCode(statusCode, previousStatusCode);
+        return string.Equals(effectiveStatus, StatusAwarding, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(effectiveStatus, StatusAwarded, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(effectiveStatus, StatusClosed, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(effectiveStatus, StatusCancelled, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static bool IsMentorReviewableStatus(string? statusCode)
     {
         return MentorReviewableStatuses.Contains(statusCode ?? string.Empty, StringComparer.OrdinalIgnoreCase);
@@ -3277,11 +3285,11 @@ public sealed class CompetitionService(
             throw new CompetitionServiceException(StatusCodes.Status404NotFound);
         }
 
-        if (IsTerminalStatus(competition.StatusCode))
+        if (IsParticipantTeamActionLockedStatus(competition.StatusCode, competition.PreviousStatusCode))
         {
             throw new CompetitionServiceException(
                 StatusCodes.Status409Conflict,
-                "Không thể thực hiện hành động nhóm vì cuộc thi đã ĐÓNG hoặc bị HỦY.");
+                "Không thể thực hiện hành động nhóm vì cuộc thi đã ở giai đoạn AWARDING trở đi.");
         }
 
         if (!string.Equals(competition.ParticipationModeCode, ParticipationTeam, StringComparison.OrdinalIgnoreCase))
