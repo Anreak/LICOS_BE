@@ -2,6 +2,7 @@
 using licos_be.DTOs;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Services;
 using licos_be.Services;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -17,10 +18,14 @@ public class NO_47_CompetitionServiceGetMentorMonitorQueueTests
         var competitionRepositoryMock = new Mock<ICompetitionRepository>();
         var notificationServiceMock = new Mock<INotificationService>();
         var loggerMock = new Mock<ILogger<CompetitionService>>();
+        var teamServiceMock = new Mock<ITeamService>();
+        var mediaServiceMock = new Mock<IMediaService>();
         var service = new CompetitionService(
             competitionRepositoryMock.Object,
             notificationServiceMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            teamServiceMock.Object,
+            mediaServiceMock.Object);
 
         var cancellationTokenSource = new CancellationTokenSource();
         var cancellationToken = cancellationTokenSource.Token;

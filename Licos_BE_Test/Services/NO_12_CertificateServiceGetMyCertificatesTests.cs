@@ -2,6 +2,7 @@
 using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
+using licos_be.Interfaces.IRepositories;
 using licos_be.Models;
 using licos_be.Services;
 using Microsoft.Extensions.Configuration;
@@ -23,6 +24,7 @@ public class NO_12_CertificateServiceGetMyCertificatesTests
         var teamRepositoryMock = new Mock<ITeamRepository>();
         var configurationMock = new Mock<IConfiguration>();
         var notificationServiceMock = new Mock<INotificationService>();
+        var competitionRepositoryMock = new Mock<ICompetitionRepository>();
 
         _service = new CertificateService(
             _certificateRepositoryMock.Object,
@@ -30,7 +32,8 @@ public class NO_12_CertificateServiceGetMyCertificatesTests
             prizeRepositoryMock.Object,
             teamRepositoryMock.Object,
             configurationMock.Object,
-            notificationServiceMock.Object);
+            notificationServiceMock.Object,
+            competitionRepositoryMock.Object);
     }
 
     [Fact]

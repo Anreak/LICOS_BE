@@ -15,8 +15,8 @@ namespace Licos_BE_Test;
 
 public class NO_54_CompetitionServiceTeamActionTests
 {
-    private const string ActionSuspend = "SUSPEND";
-    private const string ActionRemove = "REMOVE";
+    private const string ActionSuspend = "SUSPEND_TEAM";
+    private const string ActionRemove = "REMOVE_TEAM";
 
     [Theory]
     [InlineData(ActionSuspend)]
@@ -306,7 +306,7 @@ public class NO_54_CompetitionServiceTeamActionTests
         teamSubmission.DisqualifiedReason.Should().Be("Fraud indicators");
         teamSubmission.UpdatedByUserId.Should().Be(actorUserId);
 
-        result.ActionCode.Should().Be("SUSPEND");
+        result.ActionCode.Should().Be("SUSPEND_TEAM");
         result.ParticipantStatusApplied.Should().Be("DISQUALIFIED");
         result.TeamStatusCode.Should().Be(TeamStatusCode.Draft);
         result.TeamSubmissionStatusCode.Should().Be("DISQUALIFIED");
@@ -376,7 +376,7 @@ public class NO_54_CompetitionServiceTeamActionTests
         teamSubmission.DisqualifiedReason.Should().BeNull();
         teamSubmission.UpdatedByUserId.Should().Be(actorUserId);
 
-        result.ActionCode.Should().Be("REMOVE");
+        result.ActionCode.Should().Be("REMOVE_TEAM");
         result.ParticipantStatusApplied.Should().Be("WITHDRAWN");
         result.TeamStatusCode.Should().Be(TeamStatusCode.Deleted);
         result.TeamSubmissionStatusCode.Should().Be("WITHDRAWN");
@@ -409,8 +409,15 @@ public class NO_54_CompetitionServiceTeamActionTests
         repositoryMock = new Mock<ICompetitionRepository>();
         notificationServiceMock = new Mock<INotificationService>();
         loggerMock = new Mock<ILogger<CompetitionService>>();
+        var teamServiceMock = new Mock<ITeamService>();
+        var mediaServiceMock = new Mock<IMediaService>();
 
-        return new CompetitionService(repositoryMock.Object, notificationServiceMock.Object, loggerMock.Object);
+        return new CompetitionService(
+            repositoryMock.Object,
+            notificationServiceMock.Object,
+            loggerMock.Object,
+            teamServiceMock.Object,
+            mediaServiceMock.Object);
     }
 
     private static CompetitionService CreateService(
@@ -420,8 +427,15 @@ public class NO_54_CompetitionServiceTeamActionTests
     {
         notificationServiceMock = new Mock<INotificationService>();
         loggerMock = new Mock<ILogger<CompetitionService>>();
+        var teamServiceMock = new Mock<ITeamService>();
+        var mediaServiceMock = new Mock<IMediaService>();
 
-        return new CompetitionService(repositoryMock.Object, notificationServiceMock.Object, loggerMock.Object);
+        return new CompetitionService(
+            repositoryMock.Object,
+            notificationServiceMock.Object,
+            loggerMock.Object,
+            teamServiceMock.Object,
+            mediaServiceMock.Object);
     }
 
     private static CompetitionService CreateService(
@@ -429,7 +443,14 @@ public class NO_54_CompetitionServiceTeamActionTests
         Mock<INotificationService> notificationServiceMock,
         Mock<ILogger<CompetitionService>> loggerMock)
     {
-        return new CompetitionService(repositoryMock.Object, notificationServiceMock.Object, loggerMock.Object);
+        var teamServiceMock = new Mock<ITeamService>();
+        var mediaServiceMock = new Mock<IMediaService>();
+        return new CompetitionService(
+            repositoryMock.Object,
+            notificationServiceMock.Object,
+            loggerMock.Object,
+            teamServiceMock.Object,
+            mediaServiceMock.Object);
     }
 
     private static Mock<IDbContextTransaction> CreateTransactionMock()

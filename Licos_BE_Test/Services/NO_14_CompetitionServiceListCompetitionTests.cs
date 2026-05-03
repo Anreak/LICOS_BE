@@ -2,6 +2,7 @@
 using licos_be.DTOs;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Services;
 using licos_be.Services;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -13,6 +14,8 @@ public class NO_14_CompetitionServiceListCompetitionTests
     private readonly Mock<ICompetitionRepository> _competitionRepositoryMock;
     private readonly Mock<INotificationService> _notificationServiceMock;
     private readonly Mock<ILogger<CompetitionService>> _loggerMock;
+    private readonly Mock<ITeamService> _teamServiceMock;
+    private readonly Mock<IMediaService> _mediaServiceMock;
     private readonly CompetitionService _service;
 
     public NO_14_CompetitionServiceListCompetitionTests()
@@ -20,11 +23,15 @@ public class NO_14_CompetitionServiceListCompetitionTests
         _competitionRepositoryMock = new Mock<ICompetitionRepository>();
         _notificationServiceMock = new Mock<INotificationService>();
         _loggerMock = new Mock<ILogger<CompetitionService>>();
+        _teamServiceMock = new Mock<ITeamService>();
+        _mediaServiceMock = new Mock<IMediaService>();
 
         _service = new CompetitionService(
             _competitionRepositoryMock.Object,
             _notificationServiceMock.Object,
-            _loggerMock.Object);
+            _loggerMock.Object,
+            _teamServiceMock.Object,
+            _mediaServiceMock.Object);
     }
 
     [Fact]

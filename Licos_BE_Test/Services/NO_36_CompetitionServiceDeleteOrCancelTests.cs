@@ -17,6 +17,8 @@ public class NO_36_CompetitionServiceDeleteOrCancelTests
     private readonly Mock<ICompetitionRepository> _competitionRepositoryMock;
     private readonly Mock<INotificationService> _notificationServiceMock;
     private readonly Mock<ILogger<CompetitionService>> _loggerMock;
+    private readonly Mock<ITeamService> _teamServiceMock;
+    private readonly Mock<IMediaService> _mediaServiceMock;
     private readonly CompetitionService _service;
 
     public NO_36_CompetitionServiceDeleteOrCancelTests()
@@ -24,11 +26,15 @@ public class NO_36_CompetitionServiceDeleteOrCancelTests
         _competitionRepositoryMock = new Mock<ICompetitionRepository>();
         _notificationServiceMock = new Mock<INotificationService>();
         _loggerMock = new Mock<ILogger<CompetitionService>>();
+        _teamServiceMock = new Mock<ITeamService>();
+        _mediaServiceMock = new Mock<IMediaService>();
 
         _service = new CompetitionService(
             _competitionRepositoryMock.Object,
             _notificationServiceMock.Object,
-            _loggerMock.Object);
+            _loggerMock.Object,
+            _teamServiceMock.Object,
+            _mediaServiceMock.Object);
     }
 
     [Fact]

@@ -135,10 +135,14 @@ public sealed class CompetitionServiceConcurrencyIntegrationTests(SqlServerConcu
             .Returns(Task.CompletedTask);
 
         var logger = new Mock<ILogger<CompetitionService>>();
+        var teamService = new Mock<ITeamService>();
+        var mediaService = new Mock<IMediaService>();
         return new CompetitionService(
             new CompetitionRepository(db),
             notification.Object,
-            logger.Object);
+            logger.Object,
+            teamService.Object,
+            mediaService.Object);
     }
 
     private async Task<(Guid CompetitionId, Guid ActorUserId)> SeedDraftLikeOnlyCompetitionAsync()

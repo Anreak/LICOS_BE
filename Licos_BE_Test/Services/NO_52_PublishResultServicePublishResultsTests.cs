@@ -1,6 +1,7 @@
 ﻿using FluentAssertions;
 using licos_be.Constants;
 using licos_be.Interfaces.IRepositories;
+using licos_be.Interfaces.IServices;
 using licos_be.Models;
 using licos_be.Services;
 using Microsoft.Data.Sqlite;
@@ -301,7 +302,12 @@ public class PublishResultServiceTests
         LicosDbContext context,
         Mock<IScoreFinalizationRepository> repositoryMock)
     {
-        return new PublishResultService(context, repositoryMock.Object, new Mock<ILogger<PublishResultService>>().Object);
+        var notificationServiceMock = new Mock<INotificationService>();
+        return new PublishResultService(
+            context,
+            repositoryMock.Object,
+            notificationServiceMock.Object,
+            new Mock<ILogger<PublishResultService>>().Object);
     }
 
     private static async Task InsertCompetitionAsync(SqliteConnection connection, Competition competition)

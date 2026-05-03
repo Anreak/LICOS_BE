@@ -241,11 +241,15 @@ public class NO_35_CompetitionServiceUpdateCompetitionSettingsTests
         competitionRepositoryMock = new Mock<ICompetitionRepository>();
         notificationServiceMock = new Mock<INotificationService>();
         loggerMock = new Mock<ILogger<CompetitionService>>();
+        var teamServiceMock = new Mock<ITeamService>();
+        var mediaServiceMock = new Mock<IMediaService>();
 
         return new CompetitionService(
             competitionRepositoryMock.Object,
             notificationServiceMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            teamServiceMock.Object,
+            mediaServiceMock.Object);
     }
 
     private static Competition CreateCompetition(

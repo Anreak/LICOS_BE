@@ -22,7 +22,14 @@ public class NO_25_CompetitionServiceRemoveParticipantTests
         var repositoryMock = new Mock<ICompetitionRepository>();
         var notificationServiceMock = new Mock<INotificationService>();
         var loggerMock = new Mock<ILogger<CompetitionService>>();
-        var service = new CompetitionService(repositoryMock.Object, notificationServiceMock.Object, loggerMock.Object);
+        var teamServiceMock = new Mock<ITeamService>();
+        var mediaServiceMock = new Mock<IMediaService>();
+        var service = new CompetitionService(
+            repositoryMock.Object,
+            notificationServiceMock.Object,
+            loggerMock.Object,
+            teamServiceMock.Object,
+            mediaServiceMock.Object);
 
         var request = new CompetitionParticipantRemoveRequest
         {
@@ -669,8 +676,15 @@ public class NO_25_CompetitionServiceRemoveParticipantTests
         repositoryMock = new Mock<ICompetitionRepository>();
         notificationServiceMock = new Mock<INotificationService>();
         loggerMock = new Mock<ILogger<CompetitionService>>();
+        var teamServiceMock = new Mock<ITeamService>();
+        var mediaServiceMock = new Mock<IMediaService>();
 
-        return new CompetitionService(repositoryMock.Object, notificationServiceMock.Object, loggerMock.Object);
+        return new CompetitionService(
+            repositoryMock.Object,
+            notificationServiceMock.Object,
+            loggerMock.Object,
+            teamServiceMock.Object,
+            mediaServiceMock.Object);
     }
 
     private static CompetitionService CreateService(
@@ -680,8 +694,15 @@ public class NO_25_CompetitionServiceRemoveParticipantTests
     {
         notificationServiceMock = new Mock<INotificationService>();
         loggerMock = new Mock<ILogger<CompetitionService>>();
+        var teamServiceMock = new Mock<ITeamService>();
+        var mediaServiceMock = new Mock<IMediaService>();
 
-        return new CompetitionService(repositoryMock.Object, notificationServiceMock.Object, loggerMock.Object);
+        return new CompetitionService(
+            repositoryMock.Object,
+            notificationServiceMock.Object,
+            loggerMock.Object,
+            teamServiceMock.Object,
+            mediaServiceMock.Object);
     }
 
     private static CompetitionService CreateService(
@@ -689,7 +710,14 @@ public class NO_25_CompetitionServiceRemoveParticipantTests
         Mock<INotificationService> notificationServiceMock,
         Mock<ILogger<CompetitionService>> loggerMock)
     {
-        return new CompetitionService(repositoryMock.Object, notificationServiceMock.Object, loggerMock.Object);
+        var teamServiceMock = new Mock<ITeamService>();
+        var mediaServiceMock = new Mock<IMediaService>();
+        return new CompetitionService(
+            repositoryMock.Object,
+            notificationServiceMock.Object,
+            loggerMock.Object,
+            teamServiceMock.Object,
+            mediaServiceMock.Object);
     }
 
     private static Mock<IDbContextTransaction> CreateTransactionMock()

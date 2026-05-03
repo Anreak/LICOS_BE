@@ -45,7 +45,12 @@ public class NO_51_SendSubmissionDeadlineRemindersTest
         { CallBase = true };
 
         _serviceMock
-            .Setup(x => x.SendReminder(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>()))
+            .Setup(x => x.SendReminder(
+                It.IsAny<Guid>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<DateTime>(),
+                It.IsAny<string?>()))
             .Returns(Task.CompletedTask);
     }
 
