@@ -1736,6 +1736,31 @@ public sealed class CompetitionService(
         var resumedStatus = previousStatus!;
         var normalizedNote = NullIfWhiteSpace(note);
         var now = DateTime.UtcNow;
+        var pausedAtSnapshot = competition.PausedAt;
+        var pauseDuration = TimeSpan.Zero;
+        var shiftedTimelineFields = new List<string>();
+        var timelineShiftApplied = false;
+
+        if (pausedAtSnapshot.HasValue)
+        {
+            var pausedAtUtc = EnsureUtc(pausedAtSnapshot.Value);
+            if (now > pausedAtUtc)
+            {
+                pauseDuration = now - pausedAtUtc;
+                timelineShiftApplied = ShiftPlanningTimelineAfterPause(
+                    competition,
+                    pausedAtUtc,
+                    pauseDuration,
+                    shiftedTimelineFields);
+            }
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Paused competition {CompetitionId} has null PausedAt. Continue will resume without timeline shift.",
+                competition.CompetitionId);
+        }
+
         competition.StatusCode = resumedStatus;
         competition.PreviousStatusCode = null;
         competition.PausedAt = null;
@@ -1753,6 +1778,10 @@ public sealed class CompetitionService(
             {
                 PreviousStatus = StatusPaused,
                 NewStatus = competition.StatusCode,
+                PauseStartedAt = pausedAtSnapshot,
+                PauseDurationSeconds = (long)Math.Floor(pauseDuration.TotalSeconds),
+                TimelineShiftApplied = timelineShiftApplied,
+                ShiftedTimelineFields = shiftedTimelineFields,
                 Note = normalizedNote
             }));
 
@@ -1767,6 +1796,122 @@ public sealed class CompetitionService(
             cancellationToken);
 
         return MapCompetition(competition);
+    }
+
+    private static bool ShiftPlanningTimelineAfterPause(
+        Competition competition,
+        DateTime pausedAtUtc,
+        TimeSpan pauseDuration,
+        ICollection<string> shiftedFieldNames)
+    {
+        if (pauseDuration <= TimeSpan.Zero)
+        {
+            return false;
+        }
+
+        var anyShifted = false;
+        anyShifted |= TryShiftDateTimeFieldAfterPause(
+            "RegistrationOpenAt",
+            competition.RegistrationOpenAt,
+            pausedAtUtc,
+            pauseDuration,
+            shiftedFieldNames,
+            out var shiftedRegistrationOpenAt);
+        competition.RegistrationOpenAt = shiftedRegistrationOpenAt;
+
+        anyShifted |= TryShiftDateTimeFieldAfterPause(
+            "RegistrationCloseAt",
+            competition.RegistrationCloseAt,
+            pausedAtUtc,
+            pauseDuration,
+            shiftedFieldNames,
+            out var shiftedRegistrationCloseAt);
+        competition.RegistrationCloseAt = shiftedRegistrationCloseAt;
+
+        anyShifted |= TryShiftDateTimeFieldAfterPause(
+            "SubmissionOpenAt",
+            competition.SubmissionOpenAt,
+            pausedAtUtc,
+            pauseDuration,
+            shiftedFieldNames,
+            out var shiftedSubmissionOpenAt);
+        competition.SubmissionOpenAt = shiftedSubmissionOpenAt;
+
+        anyShifted |= TryShiftDateTimeFieldAfterPause(
+            "SubmissionCloseAt",
+            competition.SubmissionCloseAt,
+            pausedAtUtc,
+            pauseDuration,
+            shiftedFieldNames,
+            out var shiftedSubmissionCloseAt);
+        competition.SubmissionCloseAt = shiftedSubmissionCloseAt;
+
+        anyShifted |= TryShiftDateTimeFieldAfterPause(
+            "ExpectedResultsPublishedAt",
+            competition.ExpectedResultsPublishedAt,
+            pausedAtUtc,
+            pauseDuration,
+            shiftedFieldNames,
+            out var shiftedExpectedResultsPublishedAt);
+        competition.ExpectedResultsPublishedAt = shiftedExpectedResultsPublishedAt;
+
+        anyShifted |= TryShiftNullableDateTimeFieldAfterPause(
+            "VotingOpenAt",
+            competition.VotingOpenAt,
+            pausedAtUtc,
+            pauseDuration,
+            shiftedFieldNames,
+            out var shiftedVotingOpenAt);
+        competition.VotingOpenAt = shiftedVotingOpenAt;
+
+        anyShifted |= TryShiftNullableDateTimeFieldAfterPause(
+            "VotingCloseAt",
+            competition.VotingCloseAt,
+            pausedAtUtc,
+            pauseDuration,
+            shiftedFieldNames,
+            out var shiftedVotingCloseAt);
+        competition.VotingCloseAt = shiftedVotingCloseAt;
+
+        return anyShifted;
+    }
+
+    private static bool TryShiftDateTimeFieldAfterPause(
+        string fieldName,
+        DateTime currentValue,
+        DateTime pausedAtUtc,
+        TimeSpan pauseDuration,
+        ICollection<string> shiftedFieldNames,
+        out DateTime shiftedValue)
+    {
+        if (currentValue <= pausedAtUtc)
+        {
+            shiftedValue = currentValue;
+            return false;
+        }
+
+        shiftedValue = currentValue.Add(pauseDuration);
+        shiftedFieldNames.Add(fieldName);
+        return true;
+    }
+
+    private static bool TryShiftNullableDateTimeFieldAfterPause(
+        string fieldName,
+        DateTime? currentValue,
+        DateTime pausedAtUtc,
+        TimeSpan pauseDuration,
+        ICollection<string> shiftedFieldNames,
+        out DateTime? shiftedValue)
+    {
+        if (!currentValue.HasValue || currentValue.Value <= pausedAtUtc)
+        {
+            shiftedValue = currentValue;
+            return false;
+        }
+
+        shiftedValue = currentValue.Value.Add(pauseDuration);
+        shiftedFieldNames.Add(fieldName);
+        return true;
     }
 
     private static bool TryNormalizeRequest(
