@@ -118,13 +118,33 @@ public sealed class AdminCompetitionStatusDemoServiceP0Tests
         GetString(plan, "RuleCode").Should().Be("R6_APPEAL_OPEN_TO_AWARDING");
     }
 
+    [Fact]
+    public void BuildTransitionPlan_AppealOpenReachedDeadline_WithUnresolvedAppeals_BlocksTransition()
+    {
+        var nowUtc = DateTime.UtcNow;
+        var plan = BuildTransitionPlan(
+            statusCode: "APPEAL_OPEN",
+            nowUtc: nowUtc,
+            votingOpenAt: null,
+            votingCloseAt: null,
+            resultsPublishedAt: nowUtc.AddDays(-3),
+            appealCloseAt: nowUtc.AddHours(-1),
+            unresolvedAppealCount: 3);
+
+        GetBool(plan, "IsSupported").Should().BeTrue();
+        GetString(plan, "NextStatusCode").Should().BeNull();
+        GetString(plan, "RuleCode").Should().Be("R6_APPEAL_OPEN_TO_AWARDING");
+        GetString(plan, "BlockingMessage").Should().NotBeNullOrWhiteSpace();
+    }
+
     private static object BuildTransitionPlan(
         string statusCode,
         DateTime nowUtc,
         DateTime? votingOpenAt,
         DateTime? votingCloseAt,
         DateTime? resultsPublishedAt,
-        DateTime? appealCloseAt)
+        DateTime? appealCloseAt,
+        int unresolvedAppealCount = 0)
     {
         var method = typeof(AdminCompetitionStatusDemoService)
             .GetMethod("BuildTransitionPlan", BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -141,6 +161,7 @@ public sealed class AdminCompetitionStatusDemoServiceP0Tests
                 resultsPublishedAt,
                 appealCloseAt,
                 3,                     // appealReceptionDays
+                unresolvedAppealCount,
                 nowUtc
             ])!;
     }

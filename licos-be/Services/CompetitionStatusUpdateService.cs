@@ -26,6 +26,9 @@ public sealed class CompetitionStatusUpdateService(
     private const string StatusAppealOpen = "APPEAL_OPEN";
     private const string StatusAwarding = "AWARDING";
     private const string StatusClosed = "CLOSED";
+    private const string AppealStatusProcessed = "PROCESSED";
+    private const string AppealStatusRejected = "REJECTED";
+    private const string AppealStatusClosed = "CLOSED";
 
     private const string FundingLab = "LAB";
     private const string MentorReviewPending = "PENDING";
@@ -72,6 +75,11 @@ public sealed class CompetitionStatusUpdateService(
                 x.SubmissionCloseAt,
                 x.ResultsPublishedAt,
                 x.AppealCloseAt,
+                _dbContext.AppealCases.Count(a =>
+                    a.CompetitionId == x.CompetitionId
+                    && a.StatusCode != AppealStatusProcessed
+                    && a.StatusCode != AppealStatusRejected
+                    && a.StatusCode != AppealStatusClosed),
                 x.CreatedByUserId,
                 x.CompetitionCode,
                 x.Title))
@@ -397,6 +405,11 @@ public sealed class CompetitionStatusUpdateService(
             return StatusTransitionDecision.NoTransition();
         }
 
+        if (candidate.UnresolvedAppealCount > 0)
+        {
+            return StatusTransitionDecision.NoTransition();
+        }
+
         return StatusTransitionDecision.Transition(StatusAwarding, "R6_APPEAL_OPEN_TO_AWARDING");
     }
 
@@ -450,6 +463,7 @@ public sealed class CompetitionStatusUpdateService(
         DateTime SubmissionCloseAt,
         DateTime? ResultsPublishedAt,
         DateTime? AppealCloseAt,
+        int UnresolvedAppealCount,
         Guid CreatedByUserId,
         string CompetitionCode,
         string Title);

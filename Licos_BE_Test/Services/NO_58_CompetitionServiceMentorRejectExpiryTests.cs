@@ -1,6 +1,7 @@
 using FluentAssertions;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
 using licos_be.Services;
@@ -76,12 +77,14 @@ public class NO_58_CompetitionServiceMentorRejectExpiryTests
     {
         competitionRepositoryMock = new Mock<ICompetitionRepository>();
         notificationServiceMock = new Mock<INotificationService>();
+        var participantRepositoryMock = new Mock<IParticipantRepository>();
         var loggerMock = new Mock<ILogger<CompetitionService>>();
         var teamServiceMock = new Mock<ITeamService>();
         var mediaServiceMock = new Mock<IMediaService>();
 
         return new CompetitionService(
             competitionRepositoryMock.Object,
+            participantRepositoryMock.Object,
             notificationServiceMock.Object,
             loggerMock.Object,
             teamServiceMock.Object,

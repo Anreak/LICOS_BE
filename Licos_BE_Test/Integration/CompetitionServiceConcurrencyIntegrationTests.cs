@@ -139,6 +139,7 @@ public sealed class CompetitionServiceConcurrencyIntegrationTests(SqlServerConcu
         var mediaService = new Mock<IMediaService>();
         return new CompetitionService(
             new CompetitionRepository(db),
+            new ParticipantRepository(db),
             notification.Object,
             logger.Object,
             teamService.Object,

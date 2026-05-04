@@ -67,6 +67,41 @@ public sealed class CompetitionWorkflowActionRequest
     public string? Note { get; init; }
 }
 
+public sealed class CompetitionForceCloseAppealsProceedRequest
+{
+    public string? Reason { get; init; }
+}
+
+public sealed class CompetitionForceCloseAppealsResult
+{
+    public Guid CompetitionId { get; init; }
+
+    public string PreviousStatus { get; init; } = string.Empty;
+
+    public int ForceClosedAppealCount { get; init; }
+}
+
+public sealed class CompetitionForceCloseAppealsProceedResponse
+{
+    public Guid CompetitionId { get; init; }
+
+    public string PreviousStatus { get; init; } = string.Empty;
+
+    public string CurrentStatus { get; init; } = string.Empty;
+
+    public int ForceClosedAppealCount { get; init; }
+
+    public bool TransitionApplied { get; init; }
+
+    public string? RuleCode { get; init; }
+
+    public string? WarningCode { get; init; }
+
+    public string? WarningMessage { get; init; }
+
+    public DateTime OccurredAtUtc { get; init; }
+}
+
 public sealed class ScoringCriteriaReplaceRequest
 {
     public IReadOnlyCollection<ScoringCriterionUpsertRequest> Criteria { get; init; } = [];

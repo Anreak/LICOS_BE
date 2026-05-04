@@ -128,6 +128,10 @@ public interface ICompetitionRepository
         Guid teamId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<AppealCase>> GetUnresolvedAppealCasesAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
     Task<(Guid TeamId, string TeamName, byte TeamStatus)?> GetUserTeamInfoAsync(
         Guid competitionId,
         Guid userId,
@@ -191,6 +195,8 @@ public interface ICompetitionRepository
     void AddAuditLog(AuditLog auditLog);
     Task<IReadOnlyCollection<AuditLog>> GetAuditLogEntitiesAsync(Guid competitionId, CancellationToken cancellationToken);
     void RemoveAuditLogs(IEnumerable<AuditLog> auditLogs);
+
+    void AddAppealEvents(IEnumerable<AppealEvent> appealEvents);
 
     void AddOrganizerJudgeAssignments(IEnumerable<CompetitionOrganizerJudge> assignments);
 

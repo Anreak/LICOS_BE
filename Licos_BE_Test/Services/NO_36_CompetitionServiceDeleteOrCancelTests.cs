@@ -3,6 +3,7 @@ using System.Text.Json;
 using FluentAssertions;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
 using licos_be.Services;
@@ -15,6 +16,7 @@ namespace Licos_BE_Test.Services;
 public class NO_36_CompetitionServiceDeleteOrCancelTests
 {
     private readonly Mock<ICompetitionRepository> _competitionRepositoryMock;
+    private readonly Mock<IParticipantRepository> _participantRepositoryMock;
     private readonly Mock<INotificationService> _notificationServiceMock;
     private readonly Mock<ILogger<CompetitionService>> _loggerMock;
     private readonly Mock<ITeamService> _teamServiceMock;
@@ -24,6 +26,7 @@ public class NO_36_CompetitionServiceDeleteOrCancelTests
     public NO_36_CompetitionServiceDeleteOrCancelTests()
     {
         _competitionRepositoryMock = new Mock<ICompetitionRepository>();
+        _participantRepositoryMock = new Mock<IParticipantRepository>();
         _notificationServiceMock = new Mock<INotificationService>();
         _loggerMock = new Mock<ILogger<CompetitionService>>();
         _teamServiceMock = new Mock<ITeamService>();
@@ -31,6 +34,7 @@ public class NO_36_CompetitionServiceDeleteOrCancelTests
 
         _service = new CompetitionService(
             _competitionRepositoryMock.Object,
+            _participantRepositoryMock.Object,
             _notificationServiceMock.Object,
             _loggerMock.Object,
             _teamServiceMock.Object,

@@ -684,6 +684,21 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<AppealCase>> GetUnresolvedAppealCasesAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.AppealCases
+            .Include(x => x.RequesterUser)
+            .Include(x => x.OfficialScore)
+            .Where(x =>
+                x.CompetitionId == competitionId
+                && x.StatusCode != "PROCESSED"
+                && x.StatusCode != "REJECTED"
+                && x.StatusCode != "CLOSED")
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<(Guid TeamId, string TeamName, byte TeamStatus)?> GetUserTeamInfoAsync(
         Guid competitionId,
         Guid userId,
@@ -892,6 +907,11 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
     public void RemoveAuditLogs(IEnumerable<AuditLog> auditLogs)
     {
         _dbContext.AuditLogs.RemoveRange(auditLogs);
+    }
+
+    public void AddAppealEvents(IEnumerable<AppealEvent> appealEvents)
+    {
+        _dbContext.AppealEvents.AddRange(appealEvents);
     }
 
     public void AddOrganizerJudgeAssignments(IEnumerable<CompetitionOrganizerJudge> assignments)

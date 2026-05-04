@@ -191,6 +191,23 @@ public class CompetitionStatusUpdateServiceP0Tests
         GetDecisionValue(decision, "RuleCode").Should().Be("R6_APPEAL_OPEN_TO_AWARDING");
     }
 
+    [Fact]
+    public void EvaluateTransition_AppealOpenDeadlineReached_WithUnresolvedAppeals_NoTransition()
+    {
+        var nowUtc = DateTime.UtcNow;
+        var candidate = CreateCandidate(
+            statusCode: "APPEAL_OPEN",
+            nowUtc: nowUtc,
+            resultsPublishedAt: nowUtc.AddDays(-2),
+            appealCloseAt: nowUtc.AddHours(-1),
+            unresolvedAppealCount: 2);
+
+        var decision = EvaluateTransition(candidate, nowUtc);
+
+        GetDecisionValue(decision, "NextStatusCode").Should().BeNull();
+        GetDecisionValue(decision, "WarningCode").Should().BeNull();
+    }
+
     private static object CreateCandidate(
         string statusCode,
         DateTime nowUtc,
@@ -198,7 +215,8 @@ public class CompetitionStatusUpdateServiceP0Tests
         DateTime? appealCloseAt,
         string fundingSourceCode = "LAB",
         string mentorReviewStatusCode = "PENDING",
-        DateTime? registrationOpenAt = null)
+        DateTime? registrationOpenAt = null,
+        int unresolvedAppealCount = 0)
     {
         var candidateType = typeof(CompetitionStatusUpdateService)
             .GetNestedType("CompetitionStatusCandidate", BindingFlags.NonPublic)!;
@@ -214,6 +232,7 @@ public class CompetitionStatusUpdateServiceP0Tests
             nowUtc.AddDays(-5),  // SubmissionCloseAt
             resultsPublishedAt,
             appealCloseAt,
+            unresolvedAppealCount,
             Guid.NewGuid(),
             "COMP-TEST",
             "Competition Test")!;

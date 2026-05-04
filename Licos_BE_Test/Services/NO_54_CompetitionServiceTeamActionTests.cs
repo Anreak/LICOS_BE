@@ -3,6 +3,7 @@ using licos_be.Constants;
 using licos_be.DTOs;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
 using licos_be.Services;
@@ -409,11 +410,13 @@ public class NO_54_CompetitionServiceTeamActionTests
         repositoryMock = new Mock<ICompetitionRepository>();
         notificationServiceMock = new Mock<INotificationService>();
         loggerMock = new Mock<ILogger<CompetitionService>>();
+        var participantRepositoryMock = new Mock<IParticipantRepository>();
         var teamServiceMock = new Mock<ITeamService>();
         var mediaServiceMock = new Mock<IMediaService>();
 
         return new CompetitionService(
             repositoryMock.Object,
+            participantRepositoryMock.Object,
             notificationServiceMock.Object,
             loggerMock.Object,
             teamServiceMock.Object,
@@ -427,11 +430,13 @@ public class NO_54_CompetitionServiceTeamActionTests
     {
         notificationServiceMock = new Mock<INotificationService>();
         loggerMock = new Mock<ILogger<CompetitionService>>();
+        var participantRepositoryMock = new Mock<IParticipantRepository>();
         var teamServiceMock = new Mock<ITeamService>();
         var mediaServiceMock = new Mock<IMediaService>();
 
         return new CompetitionService(
             repositoryMock.Object,
+            participantRepositoryMock.Object,
             notificationServiceMock.Object,
             loggerMock.Object,
             teamServiceMock.Object,
@@ -443,10 +448,12 @@ public class NO_54_CompetitionServiceTeamActionTests
         Mock<INotificationService> notificationServiceMock,
         Mock<ILogger<CompetitionService>> loggerMock)
     {
+        var participantRepositoryMock = new Mock<IParticipantRepository>();
         var teamServiceMock = new Mock<ITeamService>();
         var mediaServiceMock = new Mock<IMediaService>();
         return new CompetitionService(
             repositoryMock.Object,
+            participantRepositoryMock.Object,
             notificationServiceMock.Object,
             loggerMock.Object,
             teamServiceMock.Object,

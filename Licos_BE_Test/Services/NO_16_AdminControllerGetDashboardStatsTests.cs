@@ -6,6 +6,7 @@ using licos_be.DTOs.Admin;
 using licos_be.Interfaces.IServices;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
+using licos_be.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -43,10 +44,10 @@ public class NO_16_AdminControllerGetDashboardStatsTests
         context.AppealCases.Add(new AppealCase { AppealCaseId = Guid.NewGuid(), StatusCode = "OPEN" });
         await context.SaveChangesAsync();
 
+        var notificationServiceMock = new Mock<INotificationService>();
         var controller = new AdminController(
-            context,
+            new AdminService(context, notificationServiceMock.Object),
             new Mock<IAdminCompetitionStatusDemoService>().Object,
-            new Mock<INotificationService>().Object,
             new Mock<ILogger<AdminController>>().Object);
 
         // Act

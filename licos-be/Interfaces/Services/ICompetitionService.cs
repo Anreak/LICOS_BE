@@ -127,4 +127,10 @@ public interface ICompetitionService
         Guid currentUserId,
         string? note,
         CancellationToken cancellationToken);
+
+    Task<CompetitionForceCloseAppealsResult> ForceCloseAppealsForProceedAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        CompetitionForceCloseAppealsProceedRequest request,
+        CancellationToken cancellationToken);
 }

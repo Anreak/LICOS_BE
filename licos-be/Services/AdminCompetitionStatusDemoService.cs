@@ -68,7 +68,12 @@ public sealed class AdminCompetitionStatusDemoService(
                 VotingCloseAt = x.VotingCloseAt,
                 ResultsPublishedAt = x.ResultsPublishedAt,
                 AppealCloseAt = x.AppealCloseAt,
-                AppealReceptionDays = x.AppealReceptionDays
+                AppealReceptionDays = x.AppealReceptionDays,
+                UnresolvedAppealCount = _dbContext.AppealCases.Count(a =>
+                    a.CompetitionId == x.CompetitionId
+                    && a.StatusCode != "PROCESSED"
+                    && a.StatusCode != "REJECTED"
+                    && a.StatusCode != "CLOSED")
             })
             .ToListAsync(cancellationToken);
 
@@ -85,6 +90,7 @@ public sealed class AdminCompetitionStatusDemoService(
                     resultsPublishedAt: row.ResultsPublishedAt,
                     appealCloseAt: row.AppealCloseAt,
                     appealReceptionDays: row.AppealReceptionDays,
+                    unresolvedAppealCount: row.UnresolvedAppealCount,
                     nowUtc: nowUtc);
 
                 return new AdminCompetitionStatusDemoItemDto
@@ -147,6 +153,13 @@ public sealed class AdminCompetitionStatusDemoService(
             resultsPublishedAt: competition.ResultsPublishedAt,
             appealCloseAt: competition.AppealCloseAt,
             appealReceptionDays: competition.AppealReceptionDays,
+            unresolvedAppealCount: await _dbContext.AppealCases
+                .CountAsync(a =>
+                    a.CompetitionId == competition.CompetitionId
+                    && a.StatusCode != "PROCESSED"
+                    && a.StatusCode != "REJECTED"
+                    && a.StatusCode != "CLOSED",
+                    cancellationToken),
             nowUtc: nowUtc);
 
         if (!plan.IsSupported)
@@ -332,6 +345,7 @@ public sealed class AdminCompetitionStatusDemoService(
         DateTime? resultsPublishedAt,
         DateTime? appealCloseAt,
         int? appealReceptionDays,
+        int unresolvedAppealCount,
         DateTime nowUtc)
     {
         var status = string.IsNullOrWhiteSpace(statusCode)
@@ -465,6 +479,18 @@ public sealed class AdminCompetitionStatusDemoService(
                     BlockingMessage: null);
             }
 
+            if (unresolvedAppealCount > 0)
+            {
+                return new TransitionPlan(
+                    IsSupported: true,
+                    RuleCode: "R6_APPEAL_OPEN_TO_AWARDING",
+                    NextStatusCode: null,
+                    ThresholdUtc: appealCloseAt,
+                    ShiftSeconds: 0,
+                    Message: "APPEAL_OPEN đã quá hạn nhưng vẫn còn appeal chưa xử lý nên scheduler chưa thể chuyển sang AWARDING.",
+                    BlockingMessage: $"Còn {unresolvedAppealCount} appeal chưa xử lý. Hãy xử lý appeal hoặc dùng thao tác force close trước khi proceed.");
+            }
+
             var shiftSeconds = CalculateShiftSeconds(nowUtc, appealCloseAt.Value);
             var blockingMessage = shiftSeconds > 0 && !appealReceptionDays.HasValue
                 ? "Không thể cưỡng tiến APPEAL_OPEN vì AppealReceptionDays đang null; theo cấu hình demo chỉ được dịch ResultsPublishedAt/AppealCloseAt khi có AppealReceptionDays."
@@ -517,6 +543,7 @@ public sealed class AdminCompetitionStatusDemoService(
         public DateTime? ResultsPublishedAt { get; init; }
         public DateTime? AppealCloseAt { get; init; }
         public int? AppealReceptionDays { get; init; }
+        public int UnresolvedAppealCount { get; init; }
     }
 
     private sealed record TransitionPlan(

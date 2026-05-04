@@ -653,6 +653,59 @@ public sealed class CompetitionsController(
         }
     }
 
+    [HttpPost("{competitionId:guid}/force-close-appeals-proceed")]
+    [Authorize(Roles = RoleOrganizer)]
+    public async Task<ActionResult<CompetitionForceCloseAppealsProceedResponse>> ForceCloseAppealsAndProceedAsync(
+        Guid competitionId,
+        [FromBody] CompetitionForceCloseAppealsProceedRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var closeResult = await _competitionService.ForceCloseAppealsForProceedAsync(
+                competitionId,
+                currentUserId,
+                request,
+                cancellationToken);
+
+            var updateSummary = await _competitionStatusUpdateService.UpdateCompetitionStatusesAsync(
+                cancellationToken,
+                competitionId);
+            var detail = updateSummary.Details.FirstOrDefault(x => x.CompetitionId == competitionId);
+            var latestCompetition = await _competitionService.GetByIdAsync(competitionId, cancellationToken);
+
+            return Ok(new CompetitionForceCloseAppealsProceedResponse
+            {
+                CompetitionId = competitionId,
+                PreviousStatus = closeResult.PreviousStatus,
+                CurrentStatus = latestCompetition.StatusCode,
+                ForceClosedAppealCount = closeResult.ForceClosedAppealCount,
+                TransitionApplied = detail?.Transitioned ?? false,
+                RuleCode = detail?.RuleCode,
+                WarningCode = detail?.WarningCode,
+                WarningMessage = detail?.WarningMessage,
+                OccurredAtUtc = DateTime.UtcNow
+            });
+        }
+        catch (CompetitionServiceException ex) when (ex.StatusCode == StatusCodes.Status403Forbidden)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+        }
+        catch (CompetitionServiceException ex)
+        {
+            return HandleServiceException(ex);
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDbUpdateException(ex, "Không thể force close appeals và chuyển tiếp trạng thái cuộc thi.");
+        }
+    }
+
     [HttpPost("internal/status-update-cycle")]
     [Authorize(Roles = RoleAdmin + "," + RoleMentor)]
     public async Task<ActionResult<CompetitionStatusUpdateSummary>> TriggerStatusUpdateCycleAsync(

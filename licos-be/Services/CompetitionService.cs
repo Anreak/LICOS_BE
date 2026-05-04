@@ -63,6 +63,10 @@ public sealed class CompetitionService(
     private const string ParticipantWithdrawn = "WITHDRAWN";
     private const string ParticipantDisqualified = "DISQUALIFIED";
 
+    private const string AppealStatusProcessed = "PROCESSED";
+    private const string AppealStatusRejected = "REJECTED";
+    private const string AppealStatusClosed = "CLOSED";
+
     private const string TeamActionSuspend = "SUSPEND_TEAM";
     private const string TeamActionRemove = "REMOVE_TEAM";
 
@@ -1805,6 +1809,149 @@ public sealed class CompetitionService(
             cancellationToken);
 
         return MapCompetition(competition);
+    }
+
+    public async Task<CompetitionForceCloseAppealsResult> ForceCloseAppealsForProceedAsync(
+        Guid competitionId,
+        Guid currentUserId,
+        CompetitionForceCloseAppealsProceedRequest request,
+        CancellationToken cancellationToken)
+    {
+        var reason = NullIfWhiteSpace(request.Reason);
+        if (reason is null)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status400BadRequest,
+                "Lý do force close appeals là bắt buộc.");
+        }
+
+        if (reason.Length > 1000)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status400BadRequest,
+                "Lý do force close appeals không được vượt quá 1000 ký tự.");
+        }
+
+        var competition = await _competitionRepository.GetCompetitionAsync(competitionId, cancellationToken);
+        if (competition is null)
+        {
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound);
+        }
+
+        if (competition.CreatedByUserId != currentUserId)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status403Forbidden,
+                "Chỉ organizer tạo cuộc thi mới được phép force close appeals.");
+        }
+
+        if (!string.Equals(competition.StatusCode, StatusAppealOpen, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Chỉ có thể force close appeals khi cuộc thi đang ở trạng thái APPEAL_OPEN.");
+        }
+
+        if (!competition.AppealCloseAt.HasValue)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Không thể force close appeals vì cuộc thi chưa có mốc AppealCloseAt.");
+        }
+
+        var now = DateTime.UtcNow;
+        var appealCloseAtUtc = EnsureUtc(competition.AppealCloseAt.Value);
+        if (now < appealCloseAtUtc)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Chỉ được force close appeals khi đã qua thời điểm AppealCloseAt.");
+        }
+
+        var unresolvedAppeals = await _competitionRepository.GetUnresolvedAppealCasesAsync(
+            competitionId,
+            cancellationToken);
+        if (unresolvedAppeals.Count == 0)
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Không còn appeal chưa xử lý để force close.");
+        }
+
+        var summaryReason = $"Force-close bởi organizer sau hạn appeal: {reason}";
+        var appealEvents = new List<AppealEvent>(unresolvedAppeals.Count);
+        foreach (var appeal in unresolvedAppeals)
+        {
+            appeal.StatusCode = AppealStatusRejected;
+            appeal.ResolutionSummary = summaryReason;
+            appeal.ResolvedAt = now;
+            appeal.ClosedAt = now;
+            appeal.UpdatedAt = now;
+
+            appealEvents.Add(new AppealEvent
+            {
+                AppealEventId = Guid.NewGuid(),
+                AppealCaseId = appeal.AppealCaseId,
+                EventTypeCode = AppealStatusRejected,
+                EventByUserId = currentUserId,
+                EventAt = now,
+                EventNote = summaryReason,
+                OldValue = appeal.OfficialScore?.FinalScore.ToString(),
+                NewValue = appeal.OfficialScore?.FinalScore.ToString()
+            });
+        }
+
+        _competitionRepository.AddAppealEvents(appealEvents);
+        _competitionRepository.AddAuditLog(BuildAuditLog(
+            actorUserId: currentUserId,
+            actionCode: "COMPETITION_APPEALS_FORCE_CLOSED",
+            entityId: competitionId,
+            competitionId: competitionId,
+            details: new
+            {
+                Reason = reason,
+                ForceClosedAppealCount = unresolvedAppeals.Count,
+                AppealCaseIds = unresolvedAppeals.Select(x => x.AppealCaseId).Take(50).ToList(),
+                RemainingIdsTruncated = unresolvedAppeals.Count > 50
+            }));
+
+        await _competitionRepository.SaveChangesAsync(cancellationToken);
+
+        var notifiedRequesterIds = unresolvedAppeals
+            .Select(x => x.RequesterUserId)
+            .Where(x => x != Guid.Empty)
+            .Distinct()
+            .ToList();
+        foreach (var requesterUserId in notifiedRequesterIds)
+        {
+            try
+            {
+                await _notificationService.NotifyAsync(
+                    requesterUserId,
+                    NotificationTypes.SystemAlert,
+                    new Dictionary<string, string>
+                    {
+                        ["title"] = "Khiếu nại đã được đóng cưỡng bức",
+                        ["message"] = $"Khiếu nại của bạn tại cuộc thi {competition.CompetitionCode} - {competition.Title} đã được organizer đóng cưỡng bức sau hạn với lý do: {reason}",
+                        ["CompetitionName"] = competition.Title
+                    });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Failed to send force-close appeal notification. CompetitionId={CompetitionId}, RequesterUserId={RequesterUserId}",
+                    competitionId,
+                    requesterUserId);
+            }
+        }
+
+        return new CompetitionForceCloseAppealsResult
+        {
+            CompetitionId = competitionId,
+            PreviousStatus = competition.StatusCode,
+            ForceClosedAppealCount = unresolvedAppeals.Count
+        };
     }
 
     private static bool ShiftPlanningTimelineAfterPause(
