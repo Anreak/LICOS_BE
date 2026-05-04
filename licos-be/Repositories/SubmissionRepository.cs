@@ -1,4 +1,5 @@
-﻿using licos_be.DTOs.Score;
+﻿using licos_be.Constants;
+using licos_be.DTOs.Score;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Models;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,12 @@ namespace licos_be.Repositories
 
         public async Task<List<SubmissionListDto>> GetSubmissionList(Guid competitionId, Guid organizerUserId)
         {
+            var competitionOwnerId = await _context.Competitions
+                .Where(c => c.CompetitionId == competitionId)
+                .Select(c => c.CreatedByUserId)
+                .FirstOrDefaultAsync();
+
+            var isOwner = competitionOwnerId == organizerUserId;
 
             var submissions = await _context.Submissions
                 .Where(s => s.CompetitionId == competitionId)
@@ -56,8 +63,54 @@ namespace licos_be.Repositories
                         .Count(j => j.CompetitionId == competitionId),
 
                     TotalJudgesGraded = _context.JudgeScoreSheets
-                        .Count(j => j.SubmissionId == s.SubmissionId && j.IsFinalized)
-                        }).ToListAsync();
+                        .Count(j => j.SubmissionId == s.SubmissionId && j.IsFinalized),
+
+                    IsCompetitionOwner = isOwner,
+
+                    ParticipantStatusCode = s.TeamId != null
+                    ? _context.CompetitionParticipants
+                        .Where(p => p.CompetitionId == competitionId
+                            && s.Team.TeamMembers
+                                .Where(tm => tm.State)
+                                .Select(tm => tm.UserId)
+                                .Contains(p.UserId))
+                        .Any(p =>
+                            p.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified ||
+                            p.RegistrationStatusCode == ParticipantRegistrationStatus.Withdrawn)
+                        ? ParticipantRegistrationStatus.Disqualified
+                        : ParticipantRegistrationStatus.Approved
+                    : s.CompetitionParticipant!.RegistrationStatusCode,
+
+                    IsBlocked =
+                // Submission bị block
+                s.StatusCode == SubmissionStatus.Disqualified ||
+                s.StatusCode == SubmissionStatus.Withdrawn ||
+
+                // Team bị block
+                (
+                    s.TeamId != null &&
+                    _context.CompetitionParticipants
+                        .Where(p => p.CompetitionId == competitionId &&
+                                    s.Team.TeamMembers
+                                        .Where(tm => tm.State)
+                                        .Select(tm => tm.UserId)
+                                        .Contains(p.UserId))
+                        .Any(p =>
+                            p.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified ||
+                            p.RegistrationStatusCode == ParticipantRegistrationStatus.Withdrawn)
+                )
+
+                ||
+
+                // Cá nhân bị block
+                (
+                    s.TeamId == null &&
+                    (
+                        s.CompetitionParticipant!.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified ||
+                        s.CompetitionParticipant!.RegistrationStatusCode == ParticipantRegistrationStatus.Withdrawn
+                    )
+                )
+                }).ToListAsync();
 
             return submissions;
         }

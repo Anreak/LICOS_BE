@@ -918,6 +918,10 @@ public partial class LicosDbContext : DbContext
             entity.HasOne(d => d.UpdatedByUser).WithMany(p => p.PublicPostUpdatedByUsers)
                 .HasForeignKey(d => d.UpdatedByUserId)
                 .HasConstraintName("FK_PublicPosts_UpdatedByUser");
+
+            entity.HasOne(d => d.CoverMedia).WithMany(p => p.PublicPosts)
+                .HasForeignKey(d => d.CoverMediaId)
+                .HasConstraintName("FK_PublicPosts_Media_CoverMediaId");
         });
 
         modelBuilder.Entity<ScoringCriterion>(entity =>

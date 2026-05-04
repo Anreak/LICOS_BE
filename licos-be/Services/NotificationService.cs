@@ -578,4 +578,177 @@ public class NotificationService : INotificationService
             }
         }
     }
+
+    public async Task SendJudgeReminderForCompetition(Guid competitionId, Guid requesterId)
+    {
+        var now = DateTime.UtcNow;
+
+        var competition = await _context.Competitions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.CompetitionId == competitionId);
+
+        if (competition == null)
+            throw new Exception("Không tìm thấy cuộc thi");
+
+        if (competition.CreatedByUserId != requesterId)
+            throw new Exception("Chỉ người tạo cuộc thi mới được gửi nhắc nhở");
+
+        if (competition.ExpectedResultsPublishedAt == null)
+            throw new Exception("Chưa có hạn công bố kết quả");
+
+        var tz = TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time");
+        var deadlineLocal = TimeZoneInfo.ConvertTimeFromUtc(
+            competition.ExpectedResultsPublishedAt,
+            tz
+        );
+
+        // 1. Lấy submission
+        var submissions = await GetValidSubmissions(competitionId)
+            .Select(s => new
+            {
+                s.SubmissionId,
+                s.Title,
+                OwnerName = s.TeamId != null
+                    ? s.Team.TeamName
+                    : s.CompetitionParticipant!.User.FullName
+            })
+            .ToListAsync();
+
+        if (!submissions.Any())
+            return;
+
+        var allSubmissionIds = submissions.Select(s => s.SubmissionId).ToList();
+
+        // 2. Lấy danh sách judge
+        var judgeIds = await _context.CompetitionOrganizerJudges
+            .Where(j => j.CompetitionId == competitionId)
+            .Select(j => j.OrganizerUserId)
+            .ToListAsync();
+
+        if (!judgeIds.Any())
+            return;
+
+
+        // 3. Lấy toàn bộ score đã chấm 
+        var gradedData = await _context.JudgeScoreSheets
+            .AsNoTracking()
+            .Where(x =>
+                x.CompetitionId == competitionId &&
+                x.IsFinalized)
+            .Select(x => new
+            {
+                x.JudgeUserId,
+                x.SubmissionId
+            })
+            .Distinct()
+            .ToListAsync();
+
+        // group theo judge
+        var gradedLookup = gradedData
+            .GroupBy(x => x.JudgeUserId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(x => x.SubmissionId).ToHashSet()
+            );
+
+        // 4. Anti-spam (10 phút)
+        var notificationType = $"JGR:{competitionId:N}";
+
+        var recentSent = await _context.Notifications
+            .Where(n =>
+                n.Type == notificationType &&
+                n.CreatedAt > now.AddMinutes(-10))
+            .AnyAsync();
+
+        if (recentSent)
+            throw new Exception("Bạn vừa gửi nhắc nhở gần đây. Vui lòng thử lại sau.");
+
+        // 5. Build payload
+        var payloads = new List<(Guid userId, Dictionary<string, string> data)>();
+
+        foreach (var judgeId in judgeIds)
+        {
+            var gradedSet = gradedLookup.ContainsKey(judgeId)
+                ? gradedLookup[judgeId]
+                : new HashSet<Guid>();
+
+            var ungraded = submissions
+                .Where(s => !gradedSet.Contains(s.SubmissionId))
+                .ToList();
+
+            if (!ungraded.Any())
+                continue;
+
+            // LIMIT list (max 5)
+            var top = ungraded.Take(5).ToList();
+            var more = ungraded.Count - top.Count;
+
+            var listText = string.Join("\n",
+                top.Select(s =>
+                    $"{s.Title} ({s.OwnerName})"
+                ));
+
+            if (more > 0)
+            {
+                listText += $"\n... và {more} bài khác";
+            }
+
+            var message =
+                $"Bạn còn {ungraded.Count} bài chưa chấm trong \"{competition.Title}\":\n\n" +
+                $"{listText}\n\n" +
+                $"Hạn công bố: {deadlineLocal:yyyy-MM-dd HH:mm} (GMT+7)";
+
+            payloads.Add((
+                judgeId,
+                new Dictionary<string, string>
+                {
+                    ["title"] = "Nhắc nhở chấm điểm",
+                    ["message"] = message,
+                    ["CompetitionName"] = competition.Title,
+                    ["Remaining"] = ungraded.Count.ToString(),
+                    ["Deadline"] = deadlineLocal.ToString("yyyy-MM-dd HH:mm"),
+                }
+            ));
+        }
+
+        if (!payloads.Any())
+            return;
+
+        // 6. Gửi bulk 
+        await NotifyBulkAsync(payloads, notificationType, sendEmail: true);
+    }
+
+    private IQueryable<Submission> GetValidSubmissions(Guid competitionId)
+    {
+        return _context.Submissions
+            .Where(s =>
+                s.CompetitionId == competitionId &&
+
+                s.StatusCode != SubmissionStatus.Disqualified &&
+                s.StatusCode != SubmissionStatus.Withdrawn &&
+
+                (
+                    s.TeamId == null ||
+                    !_context.CompetitionParticipants
+                        .Where(p => p.CompetitionId == competitionId &&
+                                    s.Team.TeamMembers
+                                        .Where(tm => tm.State)
+                                        .Select(tm => tm.UserId)
+                                        .Contains(p.UserId))
+                        .Any(p =>
+                            p.RegistrationStatusCode == ParticipantRegistrationStatus.Disqualified ||
+                            p.RegistrationStatusCode == ParticipantRegistrationStatus.Withdrawn)
+                )
+
+                &&
+
+                (
+                    s.TeamId != null ||
+                    (
+                        s.CompetitionParticipant!.RegistrationStatusCode != ParticipantRegistrationStatus.Disqualified &&
+                        s.CompetitionParticipant!.RegistrationStatusCode != ParticipantRegistrationStatus.Withdrawn
+                    )
+                )
+            );
+    }
 }

@@ -3,6 +3,7 @@ using licos_be.Constants;
 using licos_be.DTOs;
 using licos_be.Interfaces.IRepositories;
 using licos_be.Interfaces.IServices;
+using licos_be.Interfaces.Repositories;
 using licos_be.Interfaces.Services;
 using licos_be.Models;
 using Microsoft.AspNetCore.Http;
@@ -12,6 +13,7 @@ namespace licos_be.Services;
 
 public sealed class CompetitionService(
     ICompetitionRepository competitionRepository,
+    IParticipantRepository participantRepository,
     INotificationService notificationService,
     ILogger<CompetitionService> logger,
     ITeamService teamService,
@@ -91,6 +93,7 @@ public sealed class CompetitionService(
     ];
 
     private readonly ICompetitionRepository _competitionRepository = competitionRepository;
+    private readonly IParticipantRepository _participantRepository = participantRepository;
     private readonly INotificationService _notificationService = notificationService;
     private readonly ILogger<CompetitionService> _logger = logger;
     private readonly ITeamService _teamService = teamService;
@@ -655,6 +658,12 @@ public sealed class CompetitionService(
         if (!IsVisibleToAuthUser(competition.StatusCode))
         {
             throw new CompetitionServiceException(StatusCodes.Status403Forbidden);
+        }
+
+        if (string.Equals(competition.ParticipationModeCode, ParticipationIndividual, StringComparison.OrdinalIgnoreCase))
+        {
+            competition.ApprovedCount = await _participantRepository.CountApprovedParticipantsAsync(competitionId);
+            competition.RegisteredCount = await _participantRepository.CountTotalRegisteredParticipantsAsync(competitionId);
         }
 
         var isResultsPublished = IsResultsVisibleForAuthUser(competition.StatusCode);

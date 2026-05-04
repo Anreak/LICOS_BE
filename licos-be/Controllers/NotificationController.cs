@@ -70,6 +70,29 @@ namespace licos_be.Controllers
             return Ok();
         }
 
+         // Gửi reminder theo competition
+        [HttpPost("judge-reminder/{competitionId}")]
+        [Authorize(Roles = "ORGANIZER")]
+        public async Task<IActionResult> SendJudgeReminder(Guid competitionId)
+        {
+            try
+            {
+                var userId = GetUserId();
+                await _notificationService.SendJudgeReminderForCompetition(competitionId, userId);
+
+                return Ok(new
+                {
+                    message = "Đã gửi nhắc nhở cho các giám khảo chưa chấm"
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new
+                {
+                    message = ex.Message
+                });
+            }
+        }
         private Guid GetUserId()
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;

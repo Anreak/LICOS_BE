@@ -101,6 +101,12 @@ namespace licos_be.Services
                         $"Bạn có thể xem chứng chỉ trong phần hồ sơ cá nhân."
                     );
 
+                case NotificationTypes.JudgeGradingReminder:
+                    return (
+                        $"Nhắc nhở chấm điểm: {data["CompetitionName"]}",
+                        $"Bạn còn <b>{data["Remaining"]}</b> bài chưa chấm trong cuộc thi <b>{data["CompetitionName"]}</b>.<br/>" +
+                        $"Hạn công bố kết quả: <b>{data["Deadline"]}</b>"
+                    );
                 default:
                     return ("Thông báo", "Bạn có một thông báo mới.");
             }
@@ -123,6 +129,9 @@ namespace licos_be.Services
 
             if (type.StartsWith("SDR:"))
                 return NotificationTypes.SubmissionDeadlineReminder;
+
+            if (type.StartsWith("JGR:"))
+                return NotificationTypes.JudgeGradingReminder;
 
             // Kiểu đầy đủ (trường hợp dùng trực tiếp constant)
             if (type.StartsWith(NotificationTypes.CompetitionReminder))

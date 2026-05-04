@@ -4,5 +4,7 @@
     {
         public int TotalSubmissions { get; set; }
         public int ValidSubmissions { get; set; }
+        public int WithdrawnSubmissions { get; set; }
+        public int DisqualifiedSubmissions { get; set; }
     }
 }
