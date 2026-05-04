@@ -21,5 +21,7 @@
         public bool IsAssignedToJudge { get; set; }
         public string? ParticipantStatusCode { get; set; }
         public bool IsBlocked { get; set; }
+        public bool IsCompetitionOwner { get; set; }
+
     }
 }

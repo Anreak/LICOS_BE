@@ -44,14 +44,23 @@ namespace licos_be.Services
             bool useLike = mode == EvaluationMode.WEIGHTED
                         || mode == EvaluationMode.LIKE_ONLY;
 
-            // ===== SUBMISSIONS =====
-            var submissions = await GetValidSubmissions(competitionId)
-                                    .ToListAsync();
-
+            // SUBMISSIONS
+            var submissions = await GetValidSubmissions(competitionId).ToListAsync();
             int totalSubmissions = submissions.Count;
 
-            // ===== JUDGE =====
+            // REQUIRED JUDGE COUNT 
+            int requiredJudgeCount = 0;
+
+            if (useJudge)
+            {
+                requiredJudgeCount = await _context.CompetitionOrganizerJudges
+                    .CountAsync(x => x.CompetitionId == competitionId);
+            }
+
+            // JUDGE DATA 
             Dictionary<Guid, decimal> judgeScoreLookup = new();
+            Dictionary<Guid, int> judgeCountLookup = new();
+
             int gradedCount = 0;
 
             if (useJudge)
@@ -62,17 +71,20 @@ namespace licos_be.Services
                     .Select(g => new
                     {
                         SubmissionId = g.Key,
-                        AvgScore = g.Average(x => x.NormalizedScore)
+                        AvgScore = g.Average(x => x.NormalizedScore),
+                        JudgeCount = g.Count() // 🔥 chỉ để hiển thị
                     })
                     .ToListAsync();
 
                 judgeScoreLookup = judgeData.ToDictionary(x => x.SubmissionId, x => x.AvgScore);
+                judgeCountLookup = judgeData.ToDictionary(x => x.SubmissionId, x => x.JudgeCount);
+
                 gradedCount = judgeScoreLookup.Count;
             }
 
             int ungradedCount = useJudge ? totalSubmissions - gradedCount : 0;
 
-            // ===== LIKE =====
+            // LIKE DATA
             Dictionary<Guid, int> likeDict = new();
 
             if (useLike)
@@ -84,11 +96,15 @@ namespace licos_be.Services
                     .ToDictionaryAsync(x => x.Key, x => x.Count);
             }
 
-            // ===== PREVIEW =====
+            // PREVIEW
             var previewList = submissions.Select(s =>
             {
                 var judgeScore = useJudge
                     ? judgeScoreLookup.GetValueOrDefault(s.SubmissionId, 0)
+                    : 0;
+
+                var judgeCount = useJudge
+                    ? judgeCountLookup.GetValueOrDefault(s.SubmissionId, 0)
                     : 0;
 
                 var like = useLike
@@ -104,15 +120,17 @@ namespace licos_be.Services
                     SubmissionId = s.SubmissionId,
                     DisplayName = displayName,
                     JudgeScore = judgeScore,
+                    JudgeCount = judgeCount, 
                     LikeCount = like
                 };
             }).ToList();
 
-            // ===== VALIDATION =====
+            // VALIDATION 
             var isVotingClosed = !useLike ||
                 (competition.VotingCloseAt == null || DateTime.UtcNow >= competition.VotingCloseAt);
 
             var hasSubmissions = totalSubmissions > 0;
+
             var allGraded = !useJudge || ungradedCount == 0;
 
             var isPublished = await _context.OfficialScores
@@ -145,7 +163,8 @@ namespace licos_be.Services
                     HasSubmissions = hasSubmissions,
                     AllGraded = allGraded,
                     TotalSubmissions = totalSubmissions,
-                    GradedSubmissions = gradedCount
+                    GradedSubmissions = gradedCount,
+                    RequiredJudgeCount = requiredJudgeCount 
                 },
 
                 Preview = previewList
