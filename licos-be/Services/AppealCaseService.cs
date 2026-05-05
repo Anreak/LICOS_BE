@@ -24,7 +24,7 @@ public class AppealCaseService : IAppealCaseService
 
         // 2) Verify appeal window is still open
         var now = DateTime.UtcNow;
-        if (competition.AppealCloseAt.HasValue && now > competition.AppealCloseAt.Value)
+        if (competition.AppealCloseAt.HasValue && now >= competition.AppealCloseAt.Value)
             throw new InvalidOperationException("Thời hạn khiếu nại cho cuộc thi này đã kết thúc.");
 
         // 3) Verify user has a submission in this competition
