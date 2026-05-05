@@ -548,11 +548,14 @@ namespace licos_be.Services
                 }
 
                 // ===== 9. RANK =====
+                var judgeScoreMap = judgeLookup
+                    .ToDictionary(x => x.Key, x => x.Value.AvgScore);
+
                 var ranked = scores
                     .OrderByDescending(x => x.FinalScore)
-                    .ThenByDescending(x => x.OrganizerNormalizedScore)
+                    .ThenByDescending(x => judgeScoreMap.GetValueOrDefault(x.SubmissionId, 0))
                     .ThenByDescending(x => x.LikeCount)
-                    .ThenBy(x => submissionTime[x.SubmissionId])
+                    .ThenBy(x => submissionTime.GetValueOrDefault(x.SubmissionId, DateTime.MaxValue))
                     .ToList();
 
                 int rank = 1;
