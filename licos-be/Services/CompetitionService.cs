@@ -2325,7 +2325,13 @@ public sealed class CompetitionService(
             return false;
         }
 
-        if (appealReceptionDays.HasValue && appealReceptionDays.Value <= 0)
+        if (!appealReceptionDays.HasValue)
+        {
+            validationError = "Số ngày tiếp nhận khiếu nại là bắt buộc.";
+            return false;
+        }
+
+        if (appealReceptionDays.Value <= 0)
         {
             validationError = "Số ngày tiếp nhận khiếu nại phải là số dương.";
             return false;
