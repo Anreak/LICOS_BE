@@ -191,6 +191,8 @@ public sealed class CompetitionResponse
 
     public DateTime? AppealCloseAt { get; init; }
 
+    public DateTime? ClosedAt { get; init; }
+
     public DateTime? ApprovedAt { get; init; }
 
     public Guid? ApprovedByUserId { get; init; }
@@ -422,6 +424,93 @@ public sealed class MentorMonitorActivityLogResponse
     public string? ActorEmail { get; init; }
 
     public string? DetailsJson { get; init; }
+}
+
+public sealed class MentorClosedCompetitionReportResponse
+{
+    public DateTime GeneratedAtUtc { get; init; }
+
+    public MentorClosedCompetitionHeaderResponse Competition { get; init; } = new();
+
+    public decimal ApprovedBudgetVnd { get; init; }
+
+    public decimal ActualUsedBudgetVnd { get; init; }
+
+    public IReadOnlyCollection<MentorClosedCompetitionPrizeResponse> Prizes { get; init; } = [];
+
+    public IReadOnlyCollection<MentorClosedCompetitionAwardEvidenceResponse> AwardEvidences { get; init; } = [];
+}
+
+public sealed class MentorClosedCompetitionHeaderResponse
+{
+    public Guid CompetitionId { get; init; }
+
+    public string CompetitionCode { get; init; } = string.Empty;
+
+    public string Title { get; init; } = string.Empty;
+
+    public string StatusCode { get; init; } = string.Empty;
+
+    public DateTime? ClosedAt { get; init; }
+}
+
+public sealed class MentorClosedCompetitionPrizeResponse
+{
+    public Guid PrizeId { get; init; }
+
+    public string PrizeName { get; init; } = string.Empty;
+
+    public string? PrizeDescription { get; init; }
+
+    public int? RankFrom { get; init; }
+
+    public int? RankTo { get; init; }
+
+    public decimal? MonetaryValue { get; init; }
+
+    public IReadOnlyCollection<MentorClosedCompetitionPrizeRewardResponse> Rewards { get; init; } = [];
+}
+
+public sealed class MentorClosedCompetitionPrizeRewardResponse
+{
+    public Guid PrizeRewardId { get; init; }
+
+    public string RewardName { get; init; } = string.Empty;
+
+    public string? Description { get; init; }
+
+    public int Quantity { get; init; }
+
+    public decimal Value { get; init; }
+
+    public string? ImageUrl { get; init; }
+}
+
+public sealed class MentorClosedCompetitionAwardEvidenceResponse
+{
+    public Guid PrizeAwardId { get; init; }
+
+    public Guid PrizeId { get; init; }
+
+    public string PrizeName { get; init; } = string.Empty;
+
+    public Guid? UserId { get; init; }
+
+    public string? UserName { get; init; }
+
+    public Guid? TeamId { get; init; }
+
+    public string? TeamName { get; init; }
+
+    public DateTime AwardedAt { get; init; }
+
+    public string? AwardNote { get; init; }
+
+    public string? MediaUrl { get; init; }
+
+    public bool IsAwarded { get; init; }
+
+    public decimal CalculatedAwardValueVnd { get; init; }
 }
 
 public sealed class MentorMonitorMetricsData

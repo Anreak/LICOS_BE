@@ -47,6 +47,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             VotingCloseAt = competition.VotingCloseAt,
             ResultsPublishedAt = competition.ResultsPublishedAt,
             AppealCloseAt = competition.AppealCloseAt,
+            ClosedAt = competition.ClosedAt,
             ApprovedAt = competition.ApprovedAt,
             ApprovedByUserId = competition.ApprovedByUserId,
             MentorReviewStatusCode = competition.MentorReviewStatusCode,
@@ -220,6 +221,66 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
                 ActorDisplayName = x.ActorUser == null ? null : x.ActorUser.FullName,
                 ActorEmail = x.ActorUser == null ? null : x.ActorUser.Email,
                 DetailsJson = x.DetailsJson
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<MentorClosedCompetitionPrizeResponse>> GetMentorClosedReportPrizesAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Prizes
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId)
+            .OrderBy(x => x.RankFrom ?? int.MaxValue)
+            .ThenBy(x => x.PrizeName)
+            .Select(x => new MentorClosedCompetitionPrizeResponse
+            {
+                PrizeId = x.PrizeId,
+                PrizeName = x.PrizeName,
+                PrizeDescription = x.PrizeDescription,
+                RankFrom = x.RankFrom,
+                RankTo = x.RankTo,
+                MonetaryValue = x.MonetaryValue,
+                Rewards = x.Rewards
+                    .OrderBy(r => r.RewardName)
+                    .Select(r => new MentorClosedCompetitionPrizeRewardResponse
+                    {
+                        PrizeRewardId = r.PrizeRewardId,
+                        RewardName = r.RewardName,
+                        Description = r.Description,
+                        Quantity = r.Quantity,
+                        Value = r.Value,
+                        ImageUrl = r.Image != null ? r.Image.Url : null
+                    })
+                    .ToList()
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<MentorClosedCompetitionAwardEvidenceResponse>> GetMentorClosedReportAwardEvidencesAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.PrizeAwards
+            .AsNoTracking()
+            .Where(x => x.CompetitionId == competitionId)
+            .OrderByDescending(x => x.AwardedAt)
+            .ThenBy(x => x.Prize.PrizeName)
+            .Select(x => new MentorClosedCompetitionAwardEvidenceResponse
+            {
+                PrizeAwardId = x.PrizeAwardId,
+                PrizeId = x.PrizeId,
+                PrizeName = x.Prize.PrizeName,
+                UserId = x.UserId,
+                UserName = x.User == null ? null : x.User.FullName,
+                TeamId = x.TeamId,
+                TeamName = x.Team == null ? null : x.Team.TeamName,
+                AwardedAt = x.AwardedAt,
+                AwardNote = x.AwardNote,
+                MediaUrl = x.Media == null ? null : x.Media.Url,
+                IsAwarded = x.IsAwarded,
+                CalculatedAwardValueVnd = (x.Prize.MonetaryValue ?? 0m) + x.Prize.Rewards.Sum(r => r.Value * r.Quantity)
             })
             .ToListAsync(cancellationToken);
     }
@@ -970,6 +1031,7 @@ public sealed class CompetitionRepository(LicosDbContext dbContext) : ICompetiti
             VotingCloseAt = competition.VotingCloseAt,
             ResultsPublishedAt = competition.ResultsPublishedAt,
             AppealCloseAt = competition.AppealCloseAt,
+            ClosedAt = competition.ClosedAt,
             ApprovedAt = competition.ApprovedAt,
             ApprovedByUserId = competition.ApprovedByUserId,
             MentorReviewStatusCode = competition.MentorReviewStatusCode,

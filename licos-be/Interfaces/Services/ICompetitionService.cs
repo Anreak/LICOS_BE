@@ -24,6 +24,10 @@ public interface ICompetitionService
         Guid competitionId,
         CancellationToken cancellationToken);
 
+    Task<MentorClosedCompetitionReportResponse> GetMentorClosedReportAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
     Task<OrganizerDashboardResponse> GetOrganizerDashboardAsync(
         Guid currentUserId,
         CancellationToken cancellationToken);

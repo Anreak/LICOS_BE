@@ -29,6 +29,14 @@ public interface ICompetitionRepository
         int take,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<MentorClosedCompetitionPrizeResponse>> GetMentorClosedReportPrizesAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyCollection<MentorClosedCompetitionAwardEvidenceResponse>> GetMentorClosedReportAwardEvidencesAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyCollection<OrganizerDashboardCompetitionData>> GetOrganizerDashboardCompetitionsAsync(
         Guid organizerUserId,
         CancellationToken cancellationToken);

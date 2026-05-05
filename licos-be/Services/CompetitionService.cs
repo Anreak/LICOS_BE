@@ -208,6 +208,56 @@ public sealed class CompetitionService(
         };
     }
 
+    public async Task<MentorClosedCompetitionReportResponse> GetMentorClosedReportAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken)
+    {
+        var competition = await _competitionRepository.GetCompetitionAsync(competitionId, cancellationToken);
+        if (competition is null)
+        {
+            throw new CompetitionServiceException(StatusCodes.Status404NotFound);
+        }
+
+        if (!string.Equals(competition.StatusCode, StatusClosed, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new CompetitionServiceException(
+                StatusCodes.Status409Conflict,
+                "Chỉ cuộc thi đã đóng (CLOSED) mới có thể xem báo cáo tổng kết cho mentor.");
+        }
+
+        var prizesTask = _competitionRepository.GetMentorClosedReportPrizesAsync(
+            competitionId,
+            cancellationToken);
+        var awardEvidencesTask = _competitionRepository.GetMentorClosedReportAwardEvidencesAsync(
+            competitionId,
+            cancellationToken);
+
+        await Task.WhenAll(prizesTask, awardEvidencesTask);
+
+        var prizes = prizesTask.Result;
+        var awardEvidences = awardEvidencesTask.Result;
+        var actualUsedBudgetVnd = awardEvidences
+            .Where(x => x.IsAwarded)
+            .Sum(x => x.CalculatedAwardValueVnd);
+
+        return new MentorClosedCompetitionReportResponse
+        {
+            GeneratedAtUtc = DateTime.UtcNow,
+            Competition = new MentorClosedCompetitionHeaderResponse
+            {
+                CompetitionId = competition.CompetitionId,
+                CompetitionCode = competition.CompetitionCode,
+                Title = competition.Title,
+                StatusCode = competition.StatusCode,
+                ClosedAt = competition.ClosedAt
+            },
+            ApprovedBudgetVnd = competition.TotalBudgetVnd,
+            ActualUsedBudgetVnd = actualUsedBudgetVnd,
+            Prizes = prizes,
+            AwardEvidences = awardEvidences
+        };
+    }
+
     public async Task<OrganizerDashboardResponse> GetOrganizerDashboardAsync(
         Guid currentUserId,
         CancellationToken cancellationToken)
@@ -3263,6 +3313,7 @@ public sealed class CompetitionService(
             VotingCloseAt = competition.VotingCloseAt,
             ResultsPublishedAt = competition.ResultsPublishedAt,
             AppealCloseAt = competition.AppealCloseAt,
+            ClosedAt = competition.ClosedAt,
             ApprovedAt = competition.ApprovedAt,
             ApprovedByUserId = competition.ApprovedByUserId,
             MentorReviewStatusCode = competition.MentorReviewStatusCode,
